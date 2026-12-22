@@ -4,6 +4,8 @@ import { Words, Named, Side } from "../parts/words.slint";
 import { Block, Button, BigButton, Choices, Heart } from "../parts/block.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
+// One name of a roster, placed from the card's margin.
+export struct RosterName { name: string, x: length, y: length, size: length, accent: bool }
 export struct OptionRow { label: string, choices: [string], chosen: int }
 
 export global PageView {
@@ -13,6 +15,10 @@ export global PageView {
     in property <[string]> facts;
     // About the game, already cut to the room there is.
     in property <[string]> about;
+    // Or in its place what stands out: who is in it, or a sentence or three.
+    in property <[RosterName]> roster;
+    in property <[string]> line;
+    in property <length> line-size;
     in property <bool> favorite;
     // The card shows the game's options.
     in property <bool> turned;
@@ -46,6 +52,22 @@ component FightCard inherits Rectangle {
     }
     property <length> facts-y: second.y + (second.text == "" ? 0px : second.tall + 14px) + 14px;
     for fact[n] in PageView.facts: Words { x: Theme.margin; y: root.facts-y + n * 38px; text: fact; color: root.words; }
+    for one in PageView.roster: Words {
+        x: Theme.margin + one.x;
+        y: one.y;
+        text: one.name;
+        face: Face.poster;
+        size: one.size;
+        color: one.accent ? PageView.look.accent : root.words;
+    }
+    for line[n] in PageView.line: Words {
+        x: Theme.margin;
+        y: 568px - PageView.line-size * (Theme.cap + (PageView.line.length - 1 - n) * 52 / 44);
+        text: line;
+        face: Face.label;
+        size: PageView.line-size;
+        color: root.words;
+    }
     for line[n] in PageView.about: Words {
         x: Theme.margin;
         y: 568px - 24px * Theme.cap - (PageView.about.length - 1 - n) * 32px;

@@ -108,6 +108,12 @@ export global Say {
     }
     pure public function first-name() -> string { @tr("a cabinet’s name until its owner gives it one" => "Main cabinet") }
 
+    pure public function both(first: string, second: string) -> string { @tr("{} and {}", first, second) }
+    pure public function tools-by(names: string) -> string { @tr("Cabinet tools by {}.", names) }
+    pure public function art-from(art: string, video: string) -> string {
+        @tr("Words and art from {}. Video from {}.", art, video)
+    }
+
     pure public function not-now() -> string { @tr("Not now") }
     pure public function try-again() -> string { @tr("TRY AGAIN") }
     pure public function pick-another() -> string { @tr("Pick another game") }

@@ -62,6 +62,9 @@ export global SettingsView {
 
     // About.
     in property <image> arcade;
+    in property <[string]> thanks;
+    // Those who gave facts and nothing else.
+    in property <string> facts-from;
     in property <bool> leaving;
     callback shut-down;
 }
@@ -251,13 +254,15 @@ component GamesPane inherits Rectangle {
 }
 
 component AboutPane inherits Rectangle {
+    // The longest line sets the size of them all.
+    property <length> size: min(28px, 752px / max(0.1, Ink.width(SettingsView.thanks[1], Face.body)));
     property <color> fill: Theme.char(0.18);
     Image { x: 0px; y: 0px; width: 800px; height: 300px; source: SettingsView.arcade; }
     Fitted { x: Theme.margin; y: 324px; text: "THE FIRST BITE"; room: 420px; color: Theme.peach; }
-    Words { x: Theme.margin; y: 402px; text: @tr("Made and painted by Craig Keller."); color: Theme.white; }
-    Words { x: Theme.margin; y: 440px; text: @tr("Cabinet tools by DragonMinded."); color: Theme.white; }
-    Words { x: Theme.margin; y: 478px; text: @tr("Game facts from IGDB. Art and video from ScreenScraper."); color: Theme.white; }
-    Line { y: 518px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
+    Words { x: Theme.margin; y: 394px; text: @tr("Made and painted by Craig Keller."); size: root.size; color: Theme.white; }
+    for line[n] in SettingsView.thanks: Words { x: Theme.margin; y: 428px + n * 34px; text: line; size: root.size; color: Theme.white; }
+    if SettingsView.facts-from != "": Paragraph { x: Theme.margin; y: 498px; text: @tr("Facts from {}.", SettingsView.facts-from); room: 752px; size: 19px; lead: 25px; color: Theme.white; }
+    Line { y: 546px; tall: 52px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
     Rectangle { x: 0px; y: 598px; width: 800px; height: 4px; background: root.fill; }
     Button { x: 0px; y: 602px; width: 800px; height: 198px; text: @tr("Shut down"); fill: Theme.step(root.fill, Theme.white, 0); tapped => { SettingsView.shut-down(); } }
 }

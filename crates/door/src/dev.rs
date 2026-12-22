@@ -9,6 +9,7 @@
 //! | `BOOTY_DEV_FAVORITES` | Catalog numbers of the favorites, `135` when not set |
 //! | `BOOTY_DEV_CABINET` | What the pretend service starts with; see [`Script`]. Not set: the real service is used |
 //! | `BOOTY_DEV_TROUBLE` | How its sends end: a problem's name, `connection_lost@64` to get that far, or `refuse:cannot_reach` |
+//! | `BOOTY_DEV_LINE` | Stands in for the one line on every game's page |
 //! | `BOOTY_DEV_SCREEN` | A screen to open at once; see `app/jump.rs` |
 
 #[cfg(not(debug_assertions))]
@@ -77,6 +78,13 @@ fn which() -> String {
 
 fn is_big() -> bool {
     which() == "big"
+}
+
+pub fn change_line(mut page: booty_library::GamePage) -> booty_library::GamePage {
+    if let Ok(line) = env::var("BOOTY_DEV_LINE") {
+        page.highlight = Some(booty_library::Highlight::Line(line));
+    }
+    page
 }
 
 /// A video decoder that fails, to see the door go on without it: `BOOTY_DEV_DECODER` is `missing`, `failing` (after a

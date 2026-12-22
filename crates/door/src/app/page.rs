@@ -2,16 +2,17 @@
 
 use super::*;
 use crate::{
-    OptionRow, PageView, ReplaceView,
+    Face, OptionRow, PageView, ReplaceView, RosterName,
     flip::Flip,
     ink::{self, CAP},
     slam::Rect,
 };
-use booty_library::{GameKey, Need, Options};
+use booty_library::{GameKey, Highlight, Need, Options};
 use booty_proto::{FailedOption, Now, Problem, Request};
 
-/// The room for words on the card.
+/// The room for words on the card, and where the last of them stand.
 const ROOM: f32 = 432.0;
+const BOTTOM: f32 = 568.0;
 
 #[derive(Default)]
 pub struct PageScreen {
@@ -96,6 +97,8 @@ impl App {
     pub(super) fn show_page(&mut self) {
         let (Some(door), Some(n)) = (self.door(), self.page_game()) else { return };
         let page = self.stock.games[n].clone();
+        #[cfg(feature = "dev")]
+        let page = crate::dev::change_line(page);
         let (view, say) = (door.global::<PageView>(), door.global::<Say>());
         view.set_look(self.look(n));
         view.set_still(self.first_frame(n, 800, 600));
@@ -107,7 +110,9 @@ impl App {
         facts.extend(measure.wrap(&rest, ROOM, 28.0));
         let made = walls::maker_and_year(&say, &page.game);
         facts.extend(measure.wrap(&made, ROOM, 28.0));
-        facts.extend(page.players.map(|n| say.invoke_players(n.into()).to_string()));
+        let players = page.players.map(|n| say.invoke_players(n.into()).to_string());
+        let style_at = facts.len();
+        facts.extend(page.play_style.clone().or(players));
         if page.takes.unlock && page.options.unlock {
             facts.push(say.invoke_unlocked().into());
         }
@@ -116,9 +121,30 @@ impl App {
         facts.extend(measure.wrap(&needs, ROOM, 28.0));
         // What is left of the card goes to what the game is.
         let tall: f32 = title.iter().map(|line| measure.fit(line, ROOM, 92.0).size * CAP + 14.0).sum();
-        let free = 568.0 - (32.0 + tall + 14.0 + facts.len() as f32 * 38.0);
-        let about = page.description.as_deref().unwrap_or_default();
-        view.set_about(lines(sentences(&measure, about, ROOM, (free / 32.0).max(0.0) as usize)));
+        let left = |facts: usize| BOTTOM - (32.0 + tall + 14.0 + facts as f32 * 38.0);
+        if let Some(Highlight::Roster(rows)) = &page.highlight {
+            // The names are the picture here: how it is played gives way before they shrink or touch the facts.
+            if page.play_style.is_some() && roster_height(&measure, rows) + 19.0 > left(facts.len()) {
+                facts.remove(style_at);
+            }
+        }
+        let free = left(facts.len());
+        let (mut names, mut line, mut about) = (Vec::new(), Vec::new(), Vec::new());
+        match &page.highlight {
+            Some(Highlight::Roster(rows)) => names = roster(&measure, rows, free),
+            Some(Highlight::Line(text)) => {
+                let (wrapped, size) = loud_line(&measure, text, free);
+                line = wrapped;
+                view.set_line_size(size);
+            }
+            None => {
+                let text = page.description.as_deref().unwrap_or_default();
+                about = sentences(&measure, text, ROOM, (free / 32.0).max(0.0) as usize);
+            }
+        }
+        view.set_roster(model(names));
+        view.set_line(lines(line));
+        view.set_about(lines(about));
         view.set_title(lines(title));
         view.set_facts(lines(facts));
         view.set_needs(self.lacking(n));
@@ -350,6 +376,52 @@ fn runs(cabinet: System, game: System) -> bool {
     }
 }
 
+/// Who is in a game: each row as wide as the card, its names in turn in the accent and the text color. The last row
+/// stands on the card's lower margin, with `free` above that. Rows of few letters stay lower when it is not enough.
+fn roster(measure: &ink::Ink, rows: &[Vec<String>], free: f32) -> Vec<RosterName> {
+    let width = |names: &[String]| row_width(measure, names);
+    let sizes: Vec<f32> = rows.iter().map(|row| ROOM / width(row)).collect();
+    let tall = |most: f32| sizes.iter().map(|size| size.min(most) * CAP + GAP).sum::<f32>() - GAP;
+    let mut most = sizes.iter().copied().fold(0.0, f32::max);
+    while most > 24.0 && tall(most) > free {
+        most -= 1.0;
+    }
+    let mut y = BOTTOM - tall(most);
+    let mut names = Vec::new();
+    for (r, (row, size)) in rows.iter().zip(&sizes).enumerate() {
+        let size = size.min(most);
+        for (n, name) in row.iter().enumerate() {
+            let x = (width(row) - width(&row[n..])) * size;
+            names.push(RosterName { name: name.into(), x, y, size, accent: (r + n) % 2 == 0 });
+        }
+        y += size * CAP + GAP;
+    }
+    names
+}
+
+/// Of a row of names in letters of size 1.
+fn row_width(measure: &ink::Ink, names: &[String]) -> f32 {
+    measure.of(&names.join(" "), Face::Poster).width.max(0.1)
+}
+
+/// With every row as wide as the card.
+fn roster_height(measure: &ink::Ink, rows: &[Vec<String>]) -> f32 {
+    rows.iter().map(|row| ROOM / row_width(measure, row) * CAP + GAP).sum::<f32>() - GAP
+}
+
+/// Between two rows of names.
+const GAP: f32 = 12.0;
+
+/// One to three short sentences, in the largest letters that leave the facts above them alone.
+fn loud_line(measure: &ink::Ink, text: &str, free: f32) -> (Vec<String>, f32) {
+    let set = |size: f32| (measure.wrap_in(Face::Label, text, ROOM, size), size);
+    let fits = |(lines, size): &(Vec<String>, f32)| lines.len() as f32 * size * LEAD <= free;
+    (30..=44).rev().step_by(2).map(|size| set(size as f32)).find(fits).unwrap_or_else(|| set(28.0))
+}
+
+/// From one line to the next, per unit of type size.
+const LEAD: f32 = 52.0 / 44.0;
+
 /// As many whole sentences as fit in `most` lines of small type.
 pub fn sentences(measure: &ink::Ink, text: &str, room: f32, most: usize) -> Vec<String> {
     let mut fitting = Vec::new();
@@ -391,6 +463,36 @@ mod tests {
         assert_eq!(sentences(text, 400.0, 9).join(" "), text);
         assert!(sentences("No end in sight", 400.0, 9).is_empty());
         assert!(sentences(text, 400.0, 0).is_empty());
+    }
+
+    #[test]
+    fn a_roster_fills_the_card_and_never_reaches_the_facts() {
+        let ink = ink::Ink::default();
+        let rows = [vec!["SPIDER-MAN".into(), "HULK".into()], vec!["X-MEN".into()]];
+        let names = roster(&ink, &rows, 400.0);
+        assert_eq!(names.iter().map(|n| n.accent).collect::<Vec<_>>(), [true, false, false]);
+        let right = |n: &RosterName| n.x + ink.of(&n.name, Face::Poster).width * n.size;
+        assert!((right(&names[1]) - ROOM).abs() < 2.0, "{}", right(&names[1]));
+        assert!(names[0].x < names[1].x && names[1].y < names[2].y);
+        for free in [90.0, 150.0, 400.0] {
+            let names = roster(&ink, &rows, free);
+            assert!(names[0].y >= BOTTOM - free - 0.1, "{free}: {}", names[0].y);
+            assert!((names[2].y + names[2].size * CAP - BOTTOM).abs() < 0.1);
+        }
+    }
+
+    #[test]
+    fn a_line_is_as_large_as_its_room_allows() {
+        let ink = ink::Ink::default();
+        let (lines, size) = loud_line(&ink, "Tag in. Team up. Hit the ceiling.", 300.0);
+        assert!(lines.len() <= 2 && size == 44.0, "{lines:?}");
+        let long = "Pick a team of three and swap them in mid-fight. Call for help. End it with all three now.";
+        assert_eq!(long.len(), 90);
+        for free in [130.0, 180.0, 230.0, 300.0] {
+            let (lines, size) = loud_line(&ink, long, free);
+            assert!(lines.len() as f32 * size * LEAD <= free, "{free}: {size} {lines:?}");
+            assert!(lines.iter().all(|line| ink.of(line, Face::Label).width * size <= ROOM), "{lines:?}");
+        }
     }
 
     #[test]
