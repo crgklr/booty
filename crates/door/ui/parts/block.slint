@@ -47,15 +47,24 @@ export component Block inherits Rectangle {
 // A block with a word or two in its middle.
 export component Button inherits Block {
     in property <string> text;
+    // A smaller line below it.
+    in property <string> under;
     in property <length> size: 40px;
     in property <length> edge: Theme.margin;
     property <length> fitted: min(root.size, (root.width - 2 * root.edge) / max(0.1, Ink.width(root.text, Face.label)));
     Words {
         x: root.width / 2;
-        y: (root.height - root.fitted * Theme.cap) / 2;
+        y: (root.height - root.fitted * Theme.cap - (root.under == "" ? 0px : 20px + Theme.body-size * Theme.cap)) / 2;
         text: root.text;
         face: Face.label;
         size: root.fitted;
+        side: Side.center;
+        color: root.now-color;
+    }
+    if root.under != "": Words {
+        x: root.width / 2;
+        y: (root.height + root.fitted * Theme.cap + 20px - Theme.body-size * Theme.cap) / 2;
+        text: root.under;
         side: Side.center;
         color: root.now-color;
     }
@@ -122,9 +131,51 @@ export component Choices inherits Rectangle {
         size: root.size;
         edge: root.edge;
         fill: n == root.chosen ? root.chosen-fill
-            : root.alternate ? Theme.step(root.fill, root.text-color, n) : Theme.tone(root.fill, root.text-color, 0.30);
+            : root.alternate ? Theme.step(root.fill, root.text-color, n)
+            // Of three, two that are not chosen stand side by side.
+            : Theme.tone(root.fill, root.text-color, root.options.length > 2 && mod(n, 2) == 1 ? 0.18 : 0.30);
         text-color: n == root.chosen ? root.chosen-text : root.text-color;
         tapped => { root.choose(n); }
+    }
+}
+
+// One of many choices, a step at a time.
+export component Stepper inherits Rectangle {
+    in property <[string]> options;
+    in property <int> chosen;
+    in property <color> fill;
+    in property <color> text-color;
+    in property <color> chosen-text;
+    callback choose(int);
+    property <color> side: Theme.tone(root.fill, root.text-color, 0.30);
+    property <length> third: round(root.width / 3 / 1px) * 1px;
+    // At either end the sign that leads nowhere fades into its block.
+    Button {
+        x: 0px;
+        width: root.third;
+        text: "−";
+        fill: root.side;
+        text-color: self.enabled ? root.text-color : root.text-color.mix(root.side, 0.35);
+        enabled: root.chosen > 0;
+        tapped => { root.choose(root.chosen - 1); }
+    }
+    Button {
+        x: root.third;
+        width: root.width - 2 * root.third;
+        text: root.options[root.chosen];
+        edge: 8px;
+        fill: root.text-color;
+        text-color: root.chosen-text;
+        enabled: false;
+    }
+    Button {
+        x: root.width - root.third;
+        width: root.third;
+        text: "+";
+        fill: root.side;
+        text-color: self.enabled ? root.text-color : root.text-color.mix(root.side, 0.35);
+        enabled: root.chosen < root.options.length - 1;
+        tapped => { root.choose(root.chosen + 1); }
     }
 }
 

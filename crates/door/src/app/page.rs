@@ -17,28 +17,20 @@ const BOTTOM: f32 = 568.0;
 #[derive(Default)]
 pub struct PageScreen {
     game: Option<GameKey>,
-    /// Which side of the card is up: false the facts, true the options.
-    card: Option<Flip<bool>>,
+    /// 0 has the facts up, the others a sheet of options each.
+    card: Option<Flip<usize>>,
+    /// The options that are up, and as the screen has them.
+    pub(super) rows: Vec<options::Row>,
+    pub(super) shown: Rc<VecModel<OptionRow>>,
     /// The send that waits for an answer to "replace the game?".
     asked: Option<booty_proto::Game>,
 }
 
-/// What the file that will be sent can be given. No other option is shown.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Choice {
-    Unlock,
-    FreePlay,
-    AttractSound,
-}
-
-fn choices(page: &GamePage) -> Vec<Choice> {
-    let takes = &page.takes;
-    let all = [
-        (takes.unlock, Choice::Unlock),
-        (takes.free_play, Choice::FreePlay),
-        (takes.mute_attract, Choice::AttractSound),
-    ];
-    all.into_iter().filter(|(taken, _)| *taken).map(|(_, choice)| choice).collect()
+impl PageScreen {
+    /// Which side of the card is up: 0 the facts, then the sheets of options.
+    pub(super) fn sheet(&self) -> usize {
+        self.card.as_ref().map_or(0, |card| *card.shown())
+    }
 }
 
 pub fn connect(door: &Door) {
@@ -47,10 +39,15 @@ pub fn connect(door: &Door) {
     view.on_like(|| with_app(App::like));
     view.on_turn(|| {
         with_app(|app| {
-            if let Some(card) = &mut app.page.card {
-                card.turn_to(!card.wanted(), 0.0);
-                app.wake();
-            }
+            // Through all the sheets and back to the facts.
+            let next = app.page.card.as_ref().map_or(0, |card| card.wanted() + 1);
+            app.turn_card(if next > app.sheets() { 0 } else { next });
+        });
+    });
+    view.on_leaf(|by| {
+        with_app(|app| {
+            let from = app.page.card.as_ref().map_or(0, |card| *card.wanted());
+            app.turn_card(from.saturating_add_signed(by as isize).min(app.sheets()));
         });
     });
     view.on_play(|| {
@@ -60,7 +57,7 @@ pub fn connect(door: &Door) {
             }
         });
     });
-    view.on_choose(|row, choice| with_app(|app| app.choose(row as usize, choice == 1)));
+    view.on_choose(|row, choice| with_app(|app| app.choose(row as usize, choice as usize)));
     let view = door.global::<ReplaceView>();
     view.on_keep(|| with_app(App::back));
     view.on_play(|| {
@@ -77,7 +74,7 @@ impl App {
         let Some(game) = self.stock.game(n) else { return };
         let key = game.key.clone();
         self.page.game = Some(key.clone());
-        self.page.card = Some(Flip::showing(false));
+        self.page.card = Some(Flip::showing(0));
         if let Some(door) = self.door() {
             let from =
                 if self.stage.now() == Kind::Shelf { slam::OPEN_BOOK } else { Rect::new(0.0, 0.0, 800.0, 600.0) };
@@ -148,15 +145,12 @@ impl App {
         view.set_title(lines(title));
         view.set_facts(lines(facts));
         view.set_needs(self.lacking(n));
-        let rows = choices(&page).into_iter().map(|choice| {
-            let (label, on) = match choice {
-                Choice::Unlock => (say.invoke_unlocked(), page.options.unlock),
-                Choice::FreePlay => (say.invoke_free_play(), page.options.free_play),
-                Choice::AttractSound => (say.invoke_attract_sound(), !page.options.mute_attract),
-            };
-            OptionRow { label, choices: say.invoke_off_on(), chosen: on.into() }
-        });
-        view.set_options(model(rows.collect()));
+        self.show_options();
+        let sheets = self.sheets();
+        if let Some(card) = self.page.card.as_mut().filter(|card| *card.wanted() > sheets) {
+            card.turn_to(sheets, 0.0);
+            self.wake();
+        }
         self.place_card();
     }
 
@@ -205,16 +199,26 @@ impl App {
         door.global::<Say>().invoke_needs(system_name(system).to_uppercase().into())
     }
 
+    fn turn_card(&mut self, sheet: usize) {
+        if let Some(card) = &mut self.page.card {
+            card.turn_to(sheet, 0.0);
+            self.wake();
+        }
+    }
+
     fn place_card(&self) {
         let (Some(door), Some(card)) = (self.door(), &self.page.card) else { return };
         let view = door.global::<PageView>();
-        view.set_turned(*card.shown());
         view.set_face(card.face());
     }
 
     pub(super) fn page_frame(&mut self, time: Duration) -> bool {
         let Some(card) = self.page.card.as_mut().filter(|card| card.moving()) else { return false };
+        let before = *card.shown();
         card.frame(time);
+        if *card.shown() != before {
+            self.show_options();
+        }
         self.place_card();
         true
     }
@@ -225,20 +229,6 @@ impl App {
         let (key, on) = (game.key.clone(), !game.favorite);
         self.stock.like(n, on);
         self.change(move |library| library.set_favorite(&key, on));
-        self.refresh();
-    }
-
-    fn choose(&mut self, row: usize, on: bool) {
-        let Some(n) = self.page_game() else { return };
-        let page = &mut self.stock.games[n];
-        let Some(choice) = choices(page).get(row).copied() else { return };
-        match choice {
-            Choice::Unlock => page.options.unlock = on,
-            Choice::FreePlay => page.options.free_play = on,
-            Choice::AttractSound => page.options.mute_attract = !on,
-        }
-        let (key, options) = (page.game.key.clone(), page.options.clone());
-        self.change(move |library| library.set_options(&key, &options));
         self.refresh();
     }
 
@@ -256,8 +246,7 @@ impl App {
         if let Some(n) = self.stock.find_sent(&game) {
             let page = &mut self.stock.games[n];
             page.options = game.options.clone();
-            let (key, options) = (page.game.key.clone(), page.options.clone());
-            self.change(move |library| library.set_options(&key, &options));
+            self.keep_options(n);
         }
         game
     }
@@ -493,13 +482,5 @@ mod tests {
             assert!(lines.len() as f32 * size * LEAD <= free, "{free}: {size} {lines:?}");
             assert!(lines.iter().all(|line| ink.of(line, Face::Label).width * size <= ROOM), "{lines:?}");
         }
-    }
-
-    #[test]
-    fn only_options_the_file_can_take_are_offered() {
-        let mut page = crate::stock::tests::game(1, System::Naomi, "Other");
-        assert!(choices(&page).is_empty());
-        page.takes = booty_library::Takes { unlock: true, free_play: false, mute_attract: true, settings: Vec::new() };
-        assert_eq!(choices(&page), [Choice::Unlock, Choice::AttractSound]);
     }
 }

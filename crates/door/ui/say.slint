@@ -127,6 +127,35 @@ export global Say {
     pure public function free-play() -> string { @tr("Free play") }
     pure public function attract-sound() -> string { @tr("Attract sound") }
     pure public function off-on() -> [string] { [@tr("Off"), @tr("On")] }
+    pure public function step(n: int, of: int) -> string { @tr("{} of {}", n, of) }
+    // A game's own settings, in plain words where the game's are not. Any other name stands as it is.
+    pure public function own-setting(name: string) -> string {
+        if (name == "Difficulty") { return @tr("Difficulty"); }
+        if (name == "Damage Level") { return @tr("Damage"); }
+        if (name == "Timer Speed") { return @tr("Timer speed"); }
+        if (name == "Game Speed") { return @tr("Game speed"); }
+        if (name == "Join-In") { return @tr("Join a fight in progress"); }
+        if (name == "Sound Mode") { return @tr("Sound"); }
+        if (name == "Demo Sound Half") { return @tr("Attract sound at half volume"); }
+        if (name == "Voice Type") { return @tr("Voice type"); }
+        if (name == "VM-Kit Type") { return @tr("Memory card reader"); }
+        if (name == "VM Write") { return @tr("Save to memory cards"); }
+        if (name == "Event") { return @tr("Event mode, no continues"); }
+        if (name == "Continue") { return @tr("Continues"); }
+        return name;
+    }
+    pure public function own-choice(name: string, choice: string) -> string {
+        if (choice == "Off") { return @tr("Off"); }
+        if (choice == "On") { return @tr("On"); }
+        if (choice == "Monaural") { return @tr("Mono"); }
+        if (choice == "Stereo") { return @tr("Stereo"); }
+        if (choice == "No Use") { return @tr("no memory card reader" => "None"); }
+        if (choice == "SEGA") { return "Sega"; }
+        if (choice == "Free Select") { return @tr("either game speed" => "Either"); }
+        if (choice == "Normal") { return @tr("Normal"); }
+        if (choice == "Turbo") { return @tr("Turbo"); }
+        return choice;
+    }
     pure public function minutes(n: int) -> string { @tr("{} min", n) }
     pure public function seconds(n: int) -> string { @tr("{} sec", n) }
     pure public function never() -> string { @tr("Never") }

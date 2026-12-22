@@ -6,8 +6,13 @@ use booty_library::{
     Credit, Filter, Game, GameKey, GamePage, Image, Library, OwnerError, Picture, ReadInside, ScanStep, System,
     SystemShelf,
 };
+use booty_proto::Region;
 use std::{
-    sync::{Arc, mpsc},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
 };
 
@@ -36,11 +41,10 @@ const SPLASH: usize = 24;
 pub const SETTINGS: [&str; 6] = ["brightness", "idle_after", "dim_after", "off_after", "monitor", "set_up"];
 
 impl Stock {
-    fn read(library: &Library) -> Result<Self, OwnerError> {
+    fn read(library: &Library, region: Region) -> Result<Self, OwnerError> {
         let mut games = Vec::new();
         for game in library.games(&Filter::default()) {
-            // The region only decides which of a game's own settings are listed, and the door does not show those yet.
-            games.extend(library.page(&game.key, booty_proto::Region::default())?);
+            games.extend(library.page(&game.key, region)?);
         }
         let mut stock = Self { systems: library.systems(), games, ..Self::default() };
         stock.favorites = library.favorites().iter().filter_map(|g| stock.find(&g.key)).collect();
@@ -135,11 +139,18 @@ pub fn still(page: &GamePage) -> Option<&Image> {
     page.game.still.as_ref()
 }
 
+type Tell = dyn Fn(&Arc<Library>) + Send + Sync;
 type Job = Box<dyn FnOnce(&Arc<Library>) + Send>;
 
 #[derive(Clone)]
 pub struct Store {
     jobs: mpsc::Sender<Job>,
+    /// What the cabinet is set to.
+    region: Arc<Mutex<Region>>,
+    /// The shelf has been handed on once. Before the first scan is done it would look empty.
+    told: Arc<AtomicBool>,
+    /// Reads the shelf again and hands it on.
+    tell: Arc<Tell>,
 }
 
 impl Store {
@@ -150,8 +161,21 @@ impl Store {
         ready: impl Fn(Stock) + Send + Sync + 'static,
     ) -> std::io::Result<Self> {
         let (jobs, inbox) = mpsc::channel::<Job>();
-        let store = Self { jobs };
-        let (scan, ready) = (store.clone(), Arc::new(ready));
+        let region = Arc::new(Mutex::new(Region::default()));
+        let (ready, told) = (Arc::new(ready), Arc::new(AtomicBool::new(false)));
+        let tell = {
+            let (region, ready, told) = (region.clone(), ready.clone(), told.clone());
+            Arc::new(move |library: &Arc<Library>| {
+                told.store(true, Ordering::Relaxed);
+                let region = *region.lock().unwrap_or_else(PoisonError::into_inner);
+                match Stock::read(library, region) {
+                    Ok(stock) => ready(stock),
+                    Err(e) => log::error!("the shelf cannot be read: {e}"),
+                }
+            })
+        };
+        let store = Self { jobs, region, told, tell: tell.clone() };
+        let scan = store.clone();
         thread::Builder::new().name("library".into()).spawn(move || {
             let library = match library() {
                 Ok(library) => Arc::new(library),
@@ -161,10 +185,6 @@ impl Store {
                 }
             };
             log::info!("the owner's data: {:?}", library.owner_health());
-            let tell = move |library: &Arc<Library>| match Stock::read(library) {
-                Ok(stock) => ready(stock),
-                Err(e) => log::error!("the shelf cannot be read: {e}"),
-            };
             let (step, done, failed) = (scan.clone(), scan, tell.clone());
             let started = library.scan_in_background(
                 reader,
@@ -199,6 +219,19 @@ impl Store {
     fn job(&self, job: impl FnOnce(&Arc<Library>) + Send + 'static) {
         // The library's thread only ends when the catalog is unusable, and then there is nothing to change.
         let _ = self.jobs.send(Box::new(job));
+    }
+
+    /// The shelf is read again if this is news: some of a game's settings come with the region.
+    pub fn set_region(&self, region: Region) {
+        let old = std::mem::replace(&mut *self.region.lock().unwrap_or_else(PoisonError::into_inner), region);
+        if old != region {
+            let (told, tell) = (self.told.clone(), self.tell.clone());
+            self.job(move |library| {
+                if told.load(Ordering::Relaxed) {
+                    tell(library);
+                }
+            });
+        }
     }
 
     /// Makes one change to the owner's data. The screens have already shown it, so only a failure is news.

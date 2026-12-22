@@ -9,7 +9,7 @@ use crate::{
     trouble,
 };
 use booty_library::{GameKey, PlayResult};
-use booty_proto::{FailedOption, Game, Now, Problem, Request};
+use booty_proto::{FailedOption, Game, Now, Problem, Region, Request};
 
 /// The note under the meter's number is this wide.
 const NOTE: f32 = 176.0;
@@ -92,6 +92,10 @@ impl App {
             self.loading.forget();
         }
         self.state = Some(state);
+        // The region decides which settings some games have.
+        if let Some(store) = &self.store {
+            store.set_region(self.region());
+        }
         self.note_loaded();
         // A failure comes to the front, wherever its owner wandered off to meanwhile.
         let typing = matches!(self.nav.now(), Screen::Splash | Screen::Address | Screen::Name | Screen::ShutDown);
@@ -106,6 +110,11 @@ impl App {
     /// The game on the cabinet is the one played last, before the owner's history says so.
     pub(super) fn note_loaded(&mut self) {
         self.stock.recent = self.loaded_game().or(self.stock.recent);
+    }
+
+    /// What the cabinet is set to, or what one not set up yet counts as.
+    pub(super) fn region(&self) -> Region {
+        self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map_or_else(Region::default, |c| c.region)
     }
 
     fn is_working(&self, state: &State) -> bool {
