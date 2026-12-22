@@ -1,0 +1,17 @@
+# Answers the exam with the Rust port of naomi/, settings/ and arcadeutils. Its own workspace, so nothing here ships.
+[package]
+name = "exam-adapter-rom"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# A copy of crates/rom made by prepare.sh: the same text, with the windows in opened/ added at the end.
+booty-rom = { path = "../../../.cache/exam/port-rom" }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+
+[workspace]
+
+[profile.release]
+# A number that overflows shows up as a panic instead of passing by.
+overflow-checks = true
