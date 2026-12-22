@@ -1,4 +1,4 @@
-//! When nobody is there: gameplay, then a dim screen, then a dark one. And Craig's Geese.
+//! When nobody is there: gameplay, then a dim screen, then a dark one.
 
 use super::*;
 use crate::{
@@ -158,28 +158,5 @@ impl App {
     pub(super) fn idle_reel(&self) -> Option<Reel> {
         let games = if self.rest.has_clips { self.rest.games.clone() } else { Vec::new() };
         Some(Reel { games, at: self.rest.at, width: 1067, height: 800 })
-    }
-
-    // ---- Geese
-
-    pub(super) fn geese(&mut self) -> ModelRc<slint::Image> {
-        // He stands left of the middle of his picture, and all of him is in these 900 pixels.
-        let part = Crop { left: 98.0 / 1280.0, ..WHOLE };
-        let frames: Vec<_> =
-            (0..2).filter_map(|n| self.pictures.get(&Cut::new(Source::Geese(n), part, 900, 800))).collect();
-        // Both or neither, so he never stands still.
-        model(if frames.len() == 2 { frames } else { Vec::new() })
-    }
-
-    pub(super) fn show_geese(&mut self) {
-        if self.kind() != Kind::NoGames {
-            return;
-        }
-        let geese = self.geese();
-        if let Some(door) = self.door()
-            && door.get_geese().row_count() != geese.row_count()
-        {
-            door.set_geese(geese);
-        }
     }
 }

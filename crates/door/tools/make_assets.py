@@ -101,7 +101,12 @@ def main():
         painting = Image.open(ROOT / f"art/originals/interface/background_{system}.jpg").convert("RGB")
         painting.save(OUT / "paintings" / f"{system}.jpg", quality=92, subsampling=0, optimize=True)
     shutil.copyfile(ROOT / "art/originals/interface/main.jpg", OUT / "paintings/arcade.jpg")
-    shutil.copyfile(ROOT / "art/originals/interface/background_no_game.gif", OUT / "paintings/geese.gif")
+    # Geese's file has him at about four times his size. One pixel for each of his own is enough: the screen draws him larger.
+    geese = Image.open(ROOT / "art/geese-laughing.webp")
+    (OUT / "geese").mkdir(exist_ok=True)
+    for n in range(2):
+        geese.seek(n)
+        geese.convert("RGBA").resize((75, 123), Image.NEAREST).save(OUT / "geese" / f"{n + 1}.png", optimize=True)
 
 
 main()

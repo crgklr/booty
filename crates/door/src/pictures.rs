@@ -3,7 +3,6 @@
 //! Each picture is made at exactly the size it is shown. Asking never waits: the answer is the picture if it is
 //! ready, and otherwise nothing for now, with a call when it arrives. A missing or damaged file stays nothing.
 
-use anyhow::Context;
 use booty_library::{Crop, Image as Art, Picture, System};
 use fast_image_resize::{PixelType, ResizeOptions, Resizer, images::Image as Plane};
 use image::ImageReader;
@@ -28,8 +27,6 @@ pub enum Source {
     Painting(System),
     /// His arcade.
     Arcade,
-    /// One of the two frames of his Geese.
-    Geese(usize),
 }
 
 pub const WHOLE: Crop = Crop { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
@@ -204,7 +201,6 @@ fn make(cut: &Cut, resizer: &mut Resizer) -> anyhow::Result<Pixels> {
         Source::File(path) => std::fs::read(path)?.into(),
         Source::Painting(system) => std::borrow::Cow::Borrowed(painting(*system)),
         Source::Arcade => std::borrow::Cow::Borrowed(&include_bytes!("../assets/paintings/arcade.jpg")[..]),
-        Source::Geese(frame) => return geese(*frame, cut),
     };
     let mut reader = ImageReader::new(Cursor::new(&bytes[..])).with_guessed_format()?;
     let mut limits = image::Limits::default();
@@ -222,21 +218,6 @@ fn make(cut: &Cut, resizer: &mut Resizer) -> anyhow::Result<Pixels> {
 }
 
 /// Craig's GIF pixel for pixel: only the empty background at its sides is left off.
-fn geese(frame: usize, cut: &Cut) -> anyhow::Result<Pixels> {
-    use image::AnimationDecoder;
-    let gif = image::codecs::gif::GifDecoder::new(Cursor::new(&include_bytes!("../assets/paintings/geese.gif")[..]))?;
-    let frame = gif.into_frames().nth(frame).context("Geese has two frames")??.into_buffer();
-    let [left, top, _, _] = cut.part.map(|v| f64::from(v) / 1e6);
-    let (x, y) = ((left * f64::from(frame.width())).round() as u32, (top * f64::from(frame.height())).round() as u32);
-    anyhow::ensure!(x + cut.width <= frame.width() && y + cut.height <= frame.height(), "outside the frame");
-    let part = image::imageops::crop_imm(&frame, x, y, cut.width, cut.height).to_image();
-    let mut out = SharedPixelBuffer::<Rgb8Pixel>::new(cut.width, cut.height);
-    for (to, from) in out.make_mut_slice().iter_mut().zip(part.pixels()) {
-        *to = Rgb8Pixel { r: from.0[0], g: from.0[1], b: from.0[2] };
-    }
-    Ok(Pixels::Plain(out))
-}
-
 fn painting(system: System) -> &'static [u8] {
     match system {
         System::Naomi => include_bytes!("../assets/paintings/naomi.jpg"),
@@ -291,17 +272,6 @@ mod tests {
     fn the_whole_picture_gives_its_middle() {
         assert_eq!(cut(WHOLE, 800, 600).area(1920.0, 1080.0), [240.0, 0.0, 1440.0, 1080.0]);
         assert_eq!(cut(WHOLE, 800, 600).area(600.0, 800.0), [0.0, 175.0, 600.0, 450.0]);
-    }
-
-    #[test]
-    fn geese_has_two_different_frames() {
-        let frame = |n| {
-            let part = Crop { left: 98.0 / 1280.0, ..WHOLE };
-            let Pixels::Plain(p) = geese(n, &Cut::new(Source::Geese(n), part, 900, 800)).unwrap() else { panic!() };
-            p.as_bytes().to_vec()
-        };
-        assert_ne!(frame(0), frame(1));
-        assert!(geese(2, &cut(WHOLE, 900, 800)).is_err());
     }
 
     #[test]

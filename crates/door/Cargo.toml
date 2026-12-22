@@ -19,7 +19,7 @@ serde_json.workspace = true
 log.workspace = true
 env_logger.workspace = true
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit-x11", "backend-linuxkms-noseat", "renderer-femtovg"] }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 fast_image_resize = "6"
 harfrust = "0.12"
 skrifa = "0.44"

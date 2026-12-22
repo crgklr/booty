@@ -80,8 +80,6 @@ export component Door inherits Window {
     in property <bool> shelf-passing;
     callback shelf-touched(kind: PointerEventKind, x: length, y: length);
 
-    // Craig's Geese, frame by frame.
-    in property <[image]> geese;
     callback shut-down-asked;
 
     callback cancel-kept;
@@ -159,7 +157,6 @@ export component Door inherits Window {
     }
     if Stage.shows(Kind.setup): Setup { }
     if Stage.shows(Kind.no-games): NoGames {
-        geese: root.geese;
         settings => { root.settings-tapped(); }
         shut-down => { root.shut-down-asked(); }
     }

@@ -367,7 +367,7 @@ impl App {
         view.set_layout(plan.layout);
         match plan.layout {
             TroubleLayout::Card => view.set_still(self.sent_first_frame(game, 800, 600)),
-            TroubleLayout::Geese => view.set_geese(self.geese()),
+            TroubleLayout::Geese => {}
             TroubleLayout::Waiting | TroubleLayout::Power => view.set_art(self.sent_poster(game, 380, 480)),
         }
         view.set_scene(CabinetScene::Trouble);

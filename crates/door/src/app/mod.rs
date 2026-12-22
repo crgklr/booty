@@ -309,7 +309,6 @@ impl App {
         self.home.restock(&self.stock);
         // The newest picture asked for is made first, so what is needed soonest is asked for last.
         self.show_home();
-        self.show_geese();
         if first {
             self.stock_splash();
         } else if let Some(key) = open {
@@ -445,9 +444,8 @@ impl App {
 
     fn show(&mut self, kind: Kind) {
         match kind {
-            Kind::None | Kind::Splash => {}
+            Kind::None | Kind::Splash | Kind::NoGames => {}
             Kind::Home => self.show_home(),
-            Kind::NoGames => self.show_geese(),
             Kind::Setup => self.show_setup(),
             Kind::System => self.show_system(),
             Kind::List => self.show_list(),

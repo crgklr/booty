@@ -52,7 +52,6 @@ export global CabinetView {
     in property <[string]> text;
     in property <[Action]> actions;
     in property <image> art;
-    in property <[image]> geese;
 
     // After a cancel. With no game before, there is only the one to send again.
     in property <Look> old;
@@ -262,8 +261,8 @@ component Trouble inherits Rectangle {
         width: 380px;
         height: 200px;
         text: root.actions[0].text.to-uppercase();
-        fill: root.look.accent;
-        text-color: root.look.accent-text;
+        fill: root.layout == TroubleLayout.geese ? Theme.red : root.look.accent;
+        text-color: root.layout == TroubleLayout.geese ? Theme.white : root.look.accent-text;
         tapped => { CabinetView.act(root.actions[0].act); }
     }
     if root.layout == TroubleLayout.waiting || root.layout == TroubleLayout.power: Image {
@@ -311,20 +310,26 @@ component Trouble inherits Rectangle {
         Poster { x: Theme.margin; y: 40px; lines: CabinetView.title; room: 852px; largest: 175px; gap: 26px; }
         Paragraph { x: Theme.margin; y: 754px - self.tall; text: CabinetView.text[0]; room: 852px; size: 34px; }
     }
-    if root.layout == TroubleLayout.geese: Geese { x: 0px; y: 0px; frames: CabinetView.geese; }
+    if root.layout == TroubleLayout.geese: Geese {
+        x: 0px;
+        y: 0px;
+        lines: [@tr("NO"), @tr("GAME")];
+        away: Stage.away-of(Kind.cabinet);
+    }
     if root.layout == TroubleLayout.geese: Rectangle {
         x: 900px;
         y: 0px;
         width: 380px;
         height: 480px;
-        background: Theme.yellow;
-        heading := Poster { x: Theme.margin; y: 32px; lines: CabinetView.title; room: 332px; largest: 110px; }
+        background: Theme.ink;
+        heading := Poster { x: Theme.margin; y: 32px; lines: CabinetView.title; room: 332px; largest: 110px; color: Theme.white; }
         Paragraph {
             x: Theme.margin;
             y: heading.y + heading.tall + 14px;
             text: CabinetView.text[0];
             room: 340px;
             lead: 36px;
+            color: Theme.white;
         }
     }
     if root.layout == TroubleLayout.card: Rectangle {
