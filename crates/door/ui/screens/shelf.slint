@@ -83,7 +83,7 @@ component Book inherits Rectangle {
     clip: true;
     background: Theme.white.mix(root.face.field, max(root.flash, root.more-flash));
 
-    if root.place.open > 0.01: Rectangle {
+    if root.place.open > 0.01: book := Rectangle {
         x: 96px - root.turned;
         y: 0px;
         width: 800px;
@@ -95,7 +95,7 @@ component Book inherits Rectangle {
             552px / max(0.1, Ink.width(root.face.rest-caps, Face.poster)));
         property <length> line: self.size * Theme.cap;
         property <length> tall: self.line + (self.two ? self.line + 16px : 0px) + 24px + Theme.body-size * Theme.cap;
-        property <length> top: 600px + (200px - self.tall) / 2;
+        property <length> top: (200px - self.tall) / 2;
         property <length> facts-y: self.top + self.tall - Theme.body-size * Theme.cap;
         Gameplay {
             x: 0px;
@@ -105,47 +105,56 @@ component Book inherits Rectangle {
             game: root.face.game;
             still: root.face.still;
         }
-        Words {
-            x: Theme.margin;
-            y: parent.top;
-            text: root.face.main-caps;
-            face: Face.poster;
-            size: parent.size;
-            color: parent.now-color;
-        }
-        if two: Words {
-            x: Theme.margin;
-            y: parent.top + parent.line + 16px;
-            text: root.face.rest-caps;
-            face: Face.poster;
-            size: parent.size;
-            color: parent.now-color;
-        }
-        Words {
-            x: Theme.margin;
-            y: parent.facts-y;
-            text: root.face.year == 0 ? root.face.maker : @tr("maker, year" => "{}, {}", root.face.maker, root.face.year);
-            color: parent.now-color;
-        }
-        Words {
-            x: 576px;
-            y: parent.facts-y;
-            text: @tr("More");
-            side: Side.right;
-            color: parent.now-color;
-        }
+        // Everything beside the gameplay is drawn once and kept: only the clip changes from frame to frame.
         Rectangle {
-            x: 600px;
+            x: 0px;
             y: 600px;
-            width: 200px;
+            width: 800px;
             height: 200px;
-            background: Theme.white.mix(root.face.needs == "" ? root.face.accent : Theme.ink, root.play-flash);
-            PlayWords {
-                x: 100px;
-                y: 100px;
-                room: 152px;
-                needs: root.face.needs;
-                color: root.play-flash > 0.5 ? Theme.ink : root.face.needs == "" ? root.face.accent-text : Theme.white;
+            cache-rendering-hint: true;
+            background: root.background;
+            Words {
+                x: Theme.margin;
+                y: book.top;
+                text: root.face.main-caps;
+                face: Face.poster;
+                size: book.size;
+                color: book.now-color;
+            }
+            if book.two: Words {
+                x: Theme.margin;
+                y: book.top + book.line + 16px;
+                text: root.face.rest-caps;
+                face: Face.poster;
+                size: book.size;
+                color: book.now-color;
+            }
+            Words {
+                x: Theme.margin;
+                y: book.facts-y;
+                text: root.face.year == 0 ? root.face.maker : @tr("maker, year" => "{}, {}", root.face.maker, root.face.year);
+                color: book.now-color;
+            }
+            Words {
+                x: 576px;
+                y: book.facts-y;
+                text: @tr("More");
+                side: Side.right;
+                color: book.now-color;
+            }
+            Rectangle {
+                x: 600px;
+                y: 0px;
+                width: 200px;
+                height: 200px;
+                background: Theme.white.mix(root.face.needs == "" ? root.face.accent : Theme.ink, root.play-flash);
+                PlayWords {
+                    x: 100px;
+                    y: 100px;
+                    room: 152px;
+                    needs: root.face.needs;
+                    color: root.play-flash > 0.5 ? Theme.ink : root.face.needs == "" ? root.face.accent-text : Theme.white;
+                }
             }
         }
     }
@@ -154,6 +163,9 @@ component Book inherits Rectangle {
         y: 0px;
         width: 96px;
         height: 800px;
+        // Kept like the row. Without a color of its own the kept picture would end where the unturned title does.
+        cache-rendering-hint: true;
+        background: root.background;
         SpineTitle {
             width: 96px;
             main: root.face.main-caps;
@@ -205,6 +217,7 @@ export component Shelf inherits Rectangle {
         property <float> flash: root.lit == Lit.back ? 1 : 0;
         animate flash { duration: root.lit == Lit.back ? 0ms : 110ms; }
         background: Theme.white.mix(Theme.ink, self.flash);
+        cache-rendering-hint: true;
         SpineTitle {
             width: 96px;
             main: root.title;
