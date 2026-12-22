@@ -2,6 +2,8 @@
 . test/common.sh
 . test/qemu.sh
 [ -f keys/booty-update.key ] || { fail "this image's signing key is not here"; finish; }
+# In a USB card reader: these starts write a lot, and QEMU's card slot breaks down under that. See README.md.
+socket=usb
 boot_files
 new_card
 remote_login

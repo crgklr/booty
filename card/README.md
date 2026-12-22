@@ -212,8 +212,9 @@ good, damaged, crashing and test updates. It also freezes the door, shuts down f
 QEMU runs the real kernel, start code, system and services. It does not run the Pi's firmware, so `bootcode.bin`,
 `start.elf` and `config.txt` are unproven. It has no graphics processor, HDMI, video decoder or real network port, its
 watchdog fires the moment it is armed, and its timing means nothing. Its card slot
-sometimes loses a write to BOOTY when busy, and once the kernel's card driver crashed there. The same writes through a
-USB card reader have not failed, so the one test that writes to BOOTY from the Pi goes that way. We take it for QEMU's
+sometimes loses a write to BOOTY when busy, and twice the kernel's card driver broke down there, once while an update
+was being tried, and nothing could be read from the card any more. The same writes through a
+USB card reader have not failed, so the tests that write the most, updates and the `Logs` folder, go that way. We take it for QEMU's
 fault, because every Raspberry Pi OS card is written this way by this driver, but only a real Pi 3 can settle it.
 
 On the real Pi, in this order:
