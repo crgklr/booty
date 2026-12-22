@@ -1,7 +1,7 @@
 import { Theme, Ink, Face } from "../theme.slint";
 import { Stage, Kind } from "../stage.slint";
 import { Words, Down, Fitted, Poster, Paragraph } from "../parts/words.slint";
-import { Block, Button, BigButton, Booty } from "../parts/block.slint";
+import { Block, Button, BigButton, Booty, Choices } from "../parts/block.slint";
 
 export enum SetupStep { looking, found, games }
 export struct Slim { main: string, rest: string, field: color, text-color: color, foot: image }
@@ -15,6 +15,10 @@ export global SetupView {
     in property <[string]> regions;
     in property <int> region;
     callback set-region(int);
+    in property <bool> typed;
+    in property <[string]> systems;
+    in property <int> system;
+    callback set-system(int);
     callback use;
     callback type-address;
     callback start;
@@ -47,7 +51,19 @@ export component Setup inherits Rectangle {
     // The two lit bars run along while Booty looks.
     Timer { interval: 120ms; running: SetupView.step == SetupStep.looking; triggered => { root.beat = mod(root.beat + 1, 8); } }
     TouchArea { }
-    if SetupView.step != SetupStep.games: Image { x: 0px; y: 0px; width: 900px; height: 600px; source: SetupView.painting; }
+    if SetupView.step != SetupStep.games: Image { x: 0px; y: 0px; width: 900px; height: SetupView.step == SetupStep.found ? 500px : 600px; source: SetupView.painting; }
+    if SetupView.step == SetupStep.found: Choices {
+        x: 0px;
+        y: 500px;
+        width: 900px;
+        height: 100px;
+        options: SetupView.systems;
+        chosen: SetupView.system;
+        size: 40px;
+        fill: Theme.peach;
+        text-color: Theme.ink;
+        choose(n) => { SetupView.set-system(n); }
+    }
     if SetupView.step == SetupStep.looking: Card {
         title: [@tr("PLUG IN"), @tr("YOUR CABINET")];
         largest: 110px;
@@ -69,8 +85,8 @@ export component Setup inherits Rectangle {
         }
     }
     if SetupView.step == SetupStep.found: Card {
-        title: [@tr("FOUND IT")];
-        text: @tr("A cabinet answered at {}.", SetupView.address);
+        title: SetupView.typed ? [@tr("YOUR CABINET")] : [@tr("FOUND IT")];
+        text: SetupView.typed ? @tr("Its address is {}.", SetupView.address) : @tr("A cabinet answered at {}.", SetupView.address);
     }
     if SetupView.step == SetupStep.found: Rectangle {
         x: 900px;

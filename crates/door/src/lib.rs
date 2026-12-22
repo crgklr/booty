@@ -1,5 +1,6 @@
 //! Booty's door: the screens, touch, animation and video. See ARCHITECTURE.md.
 
+mod alive;
 mod app;
 mod cabinet;
 #[cfg(feature = "dev")]

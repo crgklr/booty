@@ -55,7 +55,7 @@ From power to the splash, and from the splash to Home, with a stopwatch and the 
 
 ## 4. When the video hardware fails
 
-With the development build, `BOOTY_DEV_DECODER=missing`, `failing` (after a second) and `silent` (never a picture; the door gives up after 3 seconds) each put a broken decoder in the place of the real one. Each must end with the clip playing and one line in the log. This works in the build box. It has never been seen with the real driver, so also try the real thing: play clips for an hour, changing games, and look for `clips are decoded by the processor from now on`. A decoder that stops in the middle of a clip without saying so is not noticed until the next clip.
+With the development build, `BOOTY_DEV_DECODER=missing`, `failing` (after a second), `silent` (never a picture; the door gives up after 3 seconds), `stalling` (loses its pictures after two seconds) and `hanging` (never returns, even when stopped) each put a broken decoder in the place of the real one. Each must end with the clip playing and one line in the log. This works in the build box. It has never been seen with the real driver, so also try the real thing: play clips for an hour, changing games, and look for `clips are decoded by the processor from now on`. One that stops in the middle of a clip is given up after 2 seconds without a picture; the same line in the log on a healthy Pi means that 2 seconds is too short.
 
 ## 5. The screen
 
@@ -63,7 +63,11 @@ With the development build, `BOOTY_DEV_DECODER=missing`, `failing` (after a seco
 - Settings, Screen: gameplay after 1 minute, dim after 5, off after 30. A touch on a dim or dark screen must only wake it.
 - Shut down: `systemctl poweroff` needs permission for the door's user. Without it the door says that it could not.
 
-## 6. The cabinet
+## 6. A frozen door
+
+With `WatchdogSec=` in the door's service, systemd starts the door again when it has drawn nothing for that long. The door asks for one frame three times in that time, even on a still screen. The first word goes out with the first frame, so the limit must be longer than the slowest start: time ten cold starts first. With the development build, `BOOTY_DEV_FREEZE=30` stops the drawing thread after 30 seconds: the door must come back by itself. Then pull the screen's cable and its power: if drawing waits for a screen, systemd restarts the door over and over until it is back, which is harmless but must be known.
+
+## 7. The cabinet
 
 Only after all of this, and with the real `booty-cabinetd`: PLAY, cancel in the first three seconds, cancel in the middle, the power switch while sending, a wrong address.
 

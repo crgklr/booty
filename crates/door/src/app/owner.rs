@@ -51,6 +51,13 @@ pub fn connect(door: &Door) {
             }
         });
     });
+    view.on_set_system(|n| {
+        with_app(|app| {
+            if let Some(&system) = SYSTEMS.get(n as usize) {
+                app.save_cabinet(|c| c.system = system);
+            }
+        });
+    });
     view.on_check(|| {
         with_app(|app| {
             app.owner.checking = true;
@@ -106,6 +113,18 @@ pub fn connect(door: &Door) {
     });
 }
 
+/// The systems a game can be sent to. Atomiswave has no way in: its games here are the ones made over for NAOMI.
+pub(super) const SYSTEMS: [System; 4] = [System::Naomi, System::Naomi2, System::Triforce, System::Chihiro];
+
+pub(super) fn system_names() -> ModelRc<SharedString> {
+    model(SYSTEMS.iter().map(|&s| system_name(s).into()).collect())
+}
+
+/// -1 for one that is not offered.
+pub(super) fn system_place(system: System) -> i32 {
+    SYSTEMS.iter().position(|s| *s == system).map_or(-1, |n| n as i32)
+}
+
 /// In the order `Say.regions` names them.
 pub(super) const REGIONS: [Region; 5] = [Region::Japan, Region::Usa, Region::Export, Region::Korea, Region::Australia];
 
@@ -144,8 +163,8 @@ impl App {
         let known = self.state.as_ref().and_then(|s| s.cabinet.clone());
         known.unwrap_or_else(|| Cabinet {
             name: self.door().map(|d| d.global::<Say>().invoke_first_name().into()).unwrap_or_default(),
-            address: String::new(),
-            system: System::Naomi,
+            address: self.setup.address.clone().unwrap_or_default(),
+            system: self.setup.system,
             // Without a chip Booty keeps the game's timer from running out, which does no harm where there is one.
             key_chip: false,
             skip_memory_check: false,
@@ -189,6 +208,8 @@ impl App {
         view.set_system(cabinet.as_ref().map(|c| system_name(c.system)).unwrap_or_default().into());
         view.set_key_chip(cabinet.as_ref().is_some_and(|c| c.key_chip));
         let region = cabinet.as_ref().map(|c| c.region).unwrap_or_default();
+        view.set_systems(system_names());
+        view.set_system_place(cabinet.as_ref().map_or(-1, |c| system_place(c.system)));
         view.set_regions(say.invoke_regions());
         view.set_region(region_place(region));
         view.set_vertical(self.stock.setting("monitor") == Some("vertical"));
@@ -301,7 +322,11 @@ impl App {
         match self.nav.now() {
             Screen::Address => {
                 if let Some(address) = self.owner.address.finished() {
-                    self.use_address(address);
+                    if self.has_no_cabinet() {
+                        self.setup.typed(address);
+                    } else {
+                        self.use_address(address);
+                    }
                 }
             }
             Screen::Name => {

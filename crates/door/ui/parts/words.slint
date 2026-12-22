@@ -118,3 +118,24 @@ export component Paragraph {
     height: 0px;
     for line[n] in root.lines: Words { y: n * root.lead; text: line; size: root.size; color: root.color; }
 }
+
+// PLAY in the middle of its block, or on two lines what the cabinet lacks.
+export component PlayWords {
+    in property <string> needs;
+    in property <length> room;
+    in property <color> color;
+    property <[string]> lines: root.needs == "" ? [@tr("PLAY")] : Ink.name-lines(root.needs);
+    property <length> size: min(root.room / max(0.1, Ink.width(root.lines[0], Face.poster)),
+        root.room / max(0.1, Ink.width(root.lines[1], Face.poster)));
+    property <length> lead: root.size * Theme.cap + 16px;
+    width: 0px;
+    height: 0px;
+    for line[n] in root.lines: Words {
+        y: n * root.lead - (root.lines.length * root.lead - 16px) / 2;
+        text: line;
+        face: Face.poster;
+        size: root.size;
+        side: Side.center;
+        color: root.color;
+    }
+}

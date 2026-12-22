@@ -80,14 +80,41 @@ fn is_big() -> bool {
 }
 
 /// A video decoder that fails, to see the door go on without it: `BOOTY_DEV_DECODER` is `missing`, `failing` (after a
-/// second) or `silent`.
+/// second), `silent`, or `stalling` or `hanging` (after two).
 pub fn broken_decoder() -> Option<&'static str> {
     Some(match env::var("BOOTY_DEV_DECODER").ok()?.as_str() {
         "missing" => "nosuchdecoder",
         "failing" => "avdec_h264 ! identity error-after=30",
         "silent" => "avdec_h264 ! valve drop=true",
+        "stalling" => "avdec_h264 ! identity name=stall",
+        "hanging" => "avdec_h264 ! identity name=hang",
         _ => return None,
     })
+}
+
+/// After 60 pictures the `stalling` decoder loses the rest, and the `hanging` one never returns, even when stopped.
+pub fn stall_decoder(pipeline: &gstreamer::Pipeline) {
+    use gstreamer::{PadProbeReturn, PadProbeType, prelude::*};
+    let named = |name| pipeline.by_name(name).and_then(|e| e.static_pad("src"));
+    let (stall, hang) = (named("stall"), named("hang"));
+    let hangs = hang.is_some();
+    let Some(pad) = stall.or(hang) else { return };
+    let count = std::sync::atomic::AtomicU32::new(0);
+    pad.add_probe(PadProbeType::BUFFER, move |_, _| match count.fetch_add(1, std::sync::atomic::Ordering::Relaxed) {
+        ..60 => PadProbeReturn::Ok,
+        _ if hangs => loop {
+            thread::park();
+        },
+        _ => PadProbeReturn::Drop,
+    });
+}
+
+/// The drawing thread stops for good after this many seconds: `BOOTY_DEV_FREEZE`.
+pub fn freeze(running: Duration) {
+    let after = env::var("BOOTY_DEV_FREEZE").ok().and_then(|s| s.parse().ok()).map(Duration::from_secs);
+    while after.is_some_and(|after| running > after) {
+        thread::sleep(Duration::from_secs(1));
+    }
 }
 
 // ---- the cabinet service
@@ -225,7 +252,7 @@ impl<H: Fn(Heard)> Pretend<H> {
                 Some(name) => (self.heard)(Heard::Refused(problem(name).unwrap_or(Problem::CannotReach))),
                 None => self.send(game, inbox),
             },
-            Request::Cancel | Request::FinishedPlaying => self.tell(Now::Empty),
+            Request::Cancel => self.tell(Now::Empty),
             Request::Find => {
                 thread::sleep(Duration::from_secs(3));
                 (self.heard)(Heard::Found(vec!["192.168.1.50".into()]));

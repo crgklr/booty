@@ -121,7 +121,7 @@ impl App {
         view.set_about(lines(sentences(&measure, about, ROOM, (free / 32.0).max(0.0) as usize)));
         view.set_title(lines(title));
         view.set_facts(lines(facts));
-        view.set_needs(missing.map(|s| say.invoke_needs(system_name(s).to_uppercase().into())).unwrap_or_default());
+        view.set_needs(self.lacking(n));
         let rows = choices(&page).into_iter().map(|choice| {
             let (label, on) = match choice {
                 Choice::Unlock => (say.invoke_unlocked(), page.options.unlock),
@@ -171,6 +171,12 @@ impl App {
         let needs = self.stock.game(n)?.system?;
         let has = self.state.as_ref()?.cabinet.as_ref()?.system;
         (!runs(has, needs)).then_some(needs)
+    }
+
+    /// What stands in place of PLAY when the cabinet cannot run the game: "NEEDS CHIHIRO".
+    pub(super) fn lacking(&self, n: usize) -> SharedString {
+        let (Some(door), Some(system)) = (self.door(), self.missing(n)) else { return SharedString::default() };
+        door.global::<Say>().invoke_needs(system_name(system).to_uppercase().into())
     }
 
     fn place_card(&self) {

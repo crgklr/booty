@@ -473,7 +473,7 @@ fn bad_clients_harm_only_themselves() {
     // Sends a flood of requests and never reads an answer.
     let mut flood = setup.door();
     others.push(thread::spawn(move || {
-        let line = to_line(&Request::FinishedPlaying).unwrap() + "nonsense\n";
+        let line = to_line(&Request::SetPowerOn { power_on: PowerOn::Nothing }).unwrap() + "nonsense\n";
         while flood.stream.write_all(line.as_bytes()).is_ok() {}
     }));
     // Sends one line without end.
@@ -506,13 +506,18 @@ fn bad_clients_harm_only_themselves() {
 
 #[test]
 fn every_client_sees_the_same() {
-    let setup = Setup::new(Behavior::default());
+    let mut setup = Setup::new(Behavior::default());
+    setup.timing.in_use = ms(300);
+    setup.start();
     let (mut one, mut two) = (setup.door(), setup.door());
+    one.until(|now| *now == Now::Empty);
     one.send(&setup.game("a", 50_000));
     let last = |door: &mut Door| door.until(is_loaded).pop();
     assert_eq!(last(&mut one), last(&mut two));
-    two.ask(Request::FinishedPlaying);
-    assert!(matches!(one.state().now, Now::Loaded { may_be_in_use: false, .. }));
+    // The players' time runs out, for both.
+    for door in [&mut one, &mut two] {
+        assert!(matches!(door.state().now, Now::Loaded { may_be_in_use: false, .. }));
+    }
     // One that comes late is told at once.
     assert!(is_loaded(&setup.door().state().now));
     // A refusal is only for the one who asked.
