@@ -76,6 +76,8 @@ class Program:
         if address == RECV_STATUS:
             if self.odd("confused"):
                 return stamp(self.rng.getrandbits(24), 7)
+            if self.expected and self.spec.get("indecisive"):
+                return stamp((self.expected << 12) | self.rng.choice([1, 2, 4]), 7)
             missing = [i for i in range(0, self.expected, 3) if i not in self.got]
             if self.expected and not missing:
                 self.expected, self.got = 0, {}
