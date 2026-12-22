@@ -132,6 +132,13 @@ fn generic_patches_say_when_they_find_nothing() {
 }
 
 #[test]
+fn an_image_can_go_to_the_thread_that_sends_it() {
+    let mut image = prepare(game(b"BBG0", 0x2000), &Request::default()).unwrap();
+    let count = std::thread::spawn(move || std::io::copy(&mut image, &mut std::io::sink()).unwrap()).join().unwrap();
+    assert_eq!(count, 0x2000);
+}
+
+#[test]
 fn an_image_seeks_like_a_file() {
     let request = Request { patches: vec![unlock()], ..Request::default() };
     let mut image = prepare(game(b"BBG0", 0x2000), &request).unwrap();

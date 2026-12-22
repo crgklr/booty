@@ -9,7 +9,7 @@ SOURCE = os.environ["PARITY_SOURCE"]
 PORT = os.environ["PARITY_PORT"]
 # How many cases of each kind the usual run takes, the fixed ones first, and how many pieces to split them into.
 USUAL = {"constants": (1, 1), "util": (400, 1), "diff": (4500, 1), "file_bytes": (700, 1), "header": (1500, 1), "eeprom": (3500, 1), "generic": (900, 1), "patcher": (1100, 3),
-         "config": (4800, 3), "setting_json": (3500, 1), "state": (6000, 1), "manager": (800, 2), "editor": (300, 2), "send": (300, 1), "real": (10**9, 3)}
+         "config": (4800, 3), "setting_json": (3500, 1), "unicode": (10**9, 1), "state": (6000, 1), "manager": (800, 2), "editor": (300, 2), "send": (300, 1), "real": (10**9, 3)}
 
 
 class TooSlow(BaseException):

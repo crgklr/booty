@@ -1,5 +1,5 @@
 """Inputs for the settings half: definition files, JSON, the manager and the editor's rules."""
-import copy, itertools, json, os, sys, unittest
+import copy, itertools, json, os, unicodedata, unittest
 
 import limits
 import settings.settings as S
@@ -198,6 +198,17 @@ class Make(Images):
         while True:
             base = {**good, "readonly": self.some(True, False, cond), "default": self.some(None, 3, "4", [{**cond, "default": 1}] * self.few(3)), "size": self.some("BYTE", "NIBBLE"), "name": self.some(*self.WORDS), "length": self.some(1, 1, 2, "4", True)}
             yield ask(self.spoil(base) if self.chance(0.8) else base)
+
+    def unicode(self):
+        """Every character there is: how it is quoted, and whether it counts as a digit, a space or the end of a line."""
+        ask = lambda **k: {"op": "setting_json", "filename": "f", "context": [], "json": source.enc({"name": "A", "size": "BYTE", "length": 1, "order": 0, "values": {}, **k})}
+        text = [chr(c) for c in range(0x110000) if not 0xD800 <= c < 0xE000]
+        for i in range(0, len(text), 4096): yield ask(length=["".join(text[i:i + 4096])])
+        digits = [c for c in text if unicodedata.decimal(c, None) is not None]
+        spaces = [c for c in text if c.isspace() or len(f"a{c}b".splitlines()) > 1]
+        near = {chr(ord(c) + by) for c in digits + spaces for by in (-1, 1) if ord(c) + by >= 0}
+        for c in sorted({*digits, *spaces, *near, *self.r.sample(text, 300)}): yield ask(length=f" 1{c}", order=f"{c}2")
+        for i in range(0, len(spaces)): yield {"op": "config", "filename": "f", "text": f"A{spaces[i]}: byte, read-only{spaces[i]}B{spaces[i]}: byte,{spaces[i]}0 - x{spaces[i]}"}
 
     def setting(self, names=("A", "b", "B", "C")):
         value = lambda: {"i": str(self.some(0, 1, 2, 3, 200, 256, -3, 1 << 33) if self.chance(0.2) else self.few(4))} if self.chance(0.97) else self.chance(0.5)
