@@ -1,0 +1,225 @@
+//! Preparing made-up games, where every byte is known.
+//! How the results compare to the original tools is for parity/rom to judge.
+#![allow(clippy::unwrap_used)]
+
+use std::io::{Cursor, Read, Seek, SeekFrom};
+
+use booty_rom::header::{Executable, Header, Region, Section};
+use booty_rom::rom_patch::SettingsPatcher;
+use booty_rom::{
+    Choice, EepromPlan, Error, Extras, Half, NoUnlock, Outcome, Patch, PrepareError, Request, Wish, identify, plan,
+    prepare, sha1,
+};
+
+/// A game with this serial and nothing else in it.
+fn game(serial: &[u8; 4], size: usize) -> Cursor<Vec<u8>> {
+    let mut header = Header::default();
+    let section = Section { offset: 0x1000, length: 0x100, load_address: 0x0C02_1000 };
+    header.set_main_executable(&Executable { entrypoint: 0x0C02_1000, sections: vec![section] }).unwrap();
+    let mut bytes = header.data().to_vec();
+    // Not by `set_serial`, which refuses the placeholder ABC0 as the source does.
+    bytes[0x134..0x138].copy_from_slice(serial);
+    bytes.resize(size, 0);
+    Cursor::new(bytes)
+}
+
+fn unlock() -> Patch {
+    Patch::new("unlock", "# File size: 8192\n\n1100: 00 00 -> 0C 01\r\n1200: * -> 05\n")
+}
+
+fn choices(choices: Vec<Choice>) -> Request {
+    Request { eeprom: Some(EepromPlan::Choices { region: Region::Usa, choices }), ..Request::default() }
+}
+
+#[test]
+fn nothing_asked_changes_nothing() {
+    let file = game(b"BBG0", 0x2000);
+    let mut image = prepare(file.clone(), &Request::default()).unwrap();
+    let mut out = Vec::new();
+    image.read_to_end(&mut out).unwrap();
+    assert_eq!(out, *file.get_ref());
+    assert_eq!(image.crc().unwrap(), !crc32fast::hash(file.get_ref()));
+    assert!(image.patches().is_empty());
+}
+
+#[test]
+fn a_patch_is_applied_once() {
+    let request = Request { patches: vec![unlock()], ..Request::default() };
+    let mut image = prepare(game(b"BBG0", 0x2000), &request).unwrap();
+    assert_eq!(image.patches(), [("unlock".to_owned(), Outcome::Applied)]);
+    let mut patched = Vec::new();
+    image.read_to_end(&mut patched).unwrap();
+    assert_eq!(patched[0x1100..0x1102], [0x0C, 1]);
+    assert_eq!(patched[0x1200], 5);
+
+    let again = prepare(Cursor::new(patched.clone()), &request).unwrap();
+    assert_eq!(again.patches(), [("unlock".to_owned(), Outcome::AlreadyInFile)]);
+    assert_eq!(again.crc().unwrap(), !crc32fast::hash(&patched));
+}
+
+#[test]
+fn a_patch_that_does_not_fit_is_named() {
+    let refuse = |file, patch: Patch| {
+        let request = Request { patches: vec![patch], ..Request::default() };
+        match prepare(file, &request) {
+            Err(PrepareError::Patch { name, reason }) => (name, reason),
+            Err(other) => panic!("wrong error: {other}"),
+            Ok(_) => panic!("accepted"),
+        }
+    };
+    let (name, reason) = refuse(game(b"BBG0", 0x2001), unlock());
+    assert_eq!(name, "unlock");
+    assert!(matches!(reason, Error::Diff(_)));
+    // Half there is not there.
+    let mut half = game(b"BBG0", 0x2000);
+    half.get_mut()[0x1100] = 0x0C;
+    assert!(matches!(refuse(half, unlock()).1, Error::Diff(_)));
+    // An empty file would otherwise pass for a successful unlock.
+    assert!(matches!(refuse(game(b"BBG0", 0x2000), Patch::new("empty", "# nothing\n")).1, Error::Diff(_)));
+}
+
+#[test]
+fn settings_are_chosen_by_name() {
+    let request = choices(vec![Choice::free_play(), Choice::new(Half::Game, "Character Unlock Level", "Full Unlock")]);
+    let file = game(b"BBG0", 0x2000);
+    let mut image = prepare(file.clone(), &request).unwrap();
+    assert!(image.len() > 0x2000);
+    let mut out = Vec::new();
+    image.read_to_end(&mut out).unwrap();
+    assert_eq!(out.len() as u64, image.len());
+
+    let eeprom = SettingsPatcher::new(&out, None).unwrap().get_eeprom().unwrap().unwrap();
+    let settings = booty_rom::settings::naomi::SettingsManager::built_in().from_eeprom(&eeprom).unwrap();
+    let current = |half: &booty_rom::settings::model::Settings, name: &str| {
+        half.settings.iter().find(|setting| setting.name == name).unwrap().current.unwrap().value
+    };
+    assert_eq!(current(&settings.system, "Coin Assignments"), 0x1A);
+    assert_eq!(current(&settings.game, "Character Unlock Level"), 4);
+}
+
+#[test]
+fn unknown_settings_are_errors() {
+    let refuse = |choice| prepare(game(b"BBG0", 0x2000), &choices(vec![choice])).err().unwrap();
+    let error = refuse(Choice::new(Half::Game, "Coin Assignments", "#27 (Free Play)"));
+    assert!(matches!(error, PrepareError::UnknownSetting(name) if name == "Coin Assignments"));
+    let error = refuse(Choice::new(Half::Game, "Character Unlock Level", "Everything"));
+    assert!(matches!(error, PrepareError::UnknownValue { value, .. } if value == "Everything"));
+}
+
+#[test]
+fn a_file_that_is_no_game_takes_no_settings() {
+    for size in [0, 4, 0x2000] {
+        let nonsense = || Cursor::new(vec![7; size]);
+        assert!(matches!(prepare(nonsense(), &choices(vec![])), Err(PrepareError::Settings(_))));
+        assert_eq!(prepare(nonsense(), &Request::default()).unwrap().len(), size as u64);
+        let identity = identify(&mut nonsense()).unwrap();
+        assert_eq!((identity.size, identity.naomi, identity.atomiswave), (size as u64, None, None));
+    }
+}
+
+#[test]
+fn protected_games_need_their_own_patch_first() {
+    // The right serial on the wrong file: the protection cannot be removed.
+    let error = prepare(game(b"BAC0", 0x2000), &choices(vec![])).err().unwrap();
+    assert!(matches!(error, PrepareError::Patch { name, .. } if name == "CrazyTaxi_noprotect"));
+    // With nothing attached there is nothing to notice.
+    assert!(prepare(game(b"BAC0", 0x2000), &Request::default()).is_ok());
+}
+
+#[test]
+fn generic_patches_say_when_they_find_nothing() {
+    let free = Request { force_free_play: true, ..Request::default() };
+    assert!(matches!(prepare(game(b"BBG0", 0x2000), &free), Err(PrepareError::FreePlay(_))));
+    let quiet = Request { force_silent_attract: true, ..Request::default() };
+    assert!(matches!(prepare(game(b"BBG0", 0x2000), &quiet), Err(PrepareError::Silence(_))));
+}
+
+#[test]
+fn an_image_can_go_to_the_thread_that_sends_it() {
+    let mut image = prepare(game(b"BBG0", 0x2000), &Request::default()).unwrap();
+    let count = std::thread::spawn(move || std::io::copy(&mut image, &mut std::io::sink()).unwrap()).join().unwrap();
+    assert_eq!(count, 0x2000);
+}
+
+#[test]
+fn an_image_seeks_like_a_file() {
+    let request = Request { patches: vec![unlock()], ..Request::default() };
+    let mut image = prepare(game(b"BBG0", 0x2000), &request).unwrap();
+    let mut two = [0; 2];
+    image.seek(SeekFrom::End(-0xF00)).unwrap();
+    image.read_exact(&mut two).unwrap();
+    assert_eq!(two, [0x0C, 1]);
+    assert_eq!(image.seek(SeekFrom::Current(-2)).unwrap(), 0x1100);
+    assert!(image.seek(SeekFrom::Current(-0x1101)).is_err());
+    assert_eq!(image.seek(SeekFrom::Start(u64::MAX)).unwrap(), u64::MAX);
+    assert_eq!(image.read(&mut two).unwrap(), 0);
+}
+
+#[test]
+fn labels_are_read() {
+    let mut file = game(b"ABC0", 0x10000);
+    let label = b"SYSTEM_X_APP    SNK PLAYMORE                    SAMURAI SPIRITS 6               20050829";
+    file.get_mut()[0xFF00..0xFF00 + label.len()].copy_from_slice(label);
+    let identity = identify(&mut file).unwrap();
+    assert_eq!(identity.naomi.unwrap().serial, *b"ABC0");
+    let old = identity.atomiswave.unwrap();
+    assert_eq!(old.maker.unwrap(), "SNK PLAYMORE");
+    assert_eq!(old.title.unwrap(), "SAMURAI SPIRITS 6");
+    assert_eq!(old.date.unwrap().to_string(), "2005-08-29");
+    file.get_mut()[0xFF50] = 0xFF;
+    assert_eq!(identify(&mut file).unwrap().atomiswave.unwrap().date, None);
+    // "abc", the example in the standard.
+    let known = "a9993e364706816aba3e25717850c26c9cd0d89d";
+    let hash: String = sha1(&mut Cursor::new(b"abc")).unwrap().iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(hash, known);
+}
+
+fn wanted(file: &mut Cursor<Vec<u8>>, extras: Extras) -> Result<Request, NoUnlock> {
+    plan(&identify(file).unwrap(), &extras).map(|plan| plan.request)
+}
+
+#[test]
+fn an_unlock_by_setting_needs_no_patch_and_wins_over_the_owner() {
+    let locked = [("Character Unlock Level".to_owned(), "No Unlocks".to_owned())].into();
+    let request = wanted(
+        &mut game(b"BBG0", 0x2000),
+        Extras { unlock: true, free_play: true, region: Region::Korea, settings: locked, ..Extras::default() },
+    );
+    let request = request.unwrap();
+    assert!(request.patches.is_empty() && !request.force_free_play);
+    let Some(EepromPlan::Choices { choices, region: Region::Korea }) = request.eeprom else { panic!("no settings") };
+    assert_eq!(choices[0], Choice::new(Half::Game, "Region", "Korea"), "first, so that the owner's own wins");
+    assert_eq!(choices[2], Choice::new(Half::Game, "Character Unlock Level", "Full Unlock"));
+    assert_eq!(choices[3], Choice::free_play());
+}
+
+#[test]
+fn a_game_without_a_known_unlock_is_refused_and_plain_wishes_are_plain() {
+    let mut file = game(b"ABC0", 0x2000);
+    assert!(wanted(&mut file, Extras { unlock: true, ..Extras::default() }).is_err());
+    assert_eq!(wanted(&mut file, Extras::default()).unwrap(), Request::default());
+    let quiet = wanted(&mut file, Extras { mute: true, ..Extras::default() }).unwrap();
+    assert_eq!(quiet, Request { force_silent_attract: true, ..Request::default() });
+}
+
+#[test]
+fn a_wish_that_cannot_be_met_is_named() {
+    let unmet = |serial, extras| {
+        let mut file = game(serial, 0x2000);
+        let plan = plan(&identify(&mut file).unwrap(), &extras).unwrap();
+        plan.unmet(&prepare(file, &plan.request).err().unwrap())
+    };
+    let set = |name: &str, value: &str| Extras {
+        free_play: true,
+        settings: [(name.to_owned(), value.to_owned())].into(),
+        ..Extras::default()
+    };
+    assert_eq!(unmet(b"ABC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
+    assert_eq!(unmet(b"ABC0", Extras { mute: true, ..Extras::default() }), Some(Wish::Mute));
+    assert_eq!(unmet(b"BBG0", set("Region", "Mars")), Some(Wish::Setting("Region".into())));
+    assert_eq!(unmet(b"BBG0", set("Color", "Red")), Some(Wish::Setting("Color".into())));
+    // Only a Korean game has a voice type to choose.
+    assert_eq!(unmet(b"BBG0", set("Voice Type", "On")), Some(Wish::Setting("Voice Type".into())));
+    // Crazy Taxi's protection cannot be taken out of this file, so nothing can be attached.
+    assert_eq!(unmet(b"BAC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
+}

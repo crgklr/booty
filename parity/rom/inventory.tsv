@@ -1,0 +1,505 @@
+source	kind	name	rust	state
+arcadeutils/binary.py:7	class	BinaryDiffException	error.rs Error::Diff	compared
+arcadeutils/binary.py:11	class	BinaryDiff	binary_diff.rs Patchable	compared
+arcadeutils/binary.py:13	constant	BinaryDiff.CHUNK_SIZE	binary_diff.rs CHUNK_SIZE	compared
+arcadeutils/binary.py:16	function	BinaryDiff._hex	binary_diff.rs hex	compared
+arcadeutils/binary.py:24	function	BinaryDiff.diff	binary_diff.rs diff	compared
+arcadeutils/binary.py:27	error	BinaryDiff.diff: BinaryDiffException('Cannot diff different-sized binary blobs!')	binary_diff.rs diff	compared
+arcadeutils/binary.py:55	function	BinaryDiff.diff._hexrun	binary_diff.rs diff	compared
+arcadeutils/binary.py:58	function	BinaryDiff.diff._output	binary_diff.rs diff	compared
+arcadeutils/binary.py:65	function	BinaryDiff.diff._combine	binary_diff.rs diff	compared
+arcadeutils/binary.py:91	function	BinaryDiff.size	binary_diff.rs size	compared
+arcadeutils/binary.py:104	function	BinaryDiff._convert	binary_diff.rs differences	compared
+arcadeutils/binary.py:111	function	BinaryDiff._gather_differences	binary_diff.rs differences	compared
+arcadeutils/binary.py:129	error	BinaryDiff._gather_differences: BinaryDiffException(f'Patch before and after length mismatch at offset {start_offset}!')	binary_diff.rs differences	compared
+arcadeutils/binary.py:134	error	BinaryDiff._gather_differences: BinaryDiffException(f'Must have at least one byte to change at offset {start_offset}!')	binary_diff.rs differences	compared
+arcadeutils/binary.py:143	error	BinaryDiff._gather_differences: BinaryDiffException(f'Cannot convert a location to a wildcard at offset {start_offset}')	binary_diff.rs differences	compared
+arcadeutils/binary.py:148	error	BinaryDiff._gather_differences: BinaryDiffException(f'Patch offset {start_offset} specifies a wildcard and cannot be reversed!')	binary_diff.rs differences	compared
+arcadeutils/binary.py:192	function	BinaryDiff.patch	binary_diff.rs patch	compared
+arcadeutils/binary.py:192	option	BinaryDiff.patch(reverse=False)	binary_diff.rs patch	compared
+arcadeutils/binary.py:192	option	BinaryDiff.patch(ignore_size_differences=False)	binary_diff.rs patch	compared
+arcadeutils/binary.py:207	error	BinaryDiff.patch: BinaryDiffException(f'Patch is for binary of size {file_size} but binary is {len(binary)} bytes long!')	binary_diff.rs patch	compared
+arcadeutils/binary.py:224	error	BinaryDiff.patch: BinaryDiffException(f'Patch offset {BinaryDiff._hex(offset)} is beyond the end of the binary!')	binary_diff.rs patch	compared
+arcadeutils/binary.py:229	error	BinaryDiff.patch: BinaryDiffException(f'Patch offset {BinaryDiff._hex(offset)} expecting {BinaryDiff._hex(old[0])} but found {BinaryDiff._hex(binary[offset])}!')	binary_diff.rs patch	compared
+arcadeutils/binary.py:243	error	BinaryDiff.patch: NotImplementedError('Not implemented!')	binary_diff.rs patch	cannot happen: needs an object of a type the port's functions do not take
+arcadeutils/binary.py:254	error	BinaryDiff.patch: NotImplementedError('Not implemented!')	binary_diff.rs patch	cannot happen: needs an object of a type the port's functions do not take
+arcadeutils/binary.py:257	function	BinaryDiff.can_patch	binary_diff.rs cannot_patch	compared
+arcadeutils/binary.py:257	option	BinaryDiff.can_patch(reverse=False)	binary_diff.rs cannot_patch	compared
+arcadeutils/binary.py:257	option	BinaryDiff.can_patch(ignore_size_differences=False)	binary_diff.rs cannot_patch	compared
+arcadeutils/binary.py:300	function	BinaryDiff.description	binary_diff.rs description	compared
+arcadeutils/binary.py:310	function	BinaryDiff.needed_amount	binary_diff.rs needed_amount	compared
+arcadeutils/binary.py:318	class	ByteUtil	byte_util.rs byteswap	compared
+arcadeutils/binary.py:321	function	ByteUtil.byteswap	byte_util.rs byteswap	compared
+arcadeutils/binary.py:328	function	ByteUtil.wordswap	byte_util.rs wordswap	compared
+arcadeutils/binary.py:340	function	ByteUtil.combine16bithalves	byte_util.rs combine_16bit_halves	compared
+arcadeutils/binary.py:348	function	ByteUtil.split16bithalves	byte_util.rs split_16bit_halves	compared
+arcadeutils/binary.py:356	function	ByteUtil.combine8bithalves	byte_util.rs combine_8bit_halves	compared
+arcadeutils/binary.py:361	function	ByteUtil.split8bithalves	byte_util.rs split_8bit_halves	compared
+arcadeutils/filebytes.py:6	class	FileBytes	file_bytes.rs FileBytes	compared
+arcadeutils/filebytes.py:8	constant	FileBytes.IO_SIZE	file_bytes.rs BLOCK	compared
+arcadeutils/filebytes.py:10	function	FileBytes.__init__	file_bytes.rs new	compared
+arcadeutils/filebytes.py:25	function	FileBytes.handle	file_bytes.rs with_handle	compared
+arcadeutils/filebytes.py:28	function	FileBytes.search	file_bytes.rs search	compared
+arcadeutils/filebytes.py:28	option	FileBytes.search(start=None)	file_bytes.rs search	compared
+arcadeutils/filebytes.py:28	option	FileBytes.search(end=None)	file_bytes.rs search	compared
+arcadeutils/filebytes.py:61	function	FileBytes.search.addchunk	file_bytes.rs search	compared
+arcadeutils/filebytes.py:106	function	FileBytes.__len__	file_bytes.rs len	compared
+arcadeutils/filebytes.py:108	error	FileBytes.__len__: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs len	compared
+arcadeutils/filebytes.py:111	function	FileBytes.__add__	file_bytes.rs plus	compared
+arcadeutils/filebytes.py:113	error	FileBytes.__add__: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs plus	compared
+arcadeutils/filebytes.py:121	error	FileBytes.__add__: NotImplementedError('Not implemented!')	file_bytes.rs plus	cannot happen: needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:124	function	FileBytes.clone	file_bytes.rs clone	compared
+arcadeutils/filebytes.py:141	function	FileBytes.append	file_bytes.rs append	compared
+arcadeutils/filebytes.py:143	error	FileBytes.append: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs append	compared
+arcadeutils/filebytes.py:158	function	FileBytes.truncate	file_bytes.rs truncate	compared
+arcadeutils/filebytes.py:160	error	FileBytes.truncate: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs truncate	compared
+arcadeutils/filebytes.py:164	error	FileBytes.truncate: NotImplementedError('Not implemented!')	file_bytes.rs truncate	compared
+arcadeutils/filebytes.py:186	function	FileBytes.__gather	file_bytes.rs write_runs	compared
+arcadeutils/filebytes.py:192	function	FileBytes.__write_changes	file_bytes.rs write_runs	compared
+arcadeutils/filebytes.py:218	error	FileBytes.__write_changes: Exception('Logic error, failed to write some data!')	file_bytes.rs write_runs	cannot happen: the source checking its own work; nothing it can be given gets here
+arcadeutils/filebytes.py:220	function	FileBytes.write_changes	file_bytes.rs write_to, write_back	compared
+arcadeutils/filebytes.py:220	option	FileBytes.write_changes(new_file=None)	file_bytes.rs write_to, write_back	compared
+arcadeutils/filebytes.py:222	error	FileBytes.write_changes: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs write_to, write_back	compared
+arcadeutils/filebytes.py:243	error	FileBytes.write_changes: Exception('Logic error, somehow resized file bigger than it started?')	file_bytes.rs write_to, write_back	compared
+arcadeutils/filebytes.py:280	function	FileBytes.__slice	file_bytes.rs bounds	compared
+arcadeutils/filebytes.py:304	error	FileBytes.__slice: Exception('Logic error!')	file_bytes.rs bounds	compared
+arcadeutils/filebytes.py:320	function	FileBytes.__getitem__	file_bytes.rs at, slice	compared
+arcadeutils/filebytes.py:322	error	FileBytes.__getitem__: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs at, slice	compared
+arcadeutils/filebytes.py:330	error	FileBytes.__getitem__: IndexError('FileBytes index out of range')	file_bytes.rs at, slice	compared
+arcadeutils/filebytes.py:337	error	FileBytes.__getitem__: Exception('Logic error, should never fall through to loading file bytes in area enlarged by patches!')	file_bytes.rs at, slice	cannot happen: every place past the end of the file has a change laid over it; a slice with a step can get here, one position cannot
+arcadeutils/filebytes.py:452	error	FileBytes.__getitem__: Exception('Logic error, should never fall through to loading file bytes in area enlarged by patches!')	file_bytes.rs at, slice	compared
+arcadeutils/filebytes.py:458	error	FileBytes.__getitem__: NotImplementedError('Not implemented!')	file_bytes.rs at, slice	cannot happen: needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:468	function	FileBytes.__setitem__	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:470	error	FileBytes.__setitem__: Exception('Another FileBytes instance representing the same file was written back!')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:474	error	FileBytes.__setitem__: NotImplementedError('Not implemented!')	file_bytes.rs set_at, set_slice	cannot happen: needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:480	error	FileBytes.__setitem__: IndexError('FileBytes index out of range')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:489	error	FileBytes.__setitem__: NotImplementedError('Not implemented!')	file_bytes.rs set_at, set_slice	cannot happen: needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:497	error	FileBytes.__setitem__: NotImplementedError('Cannot resize FileBuffer!')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:500	error	FileBytes.__setitem__: NotImplementedError('Cannot resize FileBuffer!')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:503	error	FileBytes.__setitem__: NotImplementedError('Cannot resize FileBuffer!')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:510	error	FileBytes.__setitem__: NotImplementedError('Cannot resize FileBuffer!')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:513	error	FileBytes.__setitem__: NotImplementedError('Cannot resize FileBuffer!')	file_bytes.rs set_at, set_slice	compared
+arcadeutils/filebytes.py:523	error	FileBytes.__setitem__: NotImplementedError('Not implemented!')	file_bytes.rs set_at, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom.py:9	class	NaomiRomException	error.rs Error::Rom	compared
+naomi/rom.py:13	class	NaomiRomSection	header.rs Section	compared
+naomi/rom.py:14	function	NaomiRomSection.__init__	header.rs Section	compared
+naomi/rom.py:19	function	NaomiRomSection.__repr__	header.rs Section	compared
+naomi/rom.py:23	class	NaomiExecutable	header.rs Executable	compared
+naomi/rom.py:24	function	NaomiExecutable.__init__	header.rs Executable	compared
+naomi/rom.py:28	function	NaomiExecutable.__repr__	header.rs Executable	compared
+naomi/rom.py:32	class	NaomiRomRegionEnum	header.rs Region	compared
+naomi/rom.py:33	constant	NaomiRomRegionEnum.REGION_JAPAN	header.rs Region, Japan	compared
+naomi/rom.py:34	constant	NaomiRomRegionEnum.REGION_USA	header.rs Region, Usa	compared
+naomi/rom.py:35	constant	NaomiRomRegionEnum.REGION_EXPORT	header.rs Region, Export	compared
+naomi/rom.py:36	constant	NaomiRomRegionEnum.REGION_KOREA	header.rs Region, Korea	compared
+naomi/rom.py:37	constant	NaomiRomRegionEnum.REGION_AUSTRALIA	header.rs Region, Australia	compared
+naomi/rom.py:40	class	NaomiRomVersionEnum	header.rs Version	compared
+naomi/rom.py:41	constant	NaomiRomVersionEnum.VERSION_NAOMI_1	header.rs Version, Naomi1	compared
+naomi/rom.py:42	constant	NaomiRomVersionEnum.VERSION_NAOMI_2	header.rs Version, Naomi2	compared
+naomi/rom.py:45	class	NaomiEEPROMDefaults	header.rs EepromDefaults	compared
+naomi/rom.py:46	function	NaomiEEPROMDefaults.__init__	header.rs EepromDefaults	compared
+naomi/rom.py:72	function	NaomiEEPROMDefaults.__repr__	header.rs EepromDefaults	compared
+naomi/rom.py:90	class	NaomiRom	header.rs Header	compared
+naomi/rom.py:92	constant	NaomiRom.HEADER_LENGTH	header.rs LENGTH	compared
+naomi/rom.py:94	function	NaomiRom.__init__	header.rs new, of	compared
+naomi/rom.py:99	function	NaomiRom.default	header.rs default	compared
+naomi/rom.py:103	function	NaomiRom.valid	header.rs valid	compared
+naomi/rom.py:110	function	NaomiRom._raise_on_invalid	header.rs check	compared
+naomi/rom.py:112	error	NaomiRom._raise_on_invalid: NaomiRomException('Not a valid Naomi ROM!')	header.rs check	compared
+naomi/rom.py:114	function	NaomiRom._inject	header.rs put_text, put_u32	compared
+naomi/rom.py:117	error	NaomiRom._inject: Exception('Logic error!')	header.rs put_text, put_u32	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/rom.py:119	function	NaomiRom._inject_str	header.rs put_text	compared
+naomi/rom.py:125	function	NaomiRom._inject_uint32	header.rs put_u32	compared
+naomi/rom.py:128	function	NaomiRom._inject_uint16	header.rs set_date	compared
+naomi/rom.py:131	function	NaomiRom._inject_uint8	header.rs set_date, set_regions	compared
+naomi/rom.py:134	function	NaomiRom._sanitize_str	header.rs text	compared
+naomi/rom.py:137	function	NaomiRom._sanitize_uint32	header.rs u32	compared
+naomi/rom.py:140	function	NaomiRom._sanitize_uint16	header.rs date	compared
+naomi/rom.py:143	function	NaomiRom._sanitize_uint8	header.rs date, choices	compared
+naomi/rom.py:147	function	NaomiRom.version	header.rs version	compared
+naomi/rom.py:154	error	NaomiRom.version: Exception('Logic error!')	header.rs version	cannot happen: only a valid header is asked, and that has one of the two marks
+naomi/rom.py:157	function	NaomiRom.version (set)	header.rs set_version	compared
+naomi/rom.py:164	error	NaomiRom.version: NaomiRomException(f'Invalid Naomi header version value {val}!')	header.rs version	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom.py:167	function	NaomiRom.publisher	header.rs publisher	compared
+naomi/rom.py:172	function	NaomiRom.publisher (set)	header.rs set_publisher	compared
+naomi/rom.py:177	function	NaomiRom.names	header.rs names	compared
+naomi/rom.py:189	function	NaomiRom.names (set)	header.rs set_names	compared
+naomi/rom.py:210	function	NaomiRom.sequencetexts	header.rs sequence_texts	compared
+naomi/rom.py:225	function	NaomiRom.sequencetexts (set)	header.rs set_sequence_texts	compared
+naomi/rom.py:228	error	NaomiRom.sequencetexts: NaomiRomException('Expected list of eight strings for sequence texts!')	header.rs sequence_texts	compared
+naomi/rom.py:245	function	NaomiRom.defaults	header.rs defaults	compared
+naomi/rom.py:254	function	NaomiRom.defaults.get_text	header.rs defaults	compared
+naomi/rom.py:283	function	NaomiRom.defaults (set)	header.rs set_defaults	compared
+naomi/rom.py:289	error	NaomiRom.defaults: Exception(f'Logic error, region key {region} does not match defaults region value {defaults}!')	header.rs defaults	compared
+naomi/rom.py:307	error	NaomiRom.defaults: NaomiRomException(f'Invalid chute type {defaults.chute} in defaults!')	header.rs defaults	compared
+naomi/rom.py:318	error	NaomiRom.defaults: NaomiRomException('Invalid number of sequence texts for defaults, expected at most 8!')	header.rs defaults	compared
+naomi/rom.py:346	error	NaomiRom.defaults: NaomiRomException(f'Not enough room in sequence text table for {text}!')	header.rs defaults	compared
+naomi/rom.py:349	function	NaomiRom.date	header.rs date	compared
+naomi/rom.py:363	function	NaomiRom.date (set)	header.rs set_date	compared
+naomi/rom.py:370	function	NaomiRom.serial	header.rs serial	compared
+naomi/rom.py:375	function	NaomiRom.serial (set)	header.rs set_serial	compared
+naomi/rom.py:378	error	NaomiRom.serial: NaomiRomException('Serial length should be 4 bytes!')	header.rs serial	compared
+naomi/rom.py:380	error	NaomiRom.serial: NaomiRomException('Serial should start with B!')	header.rs serial	compared
+naomi/rom.py:384	function	NaomiRom.regions	header.rs regions	compared
+naomi/rom.py:394	function	NaomiRom.regions (set)	header.rs set_regions	compared
+naomi/rom.py:403	function	NaomiRom.players	header.rs players	compared
+naomi/rom.py:414	function	NaomiRom.players (set)	header.rs set_players	compared
+naomi/rom.py:420	error	NaomiRom.players: NaomiRomException(f'Number of players {player} not valid!')	header.rs players	compared
+naomi/rom.py:425	function	NaomiRom.frequencies	header.rs frequencies	compared
+naomi/rom.py:437	function	NaomiRom.frequencies (set)	header.rs set_frequencies	compared
+naomi/rom.py:443	error	NaomiRom.frequencies: NaomiRomException(f'Monitor frequency {frequency} not valid!')	header.rs frequencies	compared
+naomi/rom.py:451	function	NaomiRom.orientations	header.rs orientations	compared
+naomi/rom.py:463	function	NaomiRom.orientations (set)	header.rs set_orientations	compared
+naomi/rom.py:469	error	NaomiRom.orientations: NaomiRomException(f'Monitor orientation {orientation} not valid!')	header.rs orientations	compared
+naomi/rom.py:477	function	NaomiRom.servicetype	header.rs service_type	compared
+naomi/rom.py:482	function	NaomiRom.servicetype (set)	header.rs set_service_type	compared
+naomi/rom.py:489	error	NaomiRom.servicetype: NaomiRomException(f'Service type {servicetype} not valid!')	header.rs service_type	compared
+naomi/rom.py:491	function	NaomiRom._get_sections	header.rs executable	compared
+naomi/rom.py:508	function	NaomiRom._put_sections	header.rs put_executable	compared
+naomi/rom.py:510	error	NaomiRom._put_sections: NaomiRomException('Cannot have more than 8 load sections in an executable!')	header.rs put_executable	compared
+naomi/rom.py:523	function	NaomiRom.main_executable	header.rs main_executable	compared
+naomi/rom.py:531	function	NaomiRom.main_executable (set)	header.rs set_main_executable	compared
+naomi/rom.py:537	function	NaomiRom.test_executable	header.rs test_executable	compared
+naomi/rom.py:545	function	NaomiRom.test_executable (set)	header.rs set_test_executable	compared
+naomi/eeprom.py:8	class	NaomiEEPRomException	error.rs Error::Eeprom	compared
+naomi/eeprom.py:12	constant	BytesLike	eeprom.rs Eeprom	compared
+naomi/eeprom.py:15	class	ArrayBridge	eeprom.rs Part	compared
+naomi/eeprom.py:16	function	ArrayBridge.__init__	eeprom.rs Part	compared
+naomi/eeprom.py:25	function	ArrayBridge.valid	eeprom.rs valid	compared
+naomi/eeprom.py:29	function	ArrayBridge.data	eeprom.rs data	compared
+naomi/eeprom.py:33	function	ArrayBridge.data (set)	eeprom.rs set_data	compared
+naomi/eeprom.py:44	function	ArrayBridge.__getitem__	eeprom.rs get, slice	compared
+naomi/eeprom.py:47	error	ArrayBridge.__getitem__: NaomiEEPRomException(f'Cannot get bytes outside of {self.name} EEPRom section!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:58	error	ArrayBridge.__getitem__: Exception('Do not support negative indexing!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:65	error	ArrayBridge.__getitem__: Exception('Do not support negative indexing!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:67	error	ArrayBridge.__getitem__: NaomiEEPRomException(f'Cannot get bytes outside of {self.name} EEPRom section!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:72	error	ArrayBridge.__getitem__: NaomiEEPRomException(f'Cannot get bytes with stride != 1 for {self.name} EEPRom section!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:78	error	ArrayBridge.__getitem__: NotImplementedError('Not implemented!')	eeprom.rs get, slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:88	function	ArrayBridge.__setitem__	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:91	error	ArrayBridge.__setitem__: NaomiEEPRomException(f'Cannot set bytes outside of {self.name} EEPRom section!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:96	error	ArrayBridge.__setitem__: NaomiEEPRomException(f'Cannot change size of {self.name} EEPRom section when assigning!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:105	error	ArrayBridge.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:109	error	ArrayBridge.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:116	error	ArrayBridge.__setitem__: Exception('Do not support negative indexing!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:123	error	ArrayBridge.__setitem__: Exception('Do not support negative indexing!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:125	error	ArrayBridge.__setitem__: NaomiEEPRomException(f'Cannot set bytes outside of {self.name} EEPRom section!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:130	error	ArrayBridge.__setitem__: NaomiEEPRomException(f'Cannot set bytes with stride != 1 for {self.name} EEPRom section!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:134	error	ArrayBridge.__setitem__: NaomiEEPRomException(f'Cannot change size of {self.name} EEPRom section when assigning!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:136	error	ArrayBridge.__setitem__: NaomiEEPRomException(f'Cannot change size of {self.name} EEPRom section when assigning!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:148	error	ArrayBridge.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:151	error	ArrayBridge.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:154	class	NaomiEEPRom	eeprom.rs Eeprom	compared
+naomi/eeprom.py:157	function	NaomiEEPRom.default	eeprom.rs default_for	compared
+naomi/eeprom.py:157	option	NaomiEEPRom.default(system_defaults=None)	eeprom.rs default_for	compared
+naomi/eeprom.py:157	option	NaomiEEPRom.default(game_defaults=None)	eeprom.rs default_for	compared
+naomi/eeprom.py:159	error	NaomiEEPRom.default: NaomiEEPRomException('Invalid game serial!')	eeprom.rs default_for	compared
+naomi/eeprom.py:204	function	NaomiEEPRom.__init__	eeprom.rs new, load	compared
+naomi/eeprom.py:206	error	NaomiEEPRom.__init__: NaomiEEPRomException('Invalid EEPROM length!')	eeprom.rs new, load	compared
+naomi/eeprom.py:208	error	NaomiEEPRom.__init__: NaomiEEPRomException('Invalid EEPROM CRC!')	eeprom.rs new, load	compared
+naomi/eeprom.py:217	function	NaomiEEPRom.__cap_32	eeprom.rs crc	compared
+naomi/eeprom.py:221	function	NaomiEEPRom.__crc_inner	eeprom.rs crc	compared
+naomi/eeprom.py:239	function	NaomiEEPRom.crc	eeprom.rs crc	compared
+naomi/eeprom.py:249	function	NaomiEEPRom.validate	eeprom.rs validate	compared
+naomi/eeprom.py:249	option	NaomiEEPRom.validate(serial=None)	eeprom.rs validate	compared
+naomi/eeprom.py:263	function	NaomiEEPRom.__validate_system	eeprom.rs system_valid	compared
+naomi/eeprom.py:279	function	NaomiEEPRom.__validate_game	eeprom.rs game_valid	compared
+naomi/eeprom.py:279	option	NaomiEEPRom.__validate_game(blank_is_valid=False)	eeprom.rs game_valid	compared
+naomi/eeprom.py:307	function	NaomiEEPRom.__fix_crc	eeprom.rs fix_crc	compared
+naomi/eeprom.py:318	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:338	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:347	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:354	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:363	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:366	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:369	function	NaomiEEPRom.data	eeprom.rs data	compared
+naomi/eeprom.py:374	function	NaomiEEPRom.serial	eeprom.rs serial	compared
+naomi/eeprom.py:379	function	NaomiEEPRom.system	eeprom.rs system	compared
+naomi/eeprom.py:383	function	NaomiEEPRom.system (set)	eeprom.rs set_system	compared
+naomi/eeprom.py:388	function	NaomiEEPRom.length	eeprom.rs length	compared
+naomi/eeprom.py:395	function	NaomiEEPRom.length (set)	eeprom.rs set_length	compared
+naomi/eeprom.py:397	error	NaomiEEPRom.length: NaomiEEPRomException('Game section length invalid!')	eeprom.rs length	compared
+naomi/eeprom.py:408	error	NaomiEEPRom.length: Exception('Logic error!')	eeprom.rs length	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:411	error	NaomiEEPRom.length: Exception('Logic error!')	eeprom.rs length	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:418	function	NaomiEEPRom.game	eeprom.rs game	compared
+naomi/eeprom.py:423	function	NaomiEEPRom.game (set)	eeprom.rs set_game	compared
+naomi/eeprom.py:436	function	NaomiEEPRom.__getitem__	eeprom.rs get, slice	compared
+naomi/eeprom.py:439	error	NaomiEEPRom.__getitem__: NaomiEEPRomException('Cannot get bytes outside of 128-byte EEPRom!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:449	error	NaomiEEPRom.__getitem__: Exception('Do not support negative indexing!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:456	error	NaomiEEPRom.__getitem__: Exception('Do not support negative indexing!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:458	error	NaomiEEPRom.__getitem__: NaomiEEPRomException('Cannot get bytes outside of 128-byte EEPRom!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:463	error	NaomiEEPRom.__getitem__: NaomiEEPRomException('Cannot get bytes with stride != 1 for 128-byte EEPROM!')	eeprom.rs get, slice	compared
+naomi/eeprom.py:468	error	NaomiEEPRom.__getitem__: NotImplementedError('Not implemented!')	eeprom.rs get, slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:478	function	NaomiEEPRom.__setitem__	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:481	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot manually set CRC bytes!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:483	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot set bytes outside of 128-byte EEPRom!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:492	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:495	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:502	error	NaomiEEPRom.__setitem__: Exception('Do not support negative indexing!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:509	error	NaomiEEPRom.__setitem__: Exception('Do not support negative indexing!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:511	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot set bytes outside of 128-byte EEPRom!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:516	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot set bytes with stride != 1 for 128-byte EEPRom!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:520	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot change size of 128-byte EEPRom assigning!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:522	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot change size of 128-byte EEPRom when assigning!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:525	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot manually set CRC bytes!')	eeprom.rs set, set_slice	compared
+naomi/eeprom.py:533	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
+naomi/eeprom.py:536	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/rom_patch.py:10	function	get_default_trojan	rom_patch.rs DEFAULT_TROJAN	compared
+naomi/rom_patch.py:44	function	add_or_update_section	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:44	option	add_or_update_section(header=None)	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:44	option	add_or_update_section(verbose=False)	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:64	error	add_or_update_section: NaomiSettingsPatcherException('Found section in executable, but it is the wrong size!')	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:67	message	add_or_update_section: print('Overwriting old section in existing ROM section.')	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:75	error	add_or_update_section: Exception('Logic error!')	rom_patch.rs add_or_update_section	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:80	error	add_or_update_section: NaomiSettingsPatcherException('ROM already has the maximum number of sections!')	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:84	message	add_or_update_section: print('Attaching section to a new ROM section at the end of the file.')	rom_patch.rs add_or_update_section	compared
+naomi/rom_patch.py:103	error	add_or_update_section: Exception('Logic error!')	rom_patch.rs add_or_update_section	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:109	function	__is_config	rom_patch.rs config_at	compared
+naomi/rom_patch.py:118	function	__extract_config	rom_patch.rs config_at	compared
+naomi/rom_patch.py:133	function	get_config	rom_patch.rs get_config	compared
+naomi/rom_patch.py:133	option	get_config(start=None)	rom_patch.rs get_config	compared
+naomi/rom_patch.py:133	option	get_config(end=None)	rom_patch.rs get_config	compared
+naomi/rom_patch.py:156	error	get_config: Exception('Logic error!')	rom_patch.rs get_config	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:158	error	get_config: NaomiSettingsPatcherException("Couldn't find config in executable!")	rom_patch.rs get_config	compared
+naomi/rom_patch.py:171	function	change	rom_patch.rs change	compared
+naomi/rom_patch.py:178	error	change: Exception('Logic error!')	rom_patch.rs change	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:191	function	patch_bytesequence	rom_patch.rs patch_bytesequence	compared
+naomi/rom_patch.py:198	error	patch_bytesequence: NaomiSettingsPatcherException("Couldn't find spot to patch in data!")	rom_patch.rs patch_bytesequence	compared
+naomi/rom_patch.py:205	error	patch_bytesequence: NaomiSettingsPatcherException("Couldn't find spot to patch in data!")	rom_patch.rs patch_bytesequence	compared
+naomi/rom_patch.py:208	error	patch_bytesequence: Exception('Logic error!')	rom_patch.rs patch_bytesequence	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:237	function	add_or_update_trojan	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:237	option	add_or_update_trojan(datachunk=None)	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:237	option	add_or_update_trojan(header=None)	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:237	option	add_or_update_trojan(verbose=False)	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:273	message	add_or_update_trojan: print('Overwriting old section in existing ROM section.')	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:282	error	add_or_update_trojan: Exception('Logic error!')	rom_patch.rs add_or_update_trojan	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:288	message	add_or_update_trojan: print('Zeroing out old section in existing ROM section and attaching new section to the end of the file.')	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:303	error	add_or_update_trojan: NaomiSettingsPatcherException('ROM already has the maximum number of init sections!')	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:307	message	add_or_update_trojan: print('Attaching section to a new ROM section at the end of the file.')	rom_patch.rs add_or_update_trojan	compared
+naomi/rom_patch.py:336	error	add_or_update_trojan: Exception('Logic error!')	rom_patch.rs add_or_update_trojan	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:339	class	NaomiSettingsPatcherException	error.rs Error::Patcher	compared
+naomi/rom_patch.py:343	class	NaomiSettingsDate	rom_patch.rs Config, date	compared
+naomi/rom_patch.py:344	function	NaomiSettingsDate.__init__	rom_patch.rs Config, date	compared
+naomi/rom_patch.py:350	class	NaomiSettingsInfo	rom_patch.rs SettingsInfo	compared
+naomi/rom_patch.py:351	function	NaomiSettingsInfo.__init__	rom_patch.rs SettingsInfo	compared
+naomi/rom_patch.py:356	constant	BytesLike	rom_patch.rs RomData	compared
+naomi/rom_patch.py:359	class	NaomiSettingsPatcher	rom_patch.rs SettingsPatcher	compared
+naomi/rom_patch.py:360	constant	NaomiSettingsPatcher.SRAM_LOCATION	rom_patch.rs SRAM_LOCATION	compared
+naomi/rom_patch.py:361	constant	NaomiSettingsPatcher.SRAM_SIZE	rom_patch.rs SRAM_SIZE	compared
+naomi/rom_patch.py:363	constant	NaomiSettingsPatcher.EEPROM_SIZE	rom_patch.rs EEPROM_SIZE	compared
+naomi/rom_patch.py:365	constant	NaomiSettingsPatcher.MAX_TROJAN_SIZE	rom_patch.rs MAX_TROJAN_SIZE	compared
+naomi/rom_patch.py:367	function	NaomiSettingsPatcher.__init__	rom_patch.rs new	compared
+naomi/rom_patch.py:374	error	NaomiSettingsPatcher.__init__: Exception('Logic error!')	rom_patch.rs new	cannot happen: needs an object of a type the port's functions do not take
+naomi/rom_patch.py:377	error	NaomiSettingsPatcher.__init__: Exception('Logic error! Adjust the max trojan size to match the compiled tojan!')	rom_patch.rs new	compared
+naomi/rom_patch.py:383	function	NaomiSettingsPatcher.data	rom_patch.rs data	compared
+naomi/rom_patch.py:387	function	NaomiSettingsPatcher.serial	rom_patch.rs serial	compared
+naomi/rom_patch.py:395	function	NaomiSettingsPatcher.rom	rom_patch.rs rom	compared
+naomi/rom_patch.py:403	function	NaomiSettingsPatcher.has_eeprom	rom_patch.rs has_eeprom	compared
+naomi/rom_patch.py:409	function	NaomiSettingsPatcher.eeprom_info	rom_patch.rs eeprom_info	compared
+naomi/rom_patch.py:434	function	NaomiSettingsPatcher.get_eeprom	rom_patch.rs get_eeprom	compared
+naomi/rom_patch.py:465	function	NaomiSettingsPatcher.put_eeprom	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:465	option	NaomiSettingsPatcher.put_eeprom(enable_debugging=False)	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:465	option	NaomiSettingsPatcher.put_eeprom(verbose=False)	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:474	error	NaomiSettingsPatcher.put_eeprom: NaomiSettingsPatcherException('EEPROM is incorrectly formed!')	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:476	error	NaomiSettingsPatcher.put_eeprom: NaomiSettingsPatcherException('EEPROM is not for this game!')	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:479	error	NaomiSettingsPatcher.put_eeprom: NaomiSettingsPatcherException('Invalid EEPROM size to attach to a Naomi ROM!')	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:483	error	NaomiSettingsPatcher.put_eeprom: NaomiSettingsPatcherException('Cannot have an empty trojan when attaching EEPROM settings!')	rom_patch.rs put_eeprom	compared
+naomi/rom_patch.py:501	function	NaomiSettingsPatcher.has_sram	rom_patch.rs has_sram	compared
+naomi/rom_patch.py:515	function	NaomiSettingsPatcher.get_sram	rom_patch.rs get_sram	compared
+naomi/rom_patch.py:533	function	NaomiSettingsPatcher.put_sram	rom_patch.rs put_sram	compared
+naomi/rom_patch.py:533	option	NaomiSettingsPatcher.put_sram(verbose=False)	rom_patch.rs put_sram	compared
+naomi/rom_patch.py:539	error	NaomiSettingsPatcher.put_sram: NaomiSettingsPatcherException('Invalid SRAM size to attach to a Naomi ROM!')	rom_patch.rs put_sram	compared
+naomi/generic_patch.py:18	function	_patch_rom	generic_patch.rs patch	compared
+naomi/generic_patch.py:21	error	_patch_rom: Exception('ROM file does not appear to be a Naomi netboot ROM!')	generic_patch.rs patch	compared
+naomi/generic_patch.py:44	error	_patch_rom: Exception('ROM file does not have a suitable spot for the patch!')	generic_patch.rs patch	compared
+naomi/generic_patch.py:54	error	_patch_rom: Exception('Logic error!')	generic_patch.rs patch	cannot happen: needs an object of a type the port's functions do not take
+naomi/generic_patch.py:67	function	force_freeplay	generic_patch.rs force_freeplay	compared
+naomi/generic_patch.py:83	error	force_freeplay: Exception('Could not find any pattern to patch!')	generic_patch.rs force_freeplay	compared
+naomi/generic_patch.py:96	function	force_no_attract_sound	generic_patch.rs force_no_attract_sound	compared
+naomi/generic_patch.py:107	error	force_no_attract_sound: Exception('Could not find any pattern to patch!')	generic_patch.rs force_no_attract_sound	compared
+naomi/settings/settings.py:12	class	NaomiSettingTypeEnum	settings/naomi.rs SettingKind	compared
+naomi/settings/settings.py:13	constant	NaomiSettingTypeEnum.UNKNOWN	settings/naomi.rs SettingKind	compared
+naomi/settings/settings.py:14	constant	NaomiSettingTypeEnum.SYSTEM	settings/naomi.rs SettingKind, System	compared
+naomi/settings/settings.py:15	constant	NaomiSettingTypeEnum.GAME	settings/naomi.rs SettingKind, Game	compared
+naomi/settings/settings.py:18	class	NaomiSettingsWrapper	settings/naomi.rs NaomiSettings	compared
+naomi/settings/settings.py:21	function	NaomiSettingsWrapper.__init__	settings/naomi.rs new	compared
+naomi/settings/settings.py:30	function	NaomiSettingsWrapper.from_json	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:33	error	NaomiSettingsWrapper.from_json: FileNotFoundError('system.settings does not seem to exist in settings definition directory!')	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:38	error	NaomiSettingsWrapper.from_json: JSONParseException(f'"serial" key in JSON has invalid data "{serial}"!', context)	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:42	error	NaomiSettingsWrapper.from_json: JSONParseException(f'"game" key in JSON has invalid data "{gamejson}"!', context)	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:45	error	NaomiSettingsWrapper.from_json: JSONParseException(f'"system" key in JSON has invalid data "{systemjson}"!', context)	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:60	function	NaomiSettingsWrapper.to_json	settings/naomi.rs to_json	compared
+naomi/settings/settings.py:67	function	NaomiSettingsWrapper.__str__	settings/naomi.rs to_json	compared
+naomi/settings/settings.py:70	function	NaomiSettingsWrapper.__repr__	settings/naomi.rs to_json	compared
+naomi/settings/settings.py:74	function	get_default_settings_directory	settings/naomi.rs built_in	compared
+naomi/settings/settings.py:82	class	NaomiSettingsManager	settings/naomi.rs SettingsManager	compared
+naomi/settings/settings.py:86	function	NaomiSettingsManager.__init__	settings/naomi.rs new, built_in	compared
+naomi/settings/settings.py:90	function	NaomiSettingsManager.files	settings/naomi.rs files	compared
+naomi/settings/settings.py:97	function	NaomiSettingsManager.files_for_serial	settings/naomi.rs files_for_serial	compared
+naomi/settings/settings.py:101	function	NaomiSettingsManager.files_for_rom	settings/naomi.rs files_for_rom	compared
+naomi/settings/settings.py:104	function	NaomiSettingsManager.files_for_eeprom	settings/naomi.rs files_for_eeprom	compared
+naomi/settings/settings.py:109	function	NaomiSettingsManager._serial_to_config	settings/naomi.rs game_config	compared
+naomi/settings/settings.py:120	function	NaomiSettingsManager.from_serial	settings/naomi.rs from_serial	compared
+naomi/settings/settings.py:128	function	NaomiSettingsManager.from_rom	settings/naomi.rs from_rom	compared
+naomi/settings/settings.py:142	function	NaomiSettingsManager.from_eeprom	settings/naomi.rs from_eeprom, from_eeprom_file	compared
+naomi/settings/settings.py:160	function	NaomiSettingsManager.from_json	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:160	option	NaomiSettingsManager.from_json(context=None)	settings/naomi.rs from_json	compared
+naomi/settings/settings.py:163	function	NaomiSettingsManager.to_eeprom	settings/naomi.rs to_eeprom	compared
+naomi/settings/editor.py:34	class	ClickableSelectInputComponent	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:35	function	ClickableSelectInputComponent.__repr__	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:39	class	SettingsComponent	settings/editor.rs Page	compared
+naomi/settings/editor.py:40	function	SettingsComponent.__init__	settings/editor.rs new, notice	compared
+naomi/settings/editor.py:85	function	SettingsComponent.__calculate_visible	settings/editor.rs update_visible	compared
+naomi/settings/editor.py:97	function	SettingsComponent.__click_select	settings/editor.rs choose	compared
+naomi/settings/editor.py:110	function	SettingsComponent.dirty	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:113	function	SettingsComponent.attach	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:116	function	SettingsComponent.detach	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:119	function	SettingsComponent.render	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:122	function	SettingsComponent.tick	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:125	function	SettingsComponent.handle_input	settings/editor.rs up, down, step	compared
+naomi/settings/editor.py:156	error	SettingsComponent.handle_input: Exception(f'Logic error! {self.__inputs[i].selected} {setting.values}')	settings/editor.rs up, down, step	cannot happen: the list box refuses a value that is not one of its options
+naomi/settings/editor.py:162	class	ClickableLabelComponent	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:164	constant	ClickableLabelComponent.callback	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:166	function	ClickableLabelComponent.on_click	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:170	function	ClickableLabelComponent.handle_input	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:187	class	EditorScene	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:189	function	EditorScene.create	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:214	function	EditorScene.save_eeprom	settings/editor.rs save	compared
+naomi/settings/editor.py:220	function	EditorScene.__handle_label_click	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:235	function	EditorScene.__display_confirm_quit	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:256	function	EditorScene.handle_input	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:265	class	NaomiSettingsEditor	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:266	function	NaomiSettingsEditor.__init__	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:266	option	NaomiSettingsEditor.__init__(enable_unicode=True)	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+naomi/settings/editor.py:270	function	NaomiSettingsEditor.run	not ported: draws or runs the terminal window	not ported: draws or runs the terminal window
+settings/settings.py:8	class	SettingSizeEnum	settings/model.rs Size	compared
+settings/settings.py:9	constant	SettingSizeEnum.UNKNOWN	settings/model.rs Size	compared
+settings/settings.py:10	constant	SettingSizeEnum.NIBBLE	settings/model.rs Size, Nibble	compared
+settings/settings.py:11	constant	SettingSizeEnum.BYTE	settings/model.rs Size, Byte	compared
+settings/settings.py:14	constant	NO_FILE	settings/model.rs NO_FILE	compared
+settings/settings.py:17	class	SettingsParseException	error.rs Error::SettingsParse	compared
+settings/settings.py:18	function	SettingsParseException.__init__	error.rs Error::SettingsParse	compared
+settings/settings.py:23	class	SettingsSaveException	error.rs Error::SettingsSave	compared
+settings/settings.py:24	function	SettingsSaveException.__init__	error.rs Error::SettingsSave	compared
+settings/settings.py:29	class	JSONParseException	error.rs Error::Json	compared
+settings/settings.py:30	function	JSONParseException.__init__	error.rs Error::Json	compared
+settings/settings.py:35	class	ReadOnlyCondition	settings/model.rs ReadOnlyCondition	compared
+settings/settings.py:39	function	ReadOnlyCondition.__init__	settings/model.rs ReadOnlyCondition	compared
+settings/settings.py:46	function	ReadOnlyCondition.evaluate	settings/model.rs ReadOnlyCondition, evaluate	compared
+settings/settings.py:54	error	ReadOnlyCondition.evaluate: SettingsSaveException(f'The setting "{self.setting}" depends on the value for "{self.name}" but that setting does not seem to exist! Perhaps you misspelled "{self.name}"?', self.filename)	settings/model.rs ReadOnlyCondition, evaluate	compared
+settings/settings.py:59	function	ReadOnlyCondition.__eq__	settings/model.rs ReadOnlyCondition, PartialEq	compared
+settings/settings.py:73	function	ReadOnlyCondition.__ne__	settings/model.rs ReadOnlyCondition, PartialEq	compared
+settings/settings.py:78	class	DefaultCondition	settings/model.rs DefaultCondition	compared
+settings/settings.py:81	function	DefaultCondition.__init__	settings/model.rs DefaultCondition	compared
+settings/settings.py:87	function	DefaultCondition.__eq__	settings/model.rs DefaultCondition, PartialEq	compared
+settings/settings.py:100	function	DefaultCondition.__ne__	settings/model.rs DefaultCondition, PartialEq	compared
+settings/settings.py:105	class	DefaultConditionGroup	settings/model.rs DefaultConditionGroup	compared
+settings/settings.py:108	function	DefaultConditionGroup.__init__	settings/model.rs DefaultConditionGroup	compared
+settings/settings.py:113	function	DefaultConditionGroup.__eq__	settings/model.rs DefaultConditionGroup, PartialEq	compared
+settings/settings.py:125	function	DefaultConditionGroup.__ne__	settings/model.rs DefaultConditionGroup, PartialEq	compared
+settings/settings.py:129	function	DefaultConditionGroup.evaluate	settings/model.rs DefaultConditionGroup, evaluate	compared
+settings/settings.py:145	error	DefaultConditionGroup.evaluate: SettingsSaveException(f'The default for setting "{self.setting}" could not be determined! Perhaps you misspelled one of {names}, or you forgot a value?', self.filename)	settings/model.rs DefaultConditionGroup, evaluate	compared
+settings/settings.py:151	class	Setting	settings/model.rs Setting	compared
+settings/settings.py:157	function	Setting.__init__	settings/model.rs Setting, checked	compared
+settings/settings.py:157	option	Setting.__init__(values=None)	settings/model.rs Setting, checked	compared
+settings/settings.py:157	option	Setting.__init__(current=None)	settings/model.rs Setting, checked	compared
+settings/settings.py:157	option	Setting.__init__(default=None)	settings/model.rs Setting, checked	compared
+settings/settings.py:178	error	Setting.__init__: Exception('Logic error!')	settings/model.rs Setting, checked	cannot happen: needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:180	error	Setting.__init__: Exception('Logic error!')	settings/model.rs Setting, checked	compared
+settings/settings.py:182	error	Setting.__init__: Exception('Logic error!')	settings/model.rs Setting, checked	compared
+settings/settings.py:185	function	Setting.from_json	settings/model.rs Setting, from_json	compared
+settings/settings.py:189	error	Setting.from_json: JSONParseException(f'"name" key in JSON has invalid data "{name}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:193	error	Setting.from_json: JSONParseException(f'"size" key in JSON has invalid data "{sizestr}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:199	error	Setting.from_json: JSONParseException(f'"size" key in JSON has invalid data "{sizestr}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:210	error	Setting.from_json: JSONParseException(f'"length" key in JSON has invalid data "{length}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:221	error	Setting.from_json: JSONParseException(f'"order" key in JSON has invalid data "{order}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:232	error	Setting.from_json: JSONParseException(f'"current" key in JSON has invalid data "{current}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:238	error	Setting.from_json: JSONParseException(f'"values" key in JSON has invalid data "{valuedict}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:244	error	Setting.from_json: JSONParseException(f'"values" key in JSON has invalid data "{valuedict}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:256	error	Setting.from_json: JSONParseException(f'"name" key in JSON has invalid data "{roname}"!', [*context, 'readonly'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:260	error	Setting.from_json: JSONParseException(f'"values" key in JSON has invalid data "{rovaluelist}"!', [*context, 'readonly'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:267	error	Setting.from_json: JSONParseException(f'"values" key in JSON has invalid data "{rovaluelist}"!', [*context, 'readonly'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:271	error	Setting.from_json: JSONParseException(f'"negate" key in JSON has invalid data "{ronegate}"!', [*context, 'readonly'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:275	error	Setting.from_json: JSONParseException(f'"readonly" key in JSON has invalid data "{readonlydict}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:288	error	Setting.from_json: JSONParseException(f'"default" key in JSON has invalid data "{defaultdict}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:297	error	Setting.from_json: JSONParseException(f'"name" key in JSON has invalid data "{defname}"!', [*context, f'default[{i}]'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:301	error	Setting.from_json: JSONParseException(f'"values" key in JSON has invalid data "{defvaluelist}"!', [*context, f'default[{i}]'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:308	error	Setting.from_json: JSONParseException(f'"values" key in JSON has invalid data "{defvaluelist}"!', [*context, f'default[{i}]'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:312	error	Setting.from_json: JSONParseException(f'"negate" key in JSON has invalid data "{defnegate}"!', [*context, f'default[{i}]'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:323	error	Setting.from_json: JSONParseException(f'"default" key in JSON has invalid data "{defdefault}"!', [*context, f'default[{i}]'])	settings/model.rs Setting, from_json	compared
+settings/settings.py:327	error	Setting.from_json: JSONParseException(f'"default" key in JSON has invalid data "{defaultdict}"!', context)	settings/model.rs Setting, from_json	compared
+settings/settings.py:340	function	Setting.to_json	settings/model.rs Setting, to_json	compared
+settings/settings.py:375	function	Setting.__str__	settings/model.rs Setting, fmt	compared
+settings/settings.py:378	function	Setting.__repr__	settings/model.rs Setting, fmt	compared
+settings/settings.py:382	class	Settings	settings/model.rs Settings	compared
+settings/settings.py:389	function	Settings.__init__	settings/model.rs Settings, new	compared
+settings/settings.py:389	option	Settings.__init__(type=None)	settings/model.rs Settings, new	compared
+settings/settings.py:389	option	Settings.__init__(big_endian=False)	settings/model.rs Settings, new	compared
+settings/settings.py:396	function	Settings.from_config	settings/model.rs from_config	compared
+settings/settings.py:396	option	Settings.from_config(type=None)	settings/model.rs from_config	compared
+settings/settings.py:396	option	Settings.from_config(big_endian=False)	settings/model.rs from_config	compared
+settings/settings.py:422	error	Settings.from_config: SettingsParseException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', config.filename)	settings/model.rs from_config	compared
+settings/settings.py:437	error	Settings.from_config: SettingsParseException(f'Cannot parse setting "{setting.name}" with unrecognized size "{setting.length}"!', config.filename)	settings/model.rs from_config	compared
+settings/settings.py:442	error	Settings.from_config: SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', config.filename)	settings/model.rs from_config	compared
+settings/settings.py:450	error	Settings.from_config: SettingsParseException(f"Unexpected final size of {(type if type is not None else 'unnamed')} section, expected {len(data)} bytes but definition file covers {final_settings.length} bytes!", config.filename)	settings/model.rs from_config	compared
+settings/settings.py:457	function	Settings.length	settings/model.rs length	compared
+settings/settings.py:479	error	Settings.length: SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)	settings/model.rs length	compared
+settings/settings.py:485	error	Settings.length: SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)	settings/model.rs length	compared
+settings/settings.py:491	error	Settings.length: SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)	settings/model.rs length	compared
+settings/settings.py:499	function	Settings.from_json	settings/model.rs Settings, from_json	compared
+settings/settings.py:499	option	Settings.from_json(type=None)	settings/model.rs Settings, from_json	compared
+settings/settings.py:499	option	Settings.from_json(big_endian=False)	settings/model.rs Settings, from_json	compared
+settings/settings.py:510	error	Settings.from_json: JSONParseException(f'"type" key in JSON has invalid data "{typestr}"!', context)	settings/model.rs Settings, from_json	compared
+settings/settings.py:513	error	Settings.from_json: JSONParseException(f'"settings" key in JSON has invalid data "{settings}"!', context)	settings/model.rs Settings, from_json	compared
+settings/settings.py:519	error	Settings.from_json: JSONParseException(f'"filename" key in JSON has invalid data "{filename}"!', context)	settings/model.rs Settings, from_json	compared
+settings/settings.py:532	error	Settings.from_json: JSONParseException(f'Setting "{setting.name}" could not be found in JSON!', context)	settings/model.rs Settings, from_json	compared
+settings/settings.py:536	function	Settings.to_json	settings/model.rs Settings, to_json	compared
+settings/settings.py:547	function	Settings.to_bytes	settings/model.rs to_bytes	compared
+settings/settings.py:591	error	Settings.to_bytes: Exception('Logic error!')	settings/model.rs to_bytes	cannot happen: the source checking its own work; nothing it can be given gets here
+settings/settings.py:594	error	Settings.to_bytes: SettingsSaveException(f'Cannot save setting "{setting.name}" with a null value!', self.filename)	settings/model.rs to_bytes	compared
+settings/settings.py:608	error	Settings.to_bytes: SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)	settings/model.rs to_bytes	compared
+settings/settings.py:614	error	Settings.to_bytes: SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)	settings/model.rs to_bytes	compared
+settings/settings.py:618	error	Settings.to_bytes: Exception('Logic error!')	settings/model.rs to_bytes	cannot happen: the source checking its own work; nothing it can be given gets here
+settings/settings.py:626	error	Settings.to_bytes: SettingsSaveException(f'Cannot save setting "{setting.name}" with a null value!', self.filename)	settings/model.rs to_bytes	compared
+settings/settings.py:632	error	Settings.to_bytes: SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)	settings/model.rs to_bytes	compared
+settings/settings.py:639	function	Settings.__str__	settings/model.rs Settings, fmt	compared
+settings/settings.py:642	function	Settings.__repr__	settings/model.rs Settings, fmt	compared
+settings/settings.py:646	class	SettingsConfig	settings/model.rs SettingsConfig	compared
+settings/settings.py:652	function	SettingsConfig.__init__	settings/model.rs SettingsConfig	compared
+settings/settings.py:657	function	SettingsConfig.blank	settings/model.rs blank	compared
+settings/settings.py:664	function	SettingsConfig.__escaped	settings/parse.rs escape	compared
+settings/settings.py:679	function	SettingsConfig.__unescaped	settings/parse.rs unescape	compared
+settings/settings.py:683	error	SettingsConfig.__unescaped: Exception('Logic error, expected second __ to find escaped character!')	settings/parse.rs unescape	compared
+settings/settings.py:690	function	SettingsConfig.__get_kv	settings/parse.rs condition, halves	compared
+settings/settings.py:702	function	SettingsConfig.__get_kv.format_val	settings/parse.rs condition	compared
+settings/settings.py:717	error	SettingsConfig.__get_kv: SettingsParseException(f'Setting "{name}" cannot have a range for valid values that includes a dash! "{setting}" should be specified like "20 to E0".', filename)	settings/parse.rs condition, halves	compared
+settings/settings.py:746	error	SettingsConfig.__get_kv: SettingsParseException(f'Failed to parse setting "{name}", could not understand value "{setting}".', filename)	settings/parse.rs condition, halves	compared
+settings/settings.py:752	function	SettingsConfig.__get_vals	settings/parse.rs read_values	compared
+settings/settings.py:764	error	SettingsConfig.__get_vals: SettingsParseException(f'Failed to parse setting "{name}", could not understand if condition "{setting}".', filename)	settings/parse.rs read_values	compared
+settings/settings.py:770	function	SettingsConfig.from_data	settings/parse.rs from_data	compared
+settings/settings.py:786	error	SettingsConfig.from_data: SettingsParseException(f'Missing setting name before size, read-only specifier, defaults or value in "{line}". Perhaps you forgot a colon?', filename)	settings/parse.rs from_data	compared
+settings/settings.py:839	error	SettingsConfig.from_data: SettingsParseException(f'Unrecognized unit "{units}" for setting "{name}". Perhaps you misspelled "byte" or "half-byte"?', filename)	settings/parse.rs from_data	cannot happen: the word was found in this piece, and what stands before the space has to be a number
+settings/settings.py:841	error	SettingsConfig.from_data: SettingsParseException(f'Invalid length "{length}" for setting "{name}". You should only specify a length for bytes.', filename)	settings/parse.rs from_data	compared
+settings/settings.py:857	error	SettingsConfig.from_data: SettingsParseException(f'Cannot parse read-only condition "{bit}" for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:866	error	SettingsConfig.from_data: SettingsParseException(f'Cannot parse default "{bit}" for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:914	error	SettingsConfig.from_data: SettingsParseException(f'Cannot specify an unconditional default alongside conditional defaults for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:916	function	SettingsConfig.from_data.getmax	settings/parse.rs read_copied_default	compared
+settings/settings.py:927	error	SettingsConfig.from_data.getmax: SettingsParseException(f'Cannot determine default "{bit}" values for setting "{name}"!', filename)	settings/parse.rs read_copied_default	compared
+settings/settings.py:943	error	SettingsConfig.from_data: SettingsParseException(f'Cannot handle extracting value from "{valname}" while being dependent on "{condname}" for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:968	error	SettingsConfig.from_data: SettingsParseException(f'''Cannot convert default "{bit}" for setting "{name}" because we don't know how to handle length "{length}"!''', filename)	settings/parse.rs from_data	compared
+settings/settings.py:973	error	SettingsConfig.from_data: SettingsParseException(f'Must place default "{bit}" after size specifier in setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:978	error	SettingsConfig.from_data: SettingsParseException(f'Cannot specify an unconditional default alongside conditional defaults for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:980	error	SettingsConfig.from_data: SettingsParseException(f'Cannot specify more than one default for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:986	error	SettingsConfig.from_data: SettingsParseException(f'Cannot specify an unconditional default alongside conditional defaults for setting "{name}"!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:991	error	SettingsConfig.from_data: SettingsParseException(f'Cannot parse default for setting "{name}"! Specify defaults like "default is 0".', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1006	error	SettingsConfig.from_data: SettingsParseException(f'''Couldn't understand position "{bit}" for setting "{name}". Perhaps you misspelled "before" or "after"?''', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1009	error	SettingsConfig.from_data: SettingsParseException(f'''Couldn't understand position "{bit}" for setting "{name}".''', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1018	error	SettingsConfig.from_data: SettingsParseException(f'Setting "{name}" is missing a size specifier!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1020	error	SettingsConfig.from_data: SettingsParseException(f'''Setting "{name}" is missing any valid values and isn't read-only!''', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1057	error	SettingsConfig.from_data: Exception('Logic error!')	settings/parse.rs from_data	cannot happen: the directive was matched as before or after when it was read
+settings/settings.py:1067	error	SettingsConfig.from_data: SettingsParseException(f"We couldn't figure out where to place the following settings: {allsettings}. Did you accidentially create a display order loop?", filename)	settings/parse.rs from_data	compared
+settings/settings.py:1082	error	SettingsConfig.from_data: SettingsParseException(f'The setting "{setting.name}" follows a lonesome half-byte setting {halfname}. Half-byte settings must always be in pairs!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1087	error	SettingsConfig.from_data: SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', filename)	settings/parse.rs from_data	compared
+settings/settings.py:1095	function	SettingsConfig.defaults	settings/model.rs defaults	compared
+settings/settings.py:1124	error	SettingsConfig.defaults: SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)	settings/model.rs defaults	compared
+settings/settings.py:1135	error	SettingsConfig.defaults: SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)	settings/model.rs defaults	compared
+settings/settings.py:1138	error	SettingsConfig.defaults: SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)	settings/model.rs defaults	compared

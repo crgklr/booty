@@ -1,0 +1,241 @@
+//! What Booty can do for a game beyond sending it as it is: show the whole
+//! cast, play without coins, keep it quiet, and choose its own settings.
+//!
+//! A patch belongs to one game and one size of file. The title inside says
+//! which game it is, because a patch of a few bytes can fit a file it was never
+//! made for.
+
+use std::collections::BTreeMap;
+use std::io::{self, Read, Seek};
+
+use crate::error::Error;
+use crate::header::Region;
+use crate::identify::{Identity, identify};
+use crate::prepare::{Choice, EepromPlan, Half, Patch, PrepareError, Request, prepare};
+use crate::settings::naomi::{SettingsManager, has_definition};
+
+/// What the owner wants from a game.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Extras {
+    pub unlock: bool,
+    pub free_play: bool,
+    pub mute: bool,
+    /// What the cabinet is set to. Settings start from what the game has for it.
+    pub region: Region,
+    /// The game's own settings: names and labels of values, as in its definition file.
+    pub settings: BTreeMap<String, String>,
+}
+
+/// Nothing, on a Japanese cabinet: what the source assumes when nobody says.
+impl Default for Extras {
+    fn default() -> Self {
+        Extras { unlock: false, free_play: false, mute: false, region: Region::Japan, settings: BTreeMap::new() }
+    }
+}
+
+/// One of the things in [`Extras`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wish {
+    Unlock,
+    FreePlay,
+    Mute,
+    Setting(String),
+}
+
+/// What a file can be given.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Takes {
+    pub unlock: bool,
+    pub free_play: bool,
+    pub mute: bool,
+}
+
+/// How to give a game what the owner wants.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    pub request: Request,
+    /// What each patch in the request is for.
+    patches: Vec<(String, Wish)>,
+    /// What each setting in the request is for.
+    settings: Vec<(String, Wish)>,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("no unlock is known for this file")]
+pub struct NoUnlock;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Unlock,
+    FreePlay,
+    Mute,
+}
+
+struct Known {
+    /// As written in the file. For a conversion, the original game's.
+    title: &'static str,
+    kind: Kind,
+    name: &'static str,
+    text: &'static str,
+}
+
+macro_rules! patch {
+    ($title:literal, $kind:ident, $name:literal) => {
+        Known {
+            title: $title,
+            kind: Kind::$kind,
+            name: $name,
+            text: include_str!(concat!("../assets/patches/", $name)),
+        }
+    };
+}
+
+/// The patches the catalog lists for files we have tried them on.
+const PATCHES: &[Known] = &[
+    patch!("CAPCOM VS SNK  JAPAN", Unlock, "Capcom_vs_SNK_Millenium_Fight_2000_unlocked.binpatch"),
+    patch!("CAPCOM VS SNK  JAPAN", FreePlay, "CapcomVsSNKMillenniumFight_freeplay.binpatch"),
+    patch!("CAPCOM VS SNK  JAPAN", Mute, "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"),
+    patch!("CAPCOM VS SNK 2  JAPAN", Unlock, "Capcom_vs_SNK_2_Millionaire_Fighting_2001_unlocked.binpatch"),
+    patch!("CAPCOM VS SNK 2  JAPAN", FreePlay, "CapcomVsSNK2_Millionaire_fighting_freeplay.binpatch"),
+    patch!("CAPCOM VS SNK 2  JAPAN", Mute, "CapcomVsSNK2_Millionaire_fighting_no_attract.binpatch"),
+    patch!("CAPCOM VS SNK PRO  JAPAN", FreePlay, "Capcom_vs_SNK_Millenium_Fight_2000_Pro_freeplay.binpatch"),
+    patch!("CAPCOM VS SNK PRO  JAPAN", Mute, "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"),
+    patch!("DEAD OR ALIVE 2", FreePlay, "Dead_or_Alive_2_Millennium_freeplay.binpatch"),
+    patch!("DEAD OR ALIVE 2", Mute, "Dead_or_Alive_2_no_attract.binpatch"),
+    patch!("GUILTY GEAR XX ACCENT CORE", FreePlay, "Guilty_Gear_XX_Accent_Core_freeplay.binpatch"),
+    patch!("GUILTY GEAR XX ACCENT CORE", Mute, "Guilty_Gear_XX_Accent_Core_no_attract.binpatch"),
+    patch!("MARVEL VS CAPCOM2  JAPAN", Unlock, "MarvelVsCapcom2_unlocked.binpatch"),
+    patch!("MARVEL VS CAPCOM2  JAPAN", Mute, "MarvelVsCapcom2_no_attract.binpatch"),
+    patch!("MELTY BLOOD ACT CADENZA VER B", FreePlay, "Melty_Blood_Act_Cadenza_ver_a_freeplay.binpatch"),
+    patch!("MELTY BLOOD ACT CADENZA VER B", Mute, "Melty_Blood_Act_Cadenza_ver_a_no_attract.binpatch"),
+    patch!("MELTY BLOOD ACTRESS AGAIN", FreePlay, "MeltyBloodActressAgain_freeplay.binpatch"),
+    patch!("MELTY BLOOD ACTRESS AGAIN", Mute, "MeltyBloodActressAgain_no_attract.binpatch"),
+    patch!("MOERO JUSTICE GAKUEN  JAPAN", FreePlay, "Moero_Justice_Gakuen_Project_Justice_unlocked_freeplay.binpatch"),
+    patch!("MOERO JUSTICE GAKUEN  JAPAN", Mute, "Moero_Justice_Gakuen_Project_Justice_unlocked_no_attract.binpatch"),
+    patch!("STREET FIGHTER ZERO3 UPPER", FreePlay, "StreetFighterZero3Upper_freeplay.binpatch"),
+    patch!("STREET FIGHTER ZERO3 UPPER", Mute, "StreetFighterZero3Upper_no_attract.binpatch"),
+    patch!("THE KING OF FIGHTERS XI", Unlock, "the_king_of_fighters_xi-all_fighters.patch"),
+    patch!("The Rumble Fish", Unlock, "the_rumble_fish-characters_unlocked.patch"),
+    patch!("The Rumble Fish 2", Unlock, "the_rumble_fish_2-unlocked.patch"),
+];
+
+/// Unlocks that are a setting: serial, setting, value. The cabinet's memory may
+/// hold "locked" from before, and settings are written again at every boot.
+const UNLOCK_SETTINGS: [(&[u8; 4], &str, &str); 1] = [(b"BBG0", "Character Unlock Level", "Full Unlock")];
+
+/// Works out what to ask of [`crate::prepare`]. An unlock that is wanted and not known is an error.
+/// So is every other wish that cannot be met, but that only shows when preparing.
+pub fn plan(file: &Identity, wanted: &Extras) -> Result<Plan, NoUnlock> {
+    let serial = file.naomi.as_ref().map(|label| label.serial);
+    let mut request = Request::default();
+    let mut choices: Vec<Choice> =
+        wanted.settings.iter().map(|(name, value)| Choice::new(Half::Game, name, value)).collect();
+    let mut settings: Vec<_> = wanted.settings.keys().map(|name| (name.clone(), Wish::Setting(name.clone()))).collect();
+    let mut names = Vec::new();
+    let mut add = |request: &mut Request, found: Vec<Patch>, wish: Wish| {
+        names.extend(found.iter().map(|patch| (patch.name.clone(), wish.clone())));
+        request.patches.extend(found);
+    };
+
+    if wanted.unlock {
+        let found = patches(file, Kind::Unlock);
+        let setting = UNLOCK_SETTINGS.iter().find(|(game, ..)| serial == Some(**game));
+        if found.is_empty() && setting.is_none() {
+            return Err(NoUnlock);
+        }
+        add(&mut request, found, Wish::Unlock);
+        // Last, so that it wins over the owner's own choice of the same setting.
+        if let Some((_, name, value)) = setting {
+            choices.push(Choice::new(Half::Game, *name, *value));
+            settings.push(((*name).to_owned(), Wish::Unlock));
+        }
+    }
+    if wanted.free_play {
+        if serial.is_some_and(has_definition) {
+            let choice = Choice::free_play();
+            settings.push((choice.setting.clone(), Wish::FreePlay));
+            choices.push(choice);
+        } else {
+            let found = patches(file, Kind::FreePlay);
+            request.force_free_play = found.is_empty();
+            add(&mut request, found, Wish::FreePlay);
+        }
+    }
+    if wanted.mute {
+        let found = patches(file, Kind::Mute);
+        request.force_silent_attract = found.is_empty();
+        add(&mut request, found, Wish::Mute);
+    }
+    if !choices.is_empty() {
+        // The owner's own choice comes later and wins.
+        choices.splice(0..0, serial.and_then(|serial| own_region(serial, wanted.region)));
+        request.eeprom = Some(EepromPlan::Choices { region: wanted.region, choices });
+    }
+    Ok(Plan { request, patches: names, settings })
+}
+
+/// Some games keep the cabinet's region among their own settings. When a game makes them itself it writes the region
+/// it runs in, and so must whoever writes them for it.
+fn own_region(serial: [u8; 4], region: Region) -> Option<Choice> {
+    let label = match region {
+        Region::Japan => "Japan",
+        Region::Usa => "USA",
+        Region::Export => "Export",
+        Region::Korea => "Korea",
+        Region::Australia => "Australia",
+    };
+    // Settings that cannot be read are an error as soon as they are attached.
+    let settings = SettingsManager::built_in().from_serial(&serial).ok()?.game.settings;
+    let own = settings.iter().find(|setting| setting.name == "Region")?;
+    own.values.iter().any(|(_, value)| value == label).then(|| Choice::new(Half::Game, "Region", label))
+}
+
+impl Plan {
+    /// Which wish could not be met, going by the error from [`crate::prepare`]. `None` when it is about the file.
+    pub fn unmet(&self, error: &PrepareError) -> Option<Wish> {
+        // When no setting can be attached, a lost unlock matters most.
+        let any_setting = || {
+            let unlock = self.settings.iter().find(|(_, wish)| *wish == Wish::Unlock);
+            unlock.or(self.settings.first()).map(|(_, wish)| wish.clone())
+        };
+        let find = |list: &[(String, Wish)], wanted: &String| {
+            list.iter().find(|(name, _)| name == wanted).map(|(_, wish)| wish.clone())
+        };
+        match error {
+            PrepareError::File(_) => None,
+            PrepareError::FreePlay(_) => Some(Wish::FreePlay),
+            PrepareError::Silence(_) => Some(Wish::Mute),
+            // A patch that is not in the plan was put there so that settings can be attached.
+            PrepareError::Patch { name, .. } => find(&self.patches, name).or_else(any_setting),
+            PrepareError::UnknownSetting(name)
+            | PrepareError::FixedSetting(name)
+            | PrepareError::UnknownValue { setting: name, .. } => find(&self.settings, name),
+            PrepareError::Settings(_) | PrepareError::Sram(_) => any_setting(),
+        }
+    }
+}
+
+/// Tries each wish on a file, and says which it can be given. Reads only what the changes need.
+pub fn takes(file: &mut (impl Read + Seek)) -> io::Result<Takes> {
+    let label = identify(file)?;
+    let mut can = |wanted: Extras| {
+        let Ok(plan) = plan(&label, &wanted) else { return Ok(false) };
+        match prepare(&mut *file, &plan.request) {
+            Ok(_) => Ok(true),
+            Err(PrepareError::File(Error::Io(error))) => Err(error),
+            Err(_) => Ok(false),
+        }
+    };
+    Ok(Takes {
+        unlock: can(Extras { unlock: true, ..Extras::default() })?,
+        free_play: can(Extras { free_play: true, ..Extras::default() })?,
+        mute: can(Extras { mute: true, ..Extras::default() })?,
+    })
+}
+
+fn patches(file: &Identity, kind: Kind) -> Vec<Patch> {
+    let old = file.atomiswave.as_ref().and_then(|label| label.title.as_ref());
+    let title = old.or_else(|| file.naomi.as_ref()?.titles.first());
+    let known = PATCHES.iter().filter(|known| known.kind == kind && title.is_some_and(|title| title == known.title));
+    known.map(|known| Patch::new(known.name, known.text)).filter(|patch| patch.file_size() == Some(file.size)).collect()
+}
