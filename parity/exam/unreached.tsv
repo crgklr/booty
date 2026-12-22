@@ -1,0 +1,122 @@
+file	line	way	reason
+arcadeutils/binary.py	99	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+arcadeutils/binary.py	239	jumps	a value of a type the signature forbids
+arcadeutils/binary.py	249	jumps	a value of a type the signature forbids
+arcadeutils/filebytes.py	117	jumps	a value of a type the signature forbids
+arcadeutils/filebytes.py	217	falls through	a check of something the code above it already guarantees
+arcadeutils/filebytes.py	336	falls through	a check of something the code above it already guarantees
+arcadeutils/filebytes.py	341	jumps	a value of a type the signature forbids
+arcadeutils/filebytes.py	357	jumps	a check of something the code above it already guarantees
+arcadeutils/filebytes.py	392	jumps	made by Python when it compiles with, all or any; not a choice in the source
+arcadeutils/filebytes.py	473	falls through	a value of a type the signature forbids
+arcadeutils/filebytes.py	487	jumps	a value of a type the signature forbids
+arcadeutils/filebytes.py	488	falls through	a value of a type the signature forbids
+naomi/eeprom.py	53	jumps	a value of a type the signature forbids
+naomi/eeprom.py	102	jumps	a value of a type the signature forbids
+naomi/eeprom.py	108	falls through	a check of something the code above it already guarantees
+naomi/eeprom.py	133	falls through	a value of a type the signature forbids
+naomi/eeprom.py	145	jumps	a value of a type the signature forbids
+naomi/eeprom.py	150	falls through	a check of something the code above it already guarantees
+naomi/eeprom.py	213	jumps	a value of a type the signature forbids
+naomi/eeprom.py	314	jumps	a value of a type the signature forbids
+naomi/eeprom.py	335	jumps	a value of a type the signature forbids
+naomi/eeprom.py	344	jumps	a value of a type the signature forbids
+naomi/eeprom.py	351	jumps	a value of a type the signature forbids
+naomi/eeprom.py	359	jumps	a value of a type the signature forbids
+naomi/eeprom.py	404	jumps	a value of a type the signature forbids
+naomi/eeprom.py	410	falls through	a check of something the code above it already guarantees
+naomi/eeprom.py	444	jumps	a value of a type the signature forbids
+naomi/eeprom.py	489	jumps	a value of a type the signature forbids
+naomi/eeprom.py	519	falls through	a value of a type the signature forbids
+naomi/eeprom.py	530	jumps	a value of a type the signature forbids
+naomi/eeprom.py	535	falls through	a check of something the code above it already guarantees
+naomi/generic_patch.py	38	falls through	a value of a type the signature forbids
+naomi/generic_patch.py	49	jumps	a value of a type the signature forbids
+naomi/generic_patch.py	70	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/generic_patch.py	75	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/generic_patch.py	80	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/generic_patch.py	99	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/generic_patch.py	104	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/rom.py	116	falls through	a check of something the code above it already guarantees
+naomi/rom.py	151	jumps	a check of something the code above it already guarantees
+naomi/rom.py	257	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/rom_patch.py	18	falls through	made by Python when it compiles with, all or any; not a choice in the source
+naomi/rom_patch.py	18	jumps	made by Python when it compiles with, all or any; not a choice in the source
+naomi/rom_patch.py	72	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	99	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	110	jumps	made by Python when it compiles with, all or any; not a choice in the source
+naomi/rom_patch.py	142	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	174	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	195	jumps	made by Python when it compiles with, all or any; not a choice in the source
+naomi/rom_patch.py	200	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	278	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	332	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	371	jumps	a value of a type the signature forbids
+naomi/rom_patch.py	429	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/rom_patch.py	458	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+naomi/rom_patch.py	475	jumps	a check of something the code above it already guarantees
+naomi/settings/settings.py	48	jumps	made by Python when it compiles with, all or any; not a choice in the source
+naomi/settings/settings.py	115	jumps	made by Python when it compiles with, all or any; not a choice in the source
+naomi/settings/settings.py	147	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	40	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	45	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	50	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	55	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	60	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	78	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	83	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	101	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	106	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	124	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	143	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	149	jumps	a check of something the code above it already guarantees
+netdimm/message.py	169	falls through	a check of something the code above it already guarantees
+netdimm/message.py	170	falls through	a check of something the code above it already guarantees
+netdimm/message.py	185	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/message.py	208	jumps	a check of something the code above it already guarantees
+netdimm/message.py	303	falls through	a check of something the code above it already guarantees
+netdimm/message.py	392	jumps	a check of something the code above it already guarantees
+netdimm/netdimm.py	105	jumps	a value of a type the signature forbids
+netdimm/netdimm.py	135	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+netdimm/netdimm.py	143	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	159	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	190	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	223	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	239	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	257	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	265	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	270	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	276	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	280	jumps	made by Python when it compiles with, all or any; not a choice in the source
+netdimm/netdimm.py	291	falls through	a check of something the code above it already guarantees
+netdimm/netdimm.py	336	jumps	only on macOS
+netdimm/netdimm.py	345	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+netdimm/netdimm.py	374	falls through	a check of something the code above it already guarantees
+netdimm/netdimm.py	387	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+netdimm/netdimm.py	425	jumps	a value of a type the signature forbids
+netdimm/netdimm.py	622	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+netdimm/netdimm.py	699	jumps	a check of something the code above it already guarantees
+netdimm/netdimm.py	712	jumps	a check of something the code above it already guarantees
+settings/settings.py	196	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+settings/settings.py	241	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+settings/settings.py	284	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+settings/settings.py	354	jumps	a value of a type the signature forbids
+settings/settings.py	363	jumps	a value of a type the signature forbids
+settings/settings.py	420	falls through	a check of something the code above it already guarantees
+settings/settings.py	476	falls through	a check of something the code above it already guarantees
+settings/settings.py	560	jumps	a value of a type the signature forbids
+settings/settings.py	570	jumps	a value of a type the signature forbids
+settings/settings.py	590	falls through	a check of something the code above it already guarantees
+settings/settings.py	605	falls through	a check of something the code above it already guarantees
+settings/settings.py	617	falls through	a check of something the code above it already guarantees
+settings/settings.py	623	jumps	a check of something the code above it already guarantees
+settings/settings.py	763	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+settings/settings.py	826	falls through	a check of something the code above it already guarantees
+settings/settings.py	836	jumps	a check of something the code above it already guarantees
+settings/settings.py	893	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+settings/settings.py	905	jumps	needs a kind of exception this block cannot raise, or one that ends the program
+settings/settings.py	1054	jumps	a check of something the code above it already guarantees
+settings/settings.py	1080	falls through	a check of something the code above it already guarantees
+settings/settings.py	1106	jumps	a value of a type the signature forbids
+settings/settings.py	1122	falls through	a check of something the code above it already guarantees
+netdimm/netdimm.py	308	jumps	needs a kind of exception this block cannot raise, or one that ends the program
