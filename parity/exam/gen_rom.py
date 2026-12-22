@@ -566,6 +566,16 @@ def patch_cases(r, n):
             steps += [{"op": "sp.put_eeprom", "h": "p", "eeprom": b(make_eeprom(r)), "enable_debugging": r.random() < .5}] if k else [{"op": "sp.put_sram", "h": "p", "sram": seg(r, 0x8000)}]
             steps += probe
         yield "random", patcher(r.choice(["bytes", "file"]), b(data), b(tj), steps)
+    # Last, so that the numbers of the cases above stay: the borders of the section the game starts in.
+    mine = small_trojan(r, debug=1)
+    for kind in ("bytes", "file"):
+        for entry in (L - 1, L, L + len(mine) - 1, L + len(mine), L + len(mine) + 1):
+            data = plain_rom(r, sections=[(0x1000, len(mine), L)], entry=entry)[:0x1000] + mine + bytes(200)
+            yield "entry border", patcher(kind, b(data), b(t), [*probe, {"op": "sp.put_eeprom", "h": "p", "eeprom": b(e1)}, *probe])
+        for size in (512 * 1024 - 1, 512 * 1024, 512 * 1024 + 1):
+            head = plain_rom(r, sections=[(0x1000, size, L)], entry=L)[:0x1000]
+            data = {"b": [{"hex": bytes(head + mine).hex()}, {"fill": 1, "n": size - len(mine)}]}
+            yield "largest section", patcher(kind, data, b(t), probe)
 
 
 SUITES = {"arcadeutils.binary": (diff_cases, 60), "arcadeutils.filebytes": (file_cases, 120), "naomi.rom": (rom_cases, 90), "naomi.eeprom": (eeprom_cases, 120),

@@ -168,6 +168,12 @@ def settings_cases(r, n):
         for _ in range(3):
             steps += [{"op": "st.set", "h": "s", "index": 0, "value": r.choice([None, 0, 1, 2, 3, 255])}, {"op": "st.to_bytes", "h": "s"}]
         yield "random", steps
+    # Last, so that the numbers of the cases above stay: keys in other cases and keys written twice.
+    good = json.dumps(SETTING)
+    for key, value in SETTING.items():
+        other = {"name": "zz", "order": 3, "size": "NIBBLE", "length": 2, "values": {"9": "n"}, "current": 9, "readonly": True, "default": 9}.get(key, value)
+        for text in (good.replace(json.dumps(key) + ":", json.dumps(key.upper()) + ":", 1), json.dumps({**SETTING, key.upper(): other}), good[:-1] + f", {json.dumps(key)}: {json.dumps(other)}}}"):
+            yield "json keys", [{"op": "setting.from_json", "as": "x", "filename": "F", "json": text, "context": ["here"]}, {"op": "dump", "h": "x"}, {"op": "st.str", "h": "x"}]
 
 
 

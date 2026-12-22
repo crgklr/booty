@@ -106,6 +106,29 @@ $P late_connect.py                          # the original using a connection th
 
 `port_net.py` holds one strict rule for each allowed difference. A question with a number that the port's types cannot hold is asked twice: once as it is, and once ("fit") without that step, so the rest of it still counts. The adapter answers such a step `{"unsupported": why}`.
 
+## The Rust port of naomi and settings
+
+`adapter-rom/` answers the other questions with `crates/rom`, in the same way: `adapter-rom/prepare.sh` copies the crate to `.cache/exam/port-rom` and appends `adapter-rom/opened/`.
+
+```sh
+adapter-rom/prepare.sh
+../../dev.sh sh -c 'cd parity/exam/adapter-rom && cargo build --release --offline'
+./run_rom.sh 1 2                            # ask and judge runs/1 and runs/2; exit 0 when every difference has a rule
+$P unreachable.py                           # branches in parity/rom/unreachable.tsv that the cases reach all the same
+$P faults_rom.py make; ../../dev.sh sh parity/exam/faults_rom.sh; $P faults_rom.py judge    # over runs/1
+```
+
+A rule in `port_rom.py` whose name starts with `UNDESCRIBED` is a difference that no entry of `parity/rom/deviations.md` tells of.
+
+`port_image.py` checks `prepare` and `Image`. The original changes each game as `netboot/hostutils.py` does (patches, then EEPROM, then SRAM). Its result is read in blocks of 32 KB and again from the list of changes, and the two must agree. The port must give the same whole file and the same windows, among them reads that begin and end around a border of 32 KB. Only hashes are kept.
+
+```sh
+export BOOTY_TEST_ROMS=~/Code/booty/roms    # read only; four minutes
+$P port_image.py ask DIR; adapter-rom/target/release/exam-adapter-rom --image DIR/requests.jsonl > DIR/images.jsonl; $P port_image.py judge DIR
+$P port_image.py fake DIR/roms              # made-up games: the two that need a protection patch, settings attached already, odd lengths
+$P port_image.py hostile DIR                # a game made to waste time; its requests.jsonl goes to the adapter with BOOTY_TEST_ROMS=DIR/roms
+```
+
 ## Where the source is unclear, or leans on Python or the system
 
 1. `sock.send` may take part of the data and the original ignores that (`netdimm.py:377`). `short_send.py` shows it.
