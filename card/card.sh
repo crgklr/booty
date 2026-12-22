@@ -39,8 +39,12 @@ programs() {
   if [ "${1:-}" = --stand-ins ]; then
     inside "" image/build-programs.sh --stand-ins
   else
+    # The project's own rule (dev.sh): at most two builds at once on this computer.
+    slot=${XDG_RUNTIME_DIR:-/tmp}/booty-build n=1
+    until exec 9>"$slot-$n" && flock -n 9; do n=$((3 - n)) && sleep 1; done
     [ -f "$catalog" ] || { echo "no catalog at $catalog" >&2; exit 1; }
     inside "-v $(dirname "$catalog"):/catalog:ro" image/build-programs.sh "/catalog/$(basename "$catalog")"
+    exec 9>&-
   fi
 }
 

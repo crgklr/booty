@@ -88,9 +88,10 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 | `logs` | `true` if logs were just copied to the Logs folder |
 
 - The programs run as `booty-cabinet` and `booty-door`. Each can change only its own files in `/data`. The service has
-  the 10.77.0.x network and no screen; the door has the screen, touch and decoder and no network.
+  the 10.77.0.x network, may ping without being root, and has no screen; the door has the screen, touch and decoder and no network.
 - A program that stops is started again after a second, forever. If the whole Pi hangs, its watchdog restarts it.
-- The wired port is 10.77.0.1/24. Set the NetDIMM to 10.77.0.2. There is no gateway, DNS, Wi-Fi or Bluetooth.
+- The wired port is 10.77.0.1/24. Set the NetDIMM to 10.77.0.2. The range is written in `10-cabinet.network` and again
+  in `booty-cabinetd.service`; change both. There is no gateway, DNS, Wi-Fi or Bluetooth.
 - Logs are in memory. The last 256 KiB of each of the last ten starts is kept in `/data/system/logs`, written after 45
   seconds and then every five minutes, so what happens in the last minutes before a cut can be missing.
 
@@ -129,3 +130,26 @@ An update replaces Booty, not the system under it. A new system means writing th
 
 If the picture is missing on the real screen although the Pi runs, add ` video=HDMI-A-1:1280x800M@60D` to the end of the
 one line in `cmdline.txt` on PI-SYSTEM. That forces the mode when a screen is slow to say what it is.
+
+## Tests, and what only a real Pi can prove
+
+`./card.sh test` checks the image's sections and files; grows image files from 16 GB to 1 TB, cutting the power after
+every single write and killing the program 200 times at random; repairs sections pulled out too early; and starts the
+image in QEMU's Raspberry Pi 3B, pulling the plug during first starts, destroying each section in turn, and giving it
+good, damaged and crashing updates.
+
+QEMU runs the real kernel, start code, system and services. It does not run the Pi's firmware, so `bootcode.bin`,
+`start.elf` and `config.txt` are unproven. It has no graphics processor, HDMI, video decoder or real network port, its
+watchdog fires the moment it is armed, and its timing means nothing. Its card slot sometimes loses a single-sector
+write when busy, which the USB route does not, so the one test that writes to BOOTY from the Pi goes through USB.
+
+On the real Pi, in this order:
+
+1. It starts, and nothing shows before the splash. Time from power to splash, with a stopwatch.
+2. Picture at 1280x800, touch, and clips playing through the hardware decoder.
+3. BOOTY fills a real card, and opens on Windows and a Mac before and after. Eject it, and also pull it out.
+4. Twenty power cuts, some in the first ten seconds. The `Logs` folder works.
+5. The NetDIMM answers at 10.77.0.2 over the real cable.
+6. The watchdog: `echo c > /proc/sysrq-trigger` over SSH restarts it (first `sysctl kernel.sysrq=1`).
+7. The screen goes dark when idle, and `ddcutil detect` says whether it can be dimmed.
+8. The same card in a Pi 4 and a Pi 5, if there is one.
