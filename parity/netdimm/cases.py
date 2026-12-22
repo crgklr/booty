@@ -287,6 +287,8 @@ def random_case(seed):
     }
     if rng.random() < 0.3:
         world["dribble"] = rng.choice([1, 7, 2000])
+        if world["dribble"] < 10:
+            world["most_steps"] = 500_000
         world["memory"], world["size"] = memory[:900].hex(), min(world["size"], 900)
         if world["delay"][1] > 0.1:
             world["delay"] = [0.001, 0.05]

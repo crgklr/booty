@@ -1,0 +1,300 @@
+kind	source	name	rust	cases	state
+class	netdimm.py:18	NetDimmException	Error	2180	matching
+class	netdimm.py:22	NetDimmVersionEnum	Version	3971	matching
+constant	netdimm.py:23	NetDimmVersionEnum.VERSION_UNKNOWN	Version::Unknown	1	matching
+constant	netdimm.py:24	NetDimmVersionEnum.VERSION_1_02	Version::V1_02	1	matching
+constant	netdimm.py:25	NetDimmVersionEnum.VERSION_2_03	Version::V2_03	1	matching
+constant	netdimm.py:26	NetDimmVersionEnum.VERSION_2_06	Version::V2_06	1	matching
+constant	netdimm.py:27	NetDimmVersionEnum.VERSION_2_13	Version::V2_13	1	matching
+constant	netdimm.py:28	NetDimmVersionEnum.VERSION_2_17	Version::V2_17	1	matching
+constant	netdimm.py:29	NetDimmVersionEnum.VERSION_3_01	Version::V3_01	1	matching
+constant	netdimm.py:30	NetDimmVersionEnum.VERSION_3_03	Version::V3_03	1	matching
+constant	netdimm.py:31	NetDimmVersionEnum.VERSION_3_12	Version::V3_12	1	matching
+constant	netdimm.py:32	NetDimmVersionEnum.VERSION_3_17	Version::V3_17	1	matching
+constant	netdimm.py:33	NetDimmVersionEnum.VERSION_4_01	Version::V4_01	1	matching
+constant	netdimm.py:34	NetDimmVersionEnum.VERSION_4_02	Version::V4_02	1	matching
+class	netdimm.py:37	NetDimmTargetEnum	Target	3332	matching
+constant	netdimm.py:38	NetDimmTargetEnum.TARGET_UNKNOWN	Target::Unknown	1	matching
+constant	netdimm.py:39	NetDimmTargetEnum.TARGET_CHIHIRO	Target::Chihiro	1	matching
+constant	netdimm.py:40	NetDimmTargetEnum.TARGET_NAOMI	Target::Naomi	1	matching
+constant	netdimm.py:41	NetDimmTargetEnum.TARGET_TRIFORCE	Target::Triforce	1	matching
+class	netdimm.py:44	CRCStatusEnum	CrcStatus	1175	matching
+constant	netdimm.py:45	CRCStatusEnum.STATUS_CHECKING	CrcStatus::Checking	1	matching
+constant	netdimm.py:46	CRCStatusEnum.STATUS_VALID	CrcStatus::Valid	1	matching
+constant	netdimm.py:47	CRCStatusEnum.STATUS_INVALID	CrcStatus::Invalid	1	matching
+constant	netdimm.py:48	CRCStatusEnum.STATUS_BAD_MEMORY	CrcStatus::BadMemory	1	matching
+constant	netdimm.py:49	CRCStatusEnum.STATUS_DISABLED	CrcStatus::Disabled	1	matching
+class	netdimm.py:52	PeekPokeTypeEnum	PeekPoke	6549	matching
+constant	netdimm.py:54	PeekPokeTypeEnum.TYPE_BYTE	PeekPoke::Byte	1	matching
+constant	netdimm.py:56	PeekPokeTypeEnum.TYPE_SHORT	PeekPoke::Short	1	matching
+constant	netdimm.py:58	PeekPokeTypeEnum.TYPE_LONG	PeekPoke::Long	1	matching
+class	netdimm.py:61	NetDimmInfo	Info	448	matching
+function	netdimm.py:62	NetDimmInfo.__init__	Info	448	matching
+parameter	netdimm.py:64	NetDimmInfo.__init__.current_game_crc	Info	448	matching
+parameter	netdimm.py:65	NetDimmInfo.__init__.current_game_size	Info	448	matching
+parameter	netdimm.py:66	NetDimmInfo.__init__.game_crc_status	Info	448	matching
+parameter	netdimm.py:67	NetDimmInfo.__init__.memory_size	Info	448	matching
+parameter	netdimm.py:68	NetDimmInfo.__init__.firmware_version	Info	448	matching
+parameter	netdimm.py:69	NetDimmInfo.__init__.available_game_memory	Info	448	matching
+parameter	netdimm.py:70	NetDimmInfo.__init__.control_address	Info	448	matching
+field	netdimm.py:72	NetDimmInfo.__init__.current_game_crc	Info	448	matching
+field	netdimm.py:73	NetDimmInfo.__init__.current_game_size	Info	1060	matching
+field	netdimm.py:74	NetDimmInfo.__init__.game_crc_status	Info	642	matching
+field	netdimm.py:75	NetDimmInfo.__init__.memory_size	Info	448	matching
+field	netdimm.py:76	NetDimmInfo.__init__.firmware_version	Info	1827	matching
+field	netdimm.py:77	NetDimmInfo.__init__.available_game_memory	Info	448	matching
+field	netdimm.py:78	NetDimmInfo.__init__.control_address	Info	448	matching
+class	netdimm.py:81	NetDimmPacket	Packet	3278	matching
+function	netdimm.py:82	NetDimmPacket.__init__	Packet::new	3278	matching
+parameter	netdimm.py:82	NetDimmPacket.__init__.pktid	Packet::new	3278	matching
+parameter	netdimm.py:82	NetDimmPacket.__init__.flags	Packet::new	3278	matching
+parameter	netdimm.py:82	NetDimmPacket.__init__.data	Packet::new	3278	matching
+field	netdimm.py:83	NetDimmPacket.__init__.pktid	Packet::new	10992	matching
+field	netdimm.py:84	NetDimmPacket.__init__.flags	Packet::new	7454	matching
+field	netdimm.py:85	NetDimmPacket.__init__.data	Packet::new	30693	matching
+function	netdimm.py:88	NetDimmPacket.length	Packet::length	3277	matching
+class	netdimm.py:92	NetDimm	NetDimm	3332	matching
+constant	netdimm.py:93	NetDimm.DEFAULT_TIMEOUTS	Target::default_timeout	1	matching
+function	netdimm.py:101	NetDimm.crc	crc	6	matching
+parameter	netdimm.py:101	NetDimm.crc.data	crc	6	matching
+raise	netdimm.py:110	NetDimm.crc.raise#1	crc	0	unreachable
+function	netdimm.py:113	NetDimm.__init__	NetDimm::new, Settings, NetDimm::with_log	3332	matching
+parameter	netdimm.py:115	NetDimm.__init__.ip	NetDimm::new, Settings, NetDimm::with_log	3332	matching
+parameter	netdimm.py:116	NetDimm.__init__.version	NetDimm::new, Settings, NetDimm::with_log	13	matching
+parameter	netdimm.py:117	NetDimm.__init__.target	NetDimm::new, Settings, NetDimm::with_log	1025	matching
+parameter	netdimm.py:118	NetDimm.__init__.log	NetDimm::new, Settings, NetDimm::with_log	1332	matching
+parameter	netdimm.py:119	NetDimm.__init__.timeout	NetDimm::new, Settings, NetDimm::with_log	615	matching
+field	netdimm.py:121	NetDimm.__init__.ip	NetDimm::new, Settings, NetDimm::with_log	6709	matching
+field	netdimm.py:122	NetDimm.__init__.sock	NetDimm::new, Settings, NetDimm::with_log	37282	matching
+field	netdimm.py:123	NetDimm.__init__.log	NetDimm::new, Settings, NetDimm::with_log	4636	matching
+field	netdimm.py:124	NetDimm.__init__.version	NetDimm::new, Settings, NetDimm::with_log	5408	matching
+field	netdimm.py:125	NetDimm.__init__.target	NetDimm::new, Settings, NetDimm::with_log	6732	matching
+option	netdimm.py:134	NetDimm.__init__.NETDIMM_TIMEOUT_SECONDS#1	default_timeout	2717	matching
+field	netdimm.py:137	NetDimm.__init__.timeout	NetDimm::new, Settings, NetDimm::with_log	12543	matching
+function	netdimm.py:139	NetDimm.__repr__	Debug for NetDimm	68	matching
+function	netdimm.py:142	NetDimm.info	NetDimm::info	425	matching
+function	netdimm.py:151	NetDimm.send	NetDimm::send, SendOptions	754	matching
+parameter	netdimm.py:153	NetDimm.send.data	NetDimm::send, SendOptions	754	matching
+parameter	netdimm.py:154	NetDimm.send.key	NetDimm::send, SendOptions	232	matching
+parameter	netdimm.py:155	NetDimm.send.disable_crc_check	NetDimm::send, SendOptions	394	matching
+parameter	netdimm.py:156	NetDimm.send.disable_now_loading	NetDimm::send, SendOptions	395	matching
+parameter	netdimm.py:157	NetDimm.send.progress_callback	NetDimm::send, SendOptions	753	matching
+effect	netdimm.py:162	NetDimm.send.progress_callback#1	NetDimm::send, SendOptions	737	matching
+function	netdimm.py:189	NetDimm.receive	NetDimm::receive	309	matching
+parameter	netdimm.py:189	NetDimm.receive.progress_callback	NetDimm::receive	308	matching
+effect	netdimm.py:196	NetDimm.receive.progress_callback#1	NetDimm::receive	89	matching
+effect	netdimm.py:203	NetDimm.receive.self.__print#1	NetDimm::receive	90	matching
+effect	netdimm.py:216	NetDimm.receive.progress_callback#2	NetDimm::receive	59	matching
+function	netdimm.py:222	NetDimm.send_chunk	NetDimm::send_chunk	375	matching
+parameter	netdimm.py:222	NetDimm.send_chunk.offset	NetDimm::send_chunk	375	matching
+parameter	netdimm.py:222	NetDimm.send_chunk.data	NetDimm::send_chunk	375	matching
+function	netdimm.py:238	NetDimm.receive_chunk	NetDimm::receive_chunk	607	matching
+parameter	netdimm.py:238	NetDimm.receive_chunk.offset	NetDimm::receive_chunk	607	matching
+parameter	netdimm.py:238	NetDimm.receive_chunk.length	NetDimm::receive_chunk	607	matching
+function	netdimm.py:256	NetDimm.reboot	NetDimm::reboot	295	matching
+function	netdimm.py:264	NetDimm.set_time_limit	NetDimm::set_time_limit	258	matching
+parameter	netdimm.py:264	NetDimm.set_time_limit.limit	NetDimm::set_time_limit	258	matching
+function	netdimm.py:269	NetDimm.wipe_current_game	NetDimm::wipe_current_game	273	matching
+function	netdimm.py:275	NetDimm.peek	NetDimm::peek	1966	matching
+parameter	netdimm.py:275	NetDimm.peek.addr	NetDimm::peek	1966	matching
+parameter	netdimm.py:275	NetDimm.peek.type	NetDimm::peek	1966	matching
+function	netdimm.py:279	NetDimm.poke	NetDimm::poke	1626	matching
+parameter	netdimm.py:279	NetDimm.poke.addr	NetDimm::poke	1626	matching
+parameter	netdimm.py:279	NetDimm.poke.type	NetDimm::poke	1626	matching
+parameter	netdimm.py:279	NetDimm.poke.data	NetDimm::poke	1626	matching
+function	netdimm.py:283	NetDimm.__print	NetDimm::print, Log	687	matching
+parameter	netdimm.py:283	NetDimm.__print.string	NetDimm::print, Log	687	matching
+parameter	netdimm.py:283	NetDimm.__print.newline	NetDimm::print, Log	490	matching
+effect	netdimm.py:286	NetDimm.__print.self.log#1	NetDimm::print, Log	412	matching
+effect	netdimm.py:288	NetDimm.__print.self.log#2	NetDimm::print, Log	205	matching
+function	netdimm.py:290	NetDimm.__read	NetDimm::read	2459	matching
+parameter	netdimm.py:290	NetDimm.__read.num	NetDimm::read	2459	matching
+raise	netdimm.py:292	NetDimm.__read.raise#1	NetDimm::read	0	unreachable
+raise	netdimm.py:302	NetDimm.__read.raise#2	Error::Receive	218	matching
+effect	netdimm.py:303	NetDimm.__read.self.sock.recv#1	NetDimm::read	2459	matching
+raise	netdimm.py:309	NetDimm.__read.raise#3	Error::Receive	428	matching
+function	netdimm.py:312	NetDimm.connection	NetDimm::connection, NetDimm::connect	3310	matching
+option	netdimm.py:336	NetDimm.connection.ALTERNATE_TIMEOUT_HANDLING#1	NetDimm::connect	3310	matching
+option	netdimm.py:336	NetDimm.connection.DEFAULT_TIMEOUT_HANDLING#1	NetDimm::connect	3310	matching
+effect	netdimm.py:337	NetDimm.connection.self.sock.settimeout#1	NetDimm::connection, NetDimm::connect	4	matching
+effect	netdimm.py:338	NetDimm.connection.self.sock.setblocking#1	NetDimm::connection, NetDimm::connect	3	matching
+effect	netdimm.py:339	NetDimm.connection.self.sock.connect#1	NetDimm::connection, NetDimm::connect	3	matching
+effect	netdimm.py:341	NetDimm.connection.self.sock.settimeout#2	NetDimm::connection, NetDimm::connect	3306	matching
+effect	netdimm.py:342	NetDimm.connection.self.sock.connect#2	NetDimm::connection, NetDimm::connect	3306	matching
+effect	netdimm.py:343	NetDimm.connection.self.sock.settimeout#3	NetDimm::connection, NetDimm::connect	3083	matching
+raise	netdimm.py:346	NetDimm.connection.raise#1	Error::Connect	299	matching
+effect	netdimm.py:357	NetDimm.connection.self.sock.close#1	NetDimm::connection, NetDimm::connect	3078	matching
+function	netdimm.py:373	NetDimm.__send_packet	NetDimm::send_packet, Packet::to_wire	3276	matching
+parameter	netdimm.py:373	NetDimm.__send_packet.packet	NetDimm::send_packet, Packet::to_wire	3276	matching
+raise	netdimm.py:375	NetDimm.__send_packet.raise#1	Error::NotConnected	1	matching
+effect	netdimm.py:377	NetDimm.__send_packet.self.sock.send#1	NetDimm::send_packet, Packet::to_wire	3275	matching
+raise	netdimm.py:388	NetDimm.__send_packet.raise#2	Error::Send	308	matching
+function	netdimm.py:390	NetDimm.__recv_packet	NetDimm::receive_packet	2459	matching
+function	netdimm.py:410	NetDimm.__startup	NetDimm::startup	3078	matching
+function	netdimm.py:415	NetDimm.__validate_address	validate_address	2265	matching
+parameter	netdimm.py:415	NetDimm.__validate_address.addr	validate_address	2265	matching
+parameter	netdimm.py:415	NetDimm.__validate_address.type	validate_address	2265	matching
+raise	netdimm.py:423	NetDimm.__validate_address.raise#1	Error::Misaligned	247	matching
+raise	netdimm.py:429	NetDimm.__validate_address.raise#2	Error::Misaligned	345	matching
+raise	netdimm.py:431	NetDimm.__validate_address.raise#3	validate_address	0	unreachable
+function	netdimm.py:433	NetDimm.__host_peek	NetDimm::peek	1952	matching
+parameter	netdimm.py:433	NetDimm.__host_peek.addr	NetDimm::peek	1952	matching
+parameter	netdimm.py:433	NetDimm.__host_peek.type	NetDimm::peek	1952	matching
+raise	netdimm.py:446	NetDimm.__host_peek.raise#1	Error::UnexpectedReply	32	matching
+raise	netdimm.py:448	NetDimm.__host_peek.raise#2	Error::UnexpectedLength	92	matching
+function	netdimm.py:452	NetDimm.__host_poke	NetDimm::poke	1614	matching
+parameter	netdimm.py:452	NetDimm.__host_poke.addr	NetDimm::poke	1614	matching
+parameter	netdimm.py:452	NetDimm.__host_poke.data	NetDimm::poke	1614	matching
+parameter	netdimm.py:452	NetDimm.__host_poke.type	NetDimm::poke	1614	matching
+function	netdimm.py:457	NetDimm.__host_control_read	NetDimm::host_control_read	469	matching
+raise	netdimm.py:463	NetDimm.__host_control_read.raise#1	Error::UnexpectedReply	3	matching
+raise	netdimm.py:465	NetDimm.__host_control_read.raise#2	Error::UnexpectedLength	7	matching
+function	netdimm.py:469	NetDimm.__exchange_host_mode	NetDimm::exchange_mode	641	matching
+parameter	netdimm.py:469	NetDimm.__exchange_host_mode.mask_bits	NetDimm::exchange_mode	641	matching
+parameter	netdimm.py:469	NetDimm.__exchange_host_mode.set_bits	NetDimm::exchange_mode	641	matching
+raise	netdimm.py:478	NetDimm.__exchange_host_mode.raise#1	Error::UnexpectedReply	7	matching
+raise	netdimm.py:480	NetDimm.__exchange_host_mode.raise#2	Error::UnexpectedLength	17	matching
+function	netdimm.py:485	NetDimm.__set_host_mode	NetDimm::set_host_mode	641	matching
+parameter	netdimm.py:485	NetDimm.__set_host_mode.mode	NetDimm::set_host_mode	641	matching
+function	netdimm.py:488	NetDimm.__get_host_mode	NetDimm::host_mode	266	matching
+function	netdimm.py:498	NetDimm.__exchange_dimm_mode	NetDimm::exchange_mode	266	matching
+parameter	netdimm.py:498	NetDimm.__exchange_dimm_mode.mask_bits	NetDimm::exchange_mode	266	matching
+parameter	netdimm.py:498	NetDimm.__exchange_dimm_mode.set_bits	NetDimm::exchange_mode	266	matching
+raise	netdimm.py:507	NetDimm.__exchange_dimm_mode.raise#1	Error::UnexpectedReply	3	matching
+raise	netdimm.py:509	NetDimm.__exchange_dimm_mode.raise#2	Error::UnexpectedLength	12	matching
+function	netdimm.py:514	NetDimm.__set_dimm_mode	NetDimm::set_dimm_mode	266	matching
+parameter	netdimm.py:514	NetDimm.__set_dimm_mode.mode	NetDimm::set_dimm_mode	266	matching
+function	netdimm.py:520	NetDimm.__get_dimm_mode	NetDimm::dimm_mode	266	matching
+function	netdimm.py:523	NetDimm.__set_key_code	NetDimm::set_key_code	659	matching
+parameter	netdimm.py:523	NetDimm.__set_key_code.keydata	NetDimm::set_key_code	659	matching
+raise	netdimm.py:525	NetDimm.__set_key_code.raise#1	Error::KeyLength	33	matching
+function	netdimm.py:528	NetDimm.__upload	NetDimm::upload	1053	matching
+parameter	netdimm.py:528	NetDimm.__upload.sequence	NetDimm::upload	1053	matching
+parameter	netdimm.py:528	NetDimm.__upload.addr	NetDimm::upload	1053	matching
+parameter	netdimm.py:528	NetDimm.__upload.data	NetDimm::upload	1053	matching
+parameter	netdimm.py:528	NetDimm.__upload.last_chunk	NetDimm::upload	851	matching
+function	netdimm.py:538	NetDimm.__download	NetDimm::download	1056	matching
+parameter	netdimm.py:538	NetDimm.__download.addr	NetDimm::download	1056	matching
+parameter	netdimm.py:538	NetDimm.__download.size	NetDimm::download	1056	matching
+raise	netdimm.py:563	NetDimm.__download.raise#1	Error::UnexpectedReply	25	matching
+raise	netdimm.py:565	NetDimm.__download.raise#2	Error::UnexpectedLength	49	matching
+function	netdimm.py:579	NetDimm.__get_crc_information	NetDimm::register	572	matching
+function	netdimm.py:584	NetDimm.__get_game_size	NetDimm::register	501	matching
+function	netdimm.py:589	NetDimm.__disable_crc_check	NetDimm::disable_crc_check	320	matching
+function	netdimm.py:592	NetDimm.__enable_crc_check	NetDimm::enable_crc_check	349	matching
+function	netdimm.py:595	NetDimm.__get_information	NetDimm::get_information, NetDimm::ask_information, Version::from_wire	652	matching
+raise	netdimm.py:601	NetDimm.__get_information.raise#1	Error::UnexpectedReply	4	matching
+raise	netdimm.py:603	NetDimm.__get_information.raise#2	Error::UnexpectedLength	11	matching
+raise	netdimm.py:643	NetDimm.__get_information.raise#3	Error::UnexpectedCrcStatus	39	matching
+function	netdimm.py:664	NetDimm.__set_information	NetDimm::set_information	490	matching
+parameter	netdimm.py:664	NetDimm.__set_information.crc	NetDimm::set_information	490	matching
+parameter	netdimm.py:664	NetDimm.__set_information.length	NetDimm::set_information	490	matching
+function	netdimm.py:676	NetDimm.__upload_file	NetDimm::upload_file	609	matching
+parameter	netdimm.py:676	NetDimm.__upload_file.data	NetDimm::upload_file	609	matching
+parameter	netdimm.py:676	NetDimm.__upload_file.key	NetDimm::upload_file	164	matching
+parameter	netdimm.py:676	NetDimm.__upload_file.progress_callback	NetDimm::upload_file	609	matching
+function	netdimm.py:685	NetDimm.__upload_file.__encrypt	encrypt	574	matching
+parameter	netdimm.py:685	NetDimm.__upload_file.__encrypt.chunk	encrypt	574	matching
+effect	netdimm.py:698	NetDimm.__upload_file.self.__print#1	NetDimm::upload_file	596	matching
+effect	netdimm.py:700	NetDimm.__upload_file.progress_callback#1	NetDimm::upload_file	596	matching
+effect	netdimm.py:713	NetDimm.__upload_file.progress_callback#2	NetDimm::upload_file	515	matching
+effect	netdimm.py:715	NetDimm.__upload_file.self.__print#2	NetDimm::upload_file	490	matching
+function	netdimm.py:718	NetDimm.__close	NetDimm::close	266	matching
+function	netdimm.py:723	NetDimm.__restart	NetDimm::restart	288	matching
+function	netdimm.py:726	NetDimm.__set_time_limit	NetDimm::send_time_limit	507	matching
+parameter	netdimm.py:726	NetDimm.__set_time_limit.minutes	NetDimm::send_time_limit	507	matching
+constant	message.py:10	MAX_PACKET_LENGTH	MAX_PACKET_LENGTH	1	matching
+constant	message.py:11	MAX_READ_TIMEOUT	MAX_READ_TIMEOUT	1	matching
+constant	message.py:12	MAX_EMPTY_READS	MAX_EMPTY_READS	1	matching
+constant	message.py:13	MAX_FAILED_WRITES	MAX_FAILED_WRITES	1	matching
+constant	message.py:14	DATA_REGISTER	DATA_REGISTER	1	matching
+constant	message.py:15	SEND_STATUS_REGISTER	SEND_STATUS_REGISTER	1	matching
+constant	message.py:16	RECV_STATUS_REGISTER	RECV_STATUS_REGISTER	1	matching
+constant	message.py:17	CONFIG_REGISTER	CONFIG_REGISTER	1	matching
+constant	message.py:18	SCRATCH1_REGISTER	SCRATCH1_REGISTER	1	matching
+constant	message.py:19	SCRATCH2_REGISTER	SCRATCH2_REGISTER	1	matching
+constant	message.py:21	SEND_STATUS_REGISTER_SEED	SEND_STATUS_REGISTER_SEED	1	matching
+constant	message.py:22	RECV_STATUS_REGISTER_SEED	RECV_STATUS_REGISTER_SEED	1	matching
+constant	message.py:23	CONFIG_REGISTER_SEED	CONFIG_REGISTER_SEED	1	matching
+constant	message.py:25	CONFIG_MESSAGE_EXISTS	CONFIG_MESSAGE_EXISTS	1	matching
+constant	message.py:26	CONFIG_MESSAGE_HAS_ZLIB	CONFIG_MESSAGE_HAS_ZLIB	1	matching
+function	message.py:29	checksum_valid	checksum_valid	1316	matching
+parameter	message.py:29	checksum_valid.data	checksum_valid	1316	matching
+parameter	message.py:29	checksum_valid.seed	checksum_valid	1316	matching
+function	message.py:34	checksum_stamp	checksum_stamp	974	matching
+parameter	message.py:34	checksum_stamp.data	checksum_stamp	974	matching
+parameter	message.py:34	checksum_stamp.seed	checksum_stamp	974	matching
+function	message.py:39	read_scratch1_register	read_scratch1_register	125	matching
+parameter	message.py:39	read_scratch1_register.netdimm	read_scratch1_register	125	matching
+function	message.py:44	read_scratch2_register	read_scratch2_register	106	matching
+parameter	message.py:44	read_scratch2_register.netdimm	read_scratch2_register	106	matching
+function	message.py:49	write_scratch1_register	write_scratch1_register	84	matching
+parameter	message.py:49	write_scratch1_register.netdimm	write_scratch1_register	84	matching
+parameter	message.py:49	write_scratch1_register.value	write_scratch1_register	84	matching
+function	message.py:54	write_scratch2_register	write_scratch2_register	96	matching
+parameter	message.py:54	write_scratch2_register.netdimm	write_scratch2_register	96	matching
+parameter	message.py:54	write_scratch2_register.value	write_scratch2_register	96	matching
+function	message.py:59	read_send_status_register	read_send_status_register	788	matching
+parameter	message.py:59	read_send_status_register.netdimm	read_send_status_register	788	matching
+function	message.py:77	write_send_status_register	write_send_status_register	503	matching
+parameter	message.py:77	write_send_status_register.netdimm	write_send_status_register	503	matching
+parameter	message.py:77	write_send_status_register.value	write_send_status_register	503	matching
+function	message.py:82	read_recv_status_register	read_recv_status_register	635	matching
+parameter	message.py:82	read_recv_status_register.netdimm	read_recv_status_register	635	matching
+function	message.py:100	write_recv_status_register	write_recv_status_register	562	matching
+parameter	message.py:100	write_recv_status_register.netdimm	write_recv_status_register	562	matching
+parameter	message.py:100	write_recv_status_register.value	write_recv_status_register	562	matching
+function	message.py:105	read_config_register	read_config_register	862	matching
+parameter	message.py:105	read_config_register.netdimm	read_config_register	862	matching
+function	message.py:123	receive_packet	receive_packet	728	matching
+parameter	message.py:123	receive_packet.netdimm	receive_packet	728	matching
+raise	message.py:158	receive_packet.raise#1	receive_packet	0	unreachable
+raise	message.py:171	receive_packet.raise#2	receive_packet	0	unreachable
+function	message.py:180	send_packet	send_packet	570	matching
+parameter	message.py:180	send_packet.netdimm	send_packet	570	matching
+parameter	message.py:180	send_packet.data	send_packet	570	matching
+raise	message.py:183	send_packet.raise#1	Error::PacketTooLong	8	matching
+raise	message.py:213	send_packet.raise#2	send_packet	0	unreachable
+raise	message.py:248	send_packet.raise#3	Error::Logic	25	matching
+class	message.py:251	Message	Message	508	matching
+function	message.py:252	Message.__init__	Message	508	matching
+parameter	message.py:252	Message.__init__.msgid	Message	508	matching
+parameter	message.py:252	Message.__init__.data	Message	508	matching
+field	message.py:253	Message.__init__.id	Message	797	matching
+field	message.py:254	Message.__init__.data	Message	9059	matching
+class	message.py:257	MessageException	Error	255	matching
+constant	message.py:261	MESSAGE_HEADER_LENGTH	MESSAGE_HEADER_LENGTH	1	matching
+constant	message.py:262	MAX_MESSAGE_DATA_LENGTH	MAX_MESSAGE_DATA_LENGTH	1	matching
+constant	message.py:263	MAX_MESSAGE_LENGTH	MAX_MESSAGE_LENGTH	1	matching
+constant	message.py:264	MAX_MESSAGE_TIMEOUT	MAX_MESSAGE_TIMEOUT	1	matching
+constant	message.py:267	MESSAGE_HOST_STDOUT	MESSAGE_HOST_STDOUT	1	matching
+constant	message.py:268	MESSAGE_HOST_STDERR	MESSAGE_HOST_STDERR	1	matching
+constant	message.py:271	send_sequence	Messenger::send_sequence	765	matching
+function	message.py:274	send_message	Messenger::send	335	matching
+parameter	message.py:274	send_message.netdimm	Messenger::send	335	matching
+parameter	message.py:274	send_message.message	Messenger::send	335	matching
+parameter	message.py:274	send_message.verbose	Messenger::send	203	matching
+raise	message.py:281	send_message.raise#1	Error::NoConfig	1	matching
+raise	message.py:283	send_message.raise#2	Error::NoMessageProtocol	99	matching
+effect	message.py:287	send_message.print#1	Messenger::send	107	matching
+effect	message.py:298	send_message.print#2	Messenger::send	7	matching
+effect	message.py:307	send_message.print#3	Messenger::send	1	matching
+raise	message.py:308	send_message.raise#3	Error::CannotSendMessage	1	matching
+effect	message.py:318	send_message.print#4	Messenger::send	1	matching
+raise	message.py:319	send_message.raise#4	Error::CannotSendMessage	3	matching
+effect	message.py:322	send_message.print#5	Messenger::send	93	matching
+constant	message.py:326	pending_received_chunks	Pending::chunks	2277	matching
+constant	message.py:327	pending_received_sizes	Pending::total	1213	matching
+constant	message.py:328	pending_received_msgids	Pending::id	630	matching
+constant	message.py:329	pending_received_timestamp	Pending::last_heard	1013	matching
+constant	message.py:330	recv_sequence	Messenger::receive_sequence	1995	matching
+function	message.py:333	_packet_finished	Pending::finished, Messenger::finished	360	matching
+parameter	message.py:333	_packet_finished.sequence	Pending::finished, Messenger::finished	360	matching
+function	message.py:347	receive_message	Messenger::receive, Messenger::keep, Messenger::resynchronize	579	matching
+parameter	message.py:347	receive_message.netdimm	Messenger::receive, Messenger::keep, Messenger::resynchronize	579	matching
+parameter	message.py:347	receive_message.verbose	Messenger::receive, Messenger::keep, Messenger::resynchronize	362	matching
+raise	message.py:354	receive_message.raise#1	Error::NoMessageProtocol	143	matching
+raise	message.py:412	receive_message.raise#2	Error::DudPacket	4	matching
+raise	message.py:447	receive_message.raise#3	Error::Decompress	2	matching
+raise	message.py:451	receive_message.raise#4	Error::Decompress	2	matching
+effect	message.py:454	receive_message.print#1	Messenger::receive, Messenger::keep, Messenger::resynchronize	127	matching

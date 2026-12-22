@@ -23,8 +23,8 @@ class Hang(BaseException):
 
 
 class Clock:
-    def __init__(self):
-        self.now = 0.0
+    def __init__(self, most_steps):
+        self.now, self.most_steps = 0.0, most_steps
         self.start_step()
 
     def start_step(self):
@@ -36,8 +36,8 @@ class Clock:
         # Nothing the original can finish takes this long. If it could, the judge would report a miss.
         took = self.now - self.began
         # Rust gives up after 100 useless packets. That can be over an hour with slow answers, and 200,000 steps when
-        # they come one byte at a time. This has to be longer.
-        if took > 50_000 or (took > 300 and self.steps > 500_000):
+        # they come one byte at a time. This has to be longer, so such cases allow more steps.
+        if took > 50_000 or (took > 300 and self.steps > self.most_steps):
             raise Hang()
 
 
@@ -186,7 +186,7 @@ class World:
     def __init__(self, rng, spec):
         self.rng = rng
         self.spec = spec
-        self.clock = Clock()
+        self.clock = Clock(spec.get("most_steps", 100_000))
         self.dimm = Dimm(rng, spec)
         self.connections = []
 
