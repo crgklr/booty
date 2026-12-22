@@ -1,7 +1,7 @@
 //! `--many`: programs that never stop, which no script can hold. Each line says how the port ended, after how many
 //! packets, how much time of the pretend clock, and the most memory this process ever had. Nothing is compared:
 //! the original does not end.
-use crate::port::{self, Network, Stream, message::*};
+use crate::port::{self, Network, Stream, *};
 use std::{cell::RefCell, collections::VecDeque, io, rc::Rc, time::Duration};
 
 /// A NAOMI program: packet n comes from `make`. `back` answers a packet being sent with these places in turn.
@@ -144,8 +144,8 @@ pub fn run() {
     let programs: Vec<(&str, Box<dyn Fn(u32) -> Vec<u8>>)> = vec![
         ("one packet again and again", Box::new(|_| frame(5, 1504, 0, b"x"))),
         ("the first part of 65,536 messages, then again", Box::new(|n| frame(n, 1504, 0, b""))),
-        ("empty parts, 65,536 to a message", Box::new(|n| frame(n >> 16, 1504, (n as u16) | 1, b""))),
-        ("full parts", Box::new(|n| frame(n >> 16, 1504, (n as u16) | 1, &[7; 751]))),
+        ("empty parts, 32,768 to a message", Box::new(|n| frame(n >> 15, 1504, (n as u16) << 1 | 1, b""))),
+        ("full parts", Box::new(|n| frame(n >> 15, 1504, (n as u16) << 1 | 1, &[7; 751]))),
     ];
     for (name, make) in programs {
         let net = net(make, vec![], 0);

@@ -95,9 +95,9 @@ Read `questions.jsonl`, one JSON object a line. For each, start with nothing (no
 ```sh
 adapter/prepare.sh
 ../../dev.sh sh -c 'cd parity/exam/adapter && cargo build --release --offline'
-$P port_net.py fit RUN/questions.jsonl RUN/answers.jsonl
-../../dev.sh sh -c 'cd .cache/exam/runs/1 && A=/app/parity/exam/adapter/target/release/exam-adapter
-  $A questions.jsonl > port.jsonl; $A questions-fit.jsonl > port-fit.jsonl; $A questions.jsonl --tcp 5.5 > tcp.jsonl'
+./run_net.sh 1                              # fit, ask and judge runs/1
+adapter/target/release/exam-adapter --many  # programs that never stop: where the port gives up, and its most memory
+../../dev.sh sh -c 'cd .cache/exam/runs/1 && /app/parity/exam/adapter/target/release/exam-adapter questions.jsonl --tcp 5.5 > tcp.jsonl'
 $P port_net.py judge RUN                    # exit 0 when every difference has a rule
 $P port_net.py judge RUN tcp                # the same for the run over real TCP
 $P faults_net.py make; ../../dev.sh sh parity/exam/faults_net.sh; $P faults_net.py judge

@@ -144,12 +144,13 @@ def ask(folder):
                         return False
                 final = now[0x134:0x138]   # a patch can change the serial
                 free, silent = works(gp.force_freeplay), works(gp.force_no_attract_sound)
-            saved = b(make_eeprom(r, final, game=r.randbytes(30)))
+            game = r.randbytes(30)
+            saved, plain = (b(make_eeprom(r, s, game=game)) for s in (final, serial))
             sram = {"b": [{"rand": r.randrange(1, 2**31), "n": BLOCK}]}
             choices = {"region": "REGION_USA", "choices": [["system", "Coin Assignments", "#27 (Free Play)"]]}
             base = {"game": path.name, "patches": chosen, "free play": free, "silence": silent, "eeprom": saved, "sram": sram}
             borders = [["borders", border_patch(r, path, size)]]
-            for kind, q in (("everything", base), ("borders", {**base, "patches": borders, "free play": False, "silence": False}), ("choices", {**base, "patches": [], "eeprom": choices, "sram": None}), ("SRAM only", {**base, "eeprom": None})):
+            for kind, q in (("everything", base), ("borders", {**base, "patches": borders, "eeprom": plain, "free play": False, "silence": False}), ("choices", {**base, "patches": [], "eeprom": choices, "sram": None}), ("SRAM only", {**base, "eeprom": None})):
                 q = {"id": f"{path.name} {kind}", **q}
                 try:
                     want, slips, n = expected(q)
