@@ -1,0 +1,11 @@
+# Build and test box for Booty. Same OS family as the Pi (Raspberry Pi OS Trixie = Debian 13).
+FROM docker.io/library/debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential pkg-config curl ca-certificates git python3 python3-pil sqlite3 \
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl \
+    libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-0 libudev-dev libinput-dev libdrm-dev libgbm-dev libegl-dev libgles-dev libseat-dev \
+    libx11-dev libxcb1-dev libxcursor1 libxi6 libxrandr2 libgl1-mesa-dri libegl-mesa0 \
+    xvfb xdotool imagemagick ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN curl -sSf https://sh.rustup.rs | RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo sh -s -- -y --profile minimal --component clippy,rustfmt --default-toolchain stable
+ENV RUSTUP_HOME=/opt/rustup PATH=/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin CARGO_HOME=/cache/cargo
