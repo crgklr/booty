@@ -25,6 +25,7 @@ chmod 1770 /data # each program keeps its own files and cannot touch the other's
 mkdir -p -m 0700 /data/system
 start=$(($(cat /data/system/starts 2>/dev/null || echo 0) + 1))
 echo "$start" >/data/system/starts.tmp && sync /data/system/starts.tmp && mv /data/system/starts.tmp /data/system/starts
+sync /data/system # so a number is never used twice
 echo "$start" >/run/booty-start
 
 # The shared section. Only ever written here, before anything uses it.
