@@ -205,6 +205,9 @@ def netdimm_cases(r, n):
                                    {"op": "nd.send", **N, "data": seg(r, 8 * r.randrange(5000)), "key": r.choice([None, b(r.randbytes(8))]), "disable_crc_check": r.random() < .5, "disable_now_loading": r.random() < .5, "progress": True}]))
             plans.append(split)
         yield "random", net([*steps, STATE], *plans)
+    # The ten seconds count from the start of the header, and again from the start of the body.
+    for gap in (2.4, 2.6):
+        yield "slow body", net([new(), {"op": "nd.peek", **N, "addr": 0, "type": "TYPE_LONG"}], fixed([send(peek[:4]), *[x for i in range(4, 8) for x in (["t", gap], send(peek[i:i + 1]))], ["t", 0.4], send(peek[8:])]))
 
 
 # --- message.py --------------------------------------------------------------------------------------------
@@ -465,6 +468,12 @@ def message_cases(r, n):
         if r.random() < .5:
             steps.insert(3, say(r.randrange(65536), r.randbytes(r.randrange(1000))))
         yield "random", net(steps, *[t] * 90, zlib=config == 3)
+    # Compressing must save more than the four bytes of the length.
+    for size in range(14, 19):
+        t = Target(config=3)
+        yield "barely compressed", net([go, say(9, bytes(size)), state], *[t] * 8, zlib=True)
+    for q in (1, 2, 3):
+        yield talk("first one while waiting", [f(1, 1, d[0]), f(2, 2, d[2])], 4, before=wait_for(q))
 
 
 SUITES = {"netdimm.netdimm": (netdimm_cases, 70), "netdimm.message": (message_cases, 60)}

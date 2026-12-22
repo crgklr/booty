@@ -88,6 +88,24 @@ Read `questions.jsonl`, one JSON object a line. For each, start with nothing (no
 - `only_info` cases differ from others only in `info`, which records socket calls and time and is not compared.
 - `zlib` marks cases whose bytes depend on the compressor.
 
+## The Rust port of netdimm
+
+`adapter/` answers the netdimm questions with `crates/netdimm`. It is a package of its own, outside the workspace. `adapter/prepare.sh` copies the crate to `.cache/exam/port` and appends the calls in `adapter/opened/`, which reach its private functions and counters; the crate's own text is not changed.
+
+```sh
+adapter/prepare.sh
+../../dev.sh sh -c 'cd parity/exam/adapter && cargo build --release --offline'
+$P port_net.py fit RUN/questions.jsonl RUN/answers.jsonl
+../../dev.sh sh -c 'cd .cache/exam/runs/1 && A=/app/parity/exam/adapter/target/release/exam-adapter
+  $A questions.jsonl > port.jsonl; $A questions-fit.jsonl > port-fit.jsonl; $A questions.jsonl --tcp 5.5 > tcp.jsonl'
+$P port_net.py judge RUN                    # exit 0 when every difference has a rule
+$P port_net.py judge RUN tcp                # the same for the run over real TCP
+$P faults_net.py make; ../../dev.sh sh parity/exam/faults_net.sh; $P faults_net.py judge
+$P late_connect.py                          # the original using a connection that came late
+```
+
+`port_net.py` holds one strict rule for each allowed difference. A question with a number that the port's types cannot hold is asked twice: once as it is, and once ("fit") without that step, so the rest of it still counts. The adapter answers such a step `{"unsupported": why}`.
+
 ## Where the source is unclear, or leans on Python or the system
 
 1. `sock.send` may take part of the data and the original ignores that (`netdimm.py:377`). `short_send.py` shows it.
