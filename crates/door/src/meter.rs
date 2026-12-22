@@ -1,4 +1,4 @@
-//! The frame counter, shown when BOOTY_FPS is set.
+//! The frame counter, shown when BOOTY_FPS is set. Its times are for half of the frames, for 95 of 100, and the worst.
 
 use std::time::{Duration, Instant};
 
@@ -48,13 +48,14 @@ impl Meter {
             all.get(((all.len() as f32 * share) as usize).min(all.len().saturating_sub(1))).copied().unwrap_or_default()
         };
         let text = format!(
-            "{:.0} frames, gap {:.0} / {:.0} / {:.0} ms, draw {:.1} / {:.1} ms, clip {:.0}",
+            "{:.0} frames, gap {:.0} / {:.0} / {:.0} ms, draw {:.1} / {:.1} / {:.1} ms, clip {:.0}",
             self.drawing.len() as f32 / time.as_secs_f32(),
             ms(part(&self.gaps, 0.5)),
             ms(part(&self.gaps, 0.95)),
             ms(part(&self.gaps, 1.0)),
             ms(part(&self.drawing, 0.5)),
             ms(part(&self.drawing, 0.95)),
+            ms(part(&self.drawing, 1.0)),
             self.clip_frames as f32 / time.as_secs_f32(),
         );
         (self.since, self.clip_frames) = (Instant::now(), 0);

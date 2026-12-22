@@ -12,6 +12,9 @@ use std::{
     thread,
 };
 
+/// ScreenScraper's clips fade in from black and out to it. Left out, or every game would blink as its clip starts.
+const FADE: gst::ClockTime = gst::ClockTime::from_seconds(1);
+
 pub enum Order {
     Play(Playlist),
     Stop,
@@ -140,10 +143,11 @@ impl Worker {
 
     fn rewind(&self, extra: gst::SeekFlags) {
         let Some(playing) = &self.playing else { return };
-        let end = gst::ClockTime::NONE;
-        let flags = gst::SeekFlags::SEGMENT | gst::SeekFlags::KEY_UNIT | extra;
-        let start = gst::ClockTime::ZERO;
-        if let Err(e) = playing.pipeline.seek(1.0, flags, gst::SeekType::Set, start, gst::SeekType::None, end) {
+        let length = playing.pipeline.query_duration::<gst::ClockTime>().unwrap_or_default();
+        let (start, end) = if length > FADE * 4 { (FADE, length - FADE) } else { (gst::ClockTime::ZERO, length) };
+        // Starting on a whole picture means nothing has to be decoded and thrown away first.
+        let flags = gst::SeekFlags::SEGMENT | gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_AFTER | extra;
+        if let Err(e) = playing.pipeline.seek(1.0, flags, gst::SeekType::Set, start, gst::SeekType::Set, end) {
             log::warn!("a clip did not loop: {e}");
         }
     }
@@ -157,7 +161,7 @@ impl Worker {
         let tail = match &self.shared {
             Some(_) => "glsinkbin name=screen".to_owned(),
             None => format!(
-                "videoconvertscale ! video/x-raw,format=RGBA,pixel-aspect-ratio=1/1,width=[1,{}],height=[1,{}] \
+                "queue max-size-buffers=2 ! videoconvertscale n-threads=2 ! video/x-raw,format=RGBA,pixel-aspect-ratio=1/1,width=[1,{}],height=[1,{}] \
                  ! appsink name=frames",
                 playlist.width.max(1),
                 playlist.height.max(1)

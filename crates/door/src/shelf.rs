@@ -143,7 +143,7 @@ impl Shelf {
         self.touch.as_ref().is_none_or(|t| !t.dragging)
             && self.away == 0.0
             && (self.at.target - self.at.at).abs() < 0.1
-            && self.spread.at > 0.7
+            && self.places().any(|p| p.book == self.chosen() && p.open > 0.95)
     }
 
     pub fn moving(&self) -> bool {
@@ -158,7 +158,9 @@ impl Shelf {
     pub fn places(&self) -> impl Iterator<Item = Place> {
         self.edges.iter().zip(self.edges.iter().skip(1)).enumerate().map(|(n, (left, right))| {
             let (book, width) = (self.first + n as i64, right.at - left.at);
-            let open = ((width - SPINE) / (OPEN - SPINE)).clamp(0.0, 1.0);
+            // Only the books being passed can open. The rest may stretch as they are pushed, but stay closed.
+            let near = (1.5 - (book as f32 - self.at.at).abs()).min(self.spread.at).clamp(0.0, 1.0);
+            let open = ((width - SPINE) / (OPEN - SPINE)).clamp(0.0, near);
             Place { book, x: left.at, width, open }
         })
     }

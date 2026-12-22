@@ -749,7 +749,7 @@ impl App {
 
     // ---- the one clip
 
-    /// Gives the player what the screen now wants. Clips wait for the shelf to arrive, so nothing starts mid-swipe.
+    /// Gives the player what the screen now wants. Clips wait for things to settle, so nothing starts mid-swipe.
     fn choose_clip(&mut self) {
         let clip_of = |app: &Self, n: usize| app.game(n).and_then(|g| g.clip.clone());
         let (clips, width, height) = match (self.nav.now(), &self.shelf) {
@@ -760,6 +760,7 @@ impl App {
                 let game = open.shelf.chosen_game().map(|n| open.members[n]);
                 (game.and_then(|n| clip_of(self, n)).into_iter().collect(), 800, 600)
             }
+            (Screen::Home, _) if self.home.moving() => return,
             (Screen::Home, _) if self.reel.has_clips => {
                 let at = self.pulled_system().and_then(|s| self.reel.at.get(&s).copied()).unwrap_or(0);
                 let mut clips: Vec<_> = self.reel.games.iter().filter_map(|&n| clip_of(self, n)).collect();
