@@ -1,9 +1,11 @@
 //! The whole service, over its real socket, with a pretend cabinet at the other end of a real connection.
 
+mod real_games;
+
 use booty_cabinetd::{
     Config, Service, Timing,
     ping::Ping,
-    prepare::{Image, PlainFiles, PlainImage, Prepare},
+    prepare::{GameFiles, Image, Prepare},
 };
 use booty_netdimm::pretend::{Behavior, Cabinet};
 use booty_proto::{self as proto, Event, Game, Now, Options, PowerOn, Problem, Request, State, System, to_line};
@@ -36,19 +38,19 @@ impl Ping for PowerSwitch {
     }
 }
 
-/// Plain files, but slow when asked to unlock.
+/// Asking for an unlock makes preparing take until it is canceled.
 struct SlowUnlock;
 
 impl Prepare for SlowUnlock {
     fn look(&self, game: &Game) -> Result<u64, Problem> {
-        PlainFiles.look(game)
+        GameFiles.look(game)
     }
 
     fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
         while game.options.unlock && !canceled() {
             thread::sleep(ms(5));
         }
-        Ok(Box::new(PlainImage::open(game)?))
+        GameFiles.prepare(game, canceled)
     }
 }
 
@@ -58,6 +60,7 @@ struct Setup {
     service: Option<Service>,
     boot: u32,
     timing: Timing,
+    prepare: Arc<dyn Prepare>,
 }
 
 impl Setup {
@@ -87,7 +90,7 @@ impl Setup {
             ..Timing::default()
         };
         let cabinet = Arc::new(Cabinet::start("127.0.0.1:0", behavior).unwrap());
-        let mut setup = Setup { folder, cabinet, service: None, boot: 0, timing };
+        let mut setup = Setup { folder, cabinet, service: None, boot: 0, timing, prepare: Arc::new(SlowUnlock) };
         setup.start();
         setup
     }
@@ -102,7 +105,7 @@ impl Setup {
             send_timeout: Some(1),
             boot: self.boot.to_string(),
             timing: self.timing.clone(),
-            prepare: Arc::new(SlowUnlock),
+            prepare: self.prepare.clone(),
             ping: Arc::new(PowerSwitch(self.cabinet.clone())),
         };
         self.service = Some(Service::start(config).unwrap());
@@ -517,7 +520,7 @@ fn a_second_service_does_not_take_over() {
         send_timeout: None,
         boot: String::new(),
         timing: Timing::default(),
-        prepare: Arc::new(PlainFiles),
+        prepare: Arc::new(GameFiles),
         ping: Arc::new(PowerSwitch(setup.cabinet.clone())),
     };
     assert_eq!(Service::start(config).err().unwrap().kind(), io::ErrorKind::AddrInUse);
@@ -543,4 +546,54 @@ fn a_cabinet_that_goes_silent_or_dark_in_a_send() {
     setup.cabinet.power(false);
     let expected = Now::Failed { game, problem: Problem::CannotReach, failures: 2 };
     assert_eq!(door.until(is_failed).last(), Some(&expected));
+}
+
+#[test]
+fn an_unlock_that_does_not_fit_stops_the_send() {
+    let mut setup = Setup::new(Behavior::default());
+    setup.prepare = Arc::new(GameFiles);
+    setup.start();
+    let mut door = setup.door();
+    let old = setup.game("old", 50_000);
+    door.until(|now| *now == Now::Empty);
+    door.send(&old);
+    door.until(is_loaded);
+    let uploads = count(&setup, UPLOAD);
+
+    // The right name and size, and nothing of the game.
+    let mut game = setup.game("fish", 0x10000);
+    let mut data = fs::read(&game.file).unwrap();
+    data[0xFF00..0xFF0C].copy_from_slice(b"SYSTEM_X_APP");
+    data[0xFF30..0xFF50].copy_from_slice(b"The Rumble Fish                 ");
+    fs::write(&game.file, data).unwrap();
+    fs::File::options().write(true).open(&game.file).unwrap().set_len(134_217_728).unwrap();
+    game.options.unlock = true;
+    let unknown = Game { options: Options { unlock: true, ..Default::default() }, ..old.clone() };
+    for game in [game, unknown] {
+        door.send(&game);
+        let expected = Now::Failed { game, problem: Problem::UnlockFailed, failures: 1 };
+        assert_eq!(door.until(is_failed).last(), Some(&expected));
+    }
+    assert_eq!(count(&setup, UPLOAD), uploads);
+    assert!(setup.cabinet.game().unwrap().running, "the old game goes on");
+}
+
+#[test]
+fn what_cannot_be_prepared_says_why() {
+    let setup = Setup::bare(Behavior::default());
+    let game = setup.game("a", 50_000);
+    let prepare = |game: &Game| GameFiles.prepare(game, &|| false).err();
+    assert_eq!(prepare(&game), None);
+    let wishes = [
+        Options { free_play: true, ..Default::default() },
+        Options { mute_attract: true, ..Default::default() },
+        Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() },
+    ];
+    for options in wishes {
+        let problem = prepare(&Game { options, ..game.clone() });
+        assert!(matches!(problem, Some(Problem::Other { .. })), "{problem:?}");
+    }
+    assert_eq!(prepare(&Game { file: setup.folder.join("gone"), ..game.clone() }), Some(Problem::FileMissing));
+    assert_eq!(prepare(&Game { file: setup.folder.clone(), ..game.clone() }), Some(Problem::FileDamaged));
+    assert_eq!(prepare(&setup.game("empty", 0)), Some(Problem::FileDamaged));
 }

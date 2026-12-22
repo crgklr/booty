@@ -1,0 +1,157 @@
+# Branches and errors of the source that no input the port takes can reach, and why. A branch is file:line:way, where way is
+# whether Python's conditional jump there is taken (jump) or not (next). The judge says so if one is reached after all.
+arcadeutils/binary.py:99:jump	only the caught kind of error can happen inside this try
+arcadeutils/binary.py:239:jump	needs an object of a type the port's functions do not take
+arcadeutils/binary.py:249:jump	needs an object of a type the port's functions do not take
+arcadeutils/binary.py:243	needs an object of a type the port's functions do not take
+arcadeutils/binary.py:254	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:117:jump	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:341:jump	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:473:next	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:487:jump	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:488:next	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:121	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:458	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:474	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:489	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:523	needs an object of a type the port's functions do not take
+arcadeutils/filebytes.py:217:next	the source checking its own work; nothing it can be given gets here
+arcadeutils/filebytes.py:218	the source checking its own work; nothing it can be given gets here
+arcadeutils/filebytes.py:336:next	every place past the end of the file has a change laid over it; a slice with a step can get here, one position cannot
+arcadeutils/filebytes.py:337	every place past the end of the file has a change laid over it; a slice with a step can get here, one position cannot
+arcadeutils/filebytes.py:357:jump	the lowest and highest change are always set together
+naomi/eeprom.py:53:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:92:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:95:next	needs an object of a type the port's functions do not take
+naomi/eeprom.py:102:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:133:next	needs an object of a type the port's functions do not take
+naomi/eeprom.py:145:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:213:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:314:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:335:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:344:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:351:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:359:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:404:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:444:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:484:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:489:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:519:next	needs an object of a type the port's functions do not take
+naomi/eeprom.py:530:jump	needs an object of a type the port's functions do not take
+naomi/eeprom.py:78	needs an object of a type the port's functions do not take
+naomi/eeprom.py:96	needs an object of a type the port's functions do not take
+naomi/eeprom.py:105	needs an object of a type the port's functions do not take
+naomi/eeprom.py:134	needs an object of a type the port's functions do not take
+naomi/eeprom.py:148	needs an object of a type the port's functions do not take
+naomi/eeprom.py:318	needs an object of a type the port's functions do not take
+naomi/eeprom.py:338	needs an object of a type the port's functions do not take
+naomi/eeprom.py:347	needs an object of a type the port's functions do not take
+naomi/eeprom.py:354	needs an object of a type the port's functions do not take
+naomi/eeprom.py:363	needs an object of a type the port's functions do not take
+naomi/eeprom.py:408	needs an object of a type the port's functions do not take
+naomi/eeprom.py:468	needs an object of a type the port's functions do not take
+naomi/eeprom.py:492	needs an object of a type the port's functions do not take
+naomi/eeprom.py:520	needs an object of a type the port's functions do not take
+naomi/eeprom.py:533	needs an object of a type the port's functions do not take
+naomi/eeprom.py:365:next	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:410:next	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:494:next	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:535:next	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:366	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:411	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:495	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:536	the source checking its own work; nothing it can be given gets here
+naomi/generic_patch.py:38:next	needs an object of a type the port's functions do not take
+naomi/generic_patch.py:49:jump	needs an object of a type the port's functions do not take
+naomi/generic_patch.py:54	needs an object of a type the port's functions do not take
+naomi/generic_patch.py:70:jump	only the caught kind of error can happen inside this try
+naomi/generic_patch.py:75:jump	only the caught kind of error can happen inside this try
+naomi/generic_patch.py:80:jump	only the caught kind of error can happen inside this try
+naomi/generic_patch.py:99:jump	only the caught kind of error can happen inside this try
+naomi/generic_patch.py:104:jump	only the caught kind of error can happen inside this try
+naomi/rom.py:116:next	the source checking its own work; nothing it can be given gets here
+naomi/rom.py:117	the source checking its own work; nothing it can be given gets here
+naomi/rom.py:151:jump	only a valid header is asked, and that has one of the two marks
+naomi/rom.py:154	only a valid header is asked, and that has one of the two marks
+naomi/rom.py:161:jump	needs an object of a type the port's functions do not take
+naomi/rom.py:164	needs an object of a type the port's functions do not take
+naomi/rom.py:257:jump	only the caught kind of error can happen inside this try
+naomi/rom_patch.py:18:jump	only when the source's own program file cannot be read
+naomi/rom_patch.py:18:next	only when the source's own program file cannot be read
+naomi/rom_patch.py:72:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:99:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:142:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:174:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:200:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:278:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:332:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:371:jump	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:75	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:103	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:156	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:178	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:208	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:282	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:336	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:374	needs an object of a type the port's functions do not take
+naomi/rom_patch.py:146:jump	the loop's second test: a marker is four bytes long, so the place after its first byte is still before the end
+naomi/rom_patch.py:429:jump	only the caught kind of error can happen inside this try
+naomi/rom_patch.py:458:jump	only the caught kind of error can happen inside this try
+naomi/rom_patch.py:475:jump	validate, just before, has already compared the first copy's serial
+naomi/settings/editor.py:36:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:36:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:174:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:174:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:175:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:175:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:178:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:178:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:224:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:224:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:226:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:226:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:229:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:229:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:257:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:257:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:258:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:258:next	part of the terminal window, which is not ported
+naomi/settings/editor.py:126:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:98:jump	part of the terminal window, which is not ported
+naomi/settings/editor.py:99:jump	needs an object of a type the port's functions do not take
+naomi/settings/editor.py:151:jump	the list box refuses a value that is not one of its options
+naomi/settings/editor.py:156	the list box refuses a value that is not one of its options
+naomi/settings/settings.py:48:jump	a with block over a file never swallows an error
+naomi/settings/settings.py:115:jump	a with block over a file never swallows an error
+naomi/settings/settings.py:147:jump	a with block over a file never swallows an error
+settings/settings.py:62:next	needs an object of a type the port's functions do not take
+settings/settings.py:90:next	needs an object of a type the port's functions do not take
+settings/settings.py:354:jump	needs an object of a type the port's functions do not take
+settings/settings.py:363:jump	needs an object of a type the port's functions do not take
+settings/settings.py:560:jump	needs an object of a type the port's functions do not take
+settings/settings.py:570:jump	needs an object of a type the port's functions do not take
+settings/settings.py:1106:jump	needs an object of a type the port's functions do not take
+settings/settings.py:177:next	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:178	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:420:next	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:476:next	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:605:next	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:1080:next	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:1122:next	needs a setting of size UNKNOWN, which the parser and the JSON reader both refuse
+settings/settings.py:196:jump	only the caught kind of error can happen inside this try
+settings/settings.py:241:jump	only the caught kind of error can happen inside this try
+settings/settings.py:284:jump	only the caught kind of error can happen inside this try
+settings/settings.py:893:jump	only the caught kind of error can happen inside this try
+settings/settings.py:905:jump	only the caught kind of error can happen inside this try
+settings/settings.py:590:next	the source checking its own work; nothing it can be given gets here
+settings/settings.py:617:next	the source checking its own work; nothing it can be given gets here
+settings/settings.py:591	the source checking its own work; nothing it can be given gets here
+settings/settings.py:618	the source checking its own work; nothing it can be given gets here
+settings/settings.py:623:jump	lengths other than 1, 2 and 4 were refused just before
+settings/settings.py:826:next	half-byte contains byte, so the test before it already said yes
+settings/settings.py:836:jump	the word was found in this piece, and what stands before the space has to be a number
+settings/settings.py:839	the word was found in this piece, and what stands before the space has to be a number
+settings/settings.py:1054:jump	the directive was matched as before or after when it was read
+settings/settings.py:1057	the directive was matched as before or after when it was read
+naomi/settings/editor.py:282:jump	the edited settings are a copy, so every name is found
+naomi/settings/editor.py:287:jump	the edited settings are a copy, so every name is found

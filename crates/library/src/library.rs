@@ -365,7 +365,7 @@ impl Library {
             page.flyer = images(MediaKind::Flyer).next();
             page.title_screen = images(MediaKind::Title).next();
             page.gallery = images(MediaKind::Screenshot).chain(images(MediaKind::Artwork)).collect();
-            page.has_unlock = entry.has_unlock;
+            page.has_unlock = self.has_unlock(key);
         }
         Ok(Some(page))
     }
@@ -432,6 +432,7 @@ impl Library {
     // ---- options, history, cabinets, settings
 
     /// The game's options. Until the owner changes it, unlock is on, or whatever the setting `auto_unlock` says.
+    /// It is never on for a game without an unlock: the service refuses to send what it cannot unlock.
     pub fn options(&self, key: &GameKey) -> Result<Options, OwnerError> {
         let owned = self.owner();
         let mut options = Options { unlock: owned.unlocks()?, ..Options::default() };
@@ -447,6 +448,7 @@ impl Library {
                 }
             }
         }
+        options.unlock &= self.has_unlock(key);
         Ok(options)
     }
 
@@ -459,8 +461,10 @@ impl Library {
             ("free_play", options.free_play, false),
             ("mute_attract", options.mute_attract, false),
         ];
+        // Says nothing about a game without an unlock, which may get one with a new catalog.
+        let kept = |name| name != "unlock" || self.has_unlock(key);
         for (name, value, usual) in switches {
-            if value != usual {
+            if value != usual && kept(name) {
                 rows.insert(name.into(), if value { ON } else { OFF }.into());
             }
         }
@@ -512,6 +516,10 @@ impl Library {
     }
 
     // ---- inside
+
+    fn has_unlock(&self, key: &GameKey) -> bool {
+        matches!(key, GameKey::Catalog(id) if self.catalog.games.get(id).is_some_and(|game| game.has_unlock))
+    }
 
     /// A panic elsewhere while holding this cannot leave it half changed: every change is one transaction.
     fn owner(&self) -> MutexGuard<'_, Owned> {

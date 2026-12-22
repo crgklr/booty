@@ -1,0 +1,26 @@
+#!/bin/sh
+# Scores the rom crate against its source. Usual run: parity/rom/run
+# Milestone run:  parity/rom/run --whole --scale 5      Options: parity/rom/run --help
+# parity/rom/images runs another program in the same place.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+backup=${PARITY_BACKUP:-$HOME/Code/booty-notes/vendor-backup}
+box=$root/.cache/parity-rom
+if [ ! -e "$box/ready" ]; then
+  rm -rf "$box"
+  mkdir -p "$box/lib" "$box/shim"
+  git clone -q "$backup/dragonminded-netboot-7283a49.bundle" "$box/source"
+  [ "$(git -C "$box/source" rev-parse --short=7 HEAD)" = 7283a49 ]
+  for wheel in arcadeutils-0.1.11 dragoncurses-0.2.1; do
+    python3 -m zipfile -e "$backup/$wheel-py3-none-any.whl" "$box/lib"
+  done
+  # The one name the source wants from a package the build box does not have.
+  echo 'from typing import Final' >"$box/shim/typing_extensions.py"
+  touch "$box/ready"
+fi
+exec "$root/dev.sh" sh -c '
+  cargo build -q --release -p booty-rom --example parity 2>/tmp/build || { cat /tmp/build; exit 1; }
+  export PARITY_SOURCE=/app/.cache/parity-rom/source PARITY_PORT=/app/target/release/examples/parity PARITY_SCRATCH=/tmp/parity
+  export PYTHONPATH=/app/.cache/parity-rom/lib:/app/.cache/parity-rom/shim:/app/.cache/parity-rom/source:/app/parity/rom PYTHONDONTWRITEBYTECODE=1
+  exec python3 "/app/parity/rom/$0" "$@"' "${PARITY_PROGRAM:-judge.py}" "$@"

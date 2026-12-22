@@ -418,13 +418,17 @@ name = "booty-cabinetd"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "booty-library",
  "booty-netdimm",
  "booty-proto",
+ "booty-rom",
  "env_logger",
  "log",
  "serde",
  "serde_json",
+ "sha1",
  "socket2",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -457,6 +461,7 @@ name = "booty-library"
 version = "0.1.0"
 dependencies = [
  "booty-proto",
+ "booty-rom",
  "log",
  "rusqlite",
  "serde",
@@ -489,6 +494,12 @@ dependencies = [
 [[package]]
 name = "booty-rom"
 version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "serde_json",
+ "sha1",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "borsh"
