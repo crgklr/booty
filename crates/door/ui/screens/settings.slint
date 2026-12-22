@@ -66,10 +66,11 @@ export global SettingsView {
 component Line inherits Block {
     in property <string> label;
     in property <string> value;
-    height: 80px;
+    in property <length> tall: 80px;
+    height: root.tall;
     width: 800px;
-    Words { x: Theme.margin; y: 40px - 18px * Theme.cap; text: root.label; face: Face.label; size: 36px; color: root.now-color; }
-    Words { x: 776px; y: 40px - 18px * Theme.cap; text: root.value; size: min(36px, 480px / max(0.1, Ink.width(root.value, Face.body))); side: Side.right; color: root.now-color; }
+    Words { x: Theme.margin; y: (root.tall - 36px * Theme.cap) / 2; text: root.label; face: Face.label; size: 36px; color: root.now-color; }
+    Words { x: 776px; y: (root.tall - 36px * Theme.cap) / 2; text: root.value; size: min(36px, 480px / max(0.1, Ink.width(root.value, Face.body))); side: Side.right; color: root.now-color; }
 }
 
 component CabinetPane inherits Rectangle {
@@ -234,7 +235,7 @@ component AboutPane inherits Rectangle {
     Fitted { x: Theme.margin; y: 324px; text: "THE FIRST BITE"; room: 420px; color: Theme.peach; }
     Words { x: Theme.margin; y: 412px; text: @tr("Made and painted by Craig Keller."); color: Theme.white; }
     Words { x: Theme.margin; y: 450px; text: @tr("Cabinet tools by DragonMinded. Game facts from IGDB."); color: Theme.white; }
-    Line { y: 500px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
+    Line { y: 500px; tall: 98px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
     Rectangle { x: 0px; y: 598px; width: 800px; height: 4px; background: root.fill; }
     Button { x: 0px; y: 602px; width: 800px; height: 198px; text: @tr("Shut down"); fill: Theme.step(root.fill, Theme.white, 0); tapped => { SettingsView.shut-down(); } }
 }

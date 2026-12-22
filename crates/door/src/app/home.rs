@@ -80,7 +80,7 @@ impl App {
             let years = shelf.years.filter(|_| large).unwrap_or_default();
             let detail = Cut::new(Source::Painting(shelf.system), shelf.foot, closed.round().max(1.0) as u32, 200);
             faces.push(SystemFace {
-                name: shelf.name.as_str().into(),
+                name: shelf.name.to_uppercase().into(),
                 fill: color(shelf.colors.field),
                 text_color: color(shelf.colors.text),
                 games: shelf.games as i32,

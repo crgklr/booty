@@ -192,7 +192,7 @@ export component List inherits Rectangle {
             width: round(parent.width * (n + 1) / ListView.letters.length / 1px) * 1px - self.x;
             height: 96px;
             text: letter.label;
-            edge: 4px;
+            edge: 8px;
             size: ListView.whole ? (letter.label.character-count < 4 ? 40px : 30px) : 44px;
             fill: n == ListView.letter ? Theme.white : Theme.char(0.10 + 0.07 * mod(n, 2));
             text-color: n == ListView.letter ? Theme.ink : Theme.white;
