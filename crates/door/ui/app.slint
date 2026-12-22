@@ -1,10 +1,28 @@
-import { Theme, Ink, Face } from "theme.slint";
+import { Theme, Ink, Face, Fit } from "theme.slint";
+import { Stage, Kind, Look } from "stage.slint";
+import { Say } from "say.slint";
 import { Words } from "parts/words.slint";
 import { Clip } from "parts/gameplay.slint";
 import { Splash } from "screens/splash.slint";
 import { Home, SystemFace, SystemPlace, CabinetStrip, CabinetNote } from "screens/home.slint";
 import { Shelf, BookFace, BookPlace, Lit } from "screens/shelf.slint";
+import { NoGames } from "screens/no_games.slint";
+import { System, SystemView, Pick } from "screens/system.slint";
+import { List, ListView, Row, Letter, SideBlock, KindTile } from "screens/list.slint";
+import { Wall, Favorites, WallView, FavoritesView, Cover, RailBlock, Spine } from "screens/wall.slint";
+import { Page, PageView, OptionRow } from "screens/page.slint";
+import { Replace, ReplaceView } from "screens/replace.slint";
+import { Cabinet, CancelQuestion, CabinetView, CabinetScene, TroubleLayout, Act, Action } from "screens/cabinet.slint";
+import { Settings, SettingsView, PowerChoice, ShutDown } from "screens/settings.slint";
+import { Address, NameKeys, KeysView, PickOne, PickView } from "screens/keys.slint";
+import { Setup, SetupView, SetupStep, Slim } from "screens/setup.slint";
+import { Idle, IdleView } from "screens/idle.slint";
 
+export {
+    Fit, Stage, Kind, Look, Say, SystemView, Pick, ListView, Row, Letter, SideBlock, KindTile, WallView, FavoritesView, Cover,
+    RailBlock, Spine, PageView, OptionRow, ReplaceView, CabinetView, CabinetScene, TroubleLayout, Act, Action, SettingsView,
+    PowerChoice, KeysView, PickView, SetupView, SetupStep, Slim, IdleView,
+}
 export { Ink, Face, Clip, SystemFace, SystemPlace, CabinetStrip, CabinetNote, BookFace, BookPlace, Lit }
 
 // Calls back once for every frame drawn while something is moving, and not at all when nothing is.
@@ -31,7 +49,6 @@ export component Door inherits Window {
     in property <SplashMoment> splash;
     callback skip-splash;
 
-    in property <bool> home-shown;
     in property <[SystemFace]> systems;
     in property <[SystemPlace]> system-places;
     in property <length> closed-width;
@@ -47,8 +64,9 @@ export component Door inherits Window {
     callback all-tapped;
     callback random-tapped;
     callback strip-tapped;
+    callback favorites-tapped;
+    callback settings-tapped;
 
-    in property <bool> shelf-shown;
     in property <[BookFace]> faces;
     in property <[BookPlace]> places;
     in property <int> lit-book: -1;
@@ -59,6 +77,36 @@ export component Door inherits Window {
     in property <length> back-x;
     in property <bool> shelf-passing;
     callback shelf-touched(kind: PointerEventKind, x: length, y: length);
+
+    // Craig's Geese, frame by frame.
+    in property <[image]> geese;
+    callback shut-down-asked;
+
+    callback cancel-kept;
+    callback cancel-sure;
+
+    in property <[string]> pick-titles;
+    in property <int> pick-pages;
+    callback pick-more;
+
+    in property <string> leaving-while;
+    in property <bool> leaving-failed;
+    callback leaving-stay;
+    callback leaving-go;
+
+    // A game's picture on its way from a cover or a row to the open book.
+    in property <bool> growing;
+    in property <image> grow-picture;
+    in property <length> grow-x;
+    in property <length> grow-y;
+    in property <length> grow-width;
+    in property <length> grow-height;
+
+    // The screen's light: 0 full, 1 dark.
+    in property <float> dimmed;
+    // A dimmed or dark screen wakes at the first touch and does nothing else with it.
+    in property <bool> asleep;
+    callback woken;
 
     // What the frame counter says. Empty when it is off.
     in property <string> meter;
@@ -76,10 +124,11 @@ export component Door inherits Window {
         bite-scale: root.splash.bite-scale;
         bite-opacity: root.splash.bite-opacity;
         line-opacity: root.splash.line-opacity;
-        leaving: root.home-shown ? 1 - root.home-arriving : 0;
+        leaving: Stage.now != Kind.splash ? 1 - root.home-arriving : 0;
         skip => { root.skip-splash(); }
     }
-    if root.home-shown: Home {
+    // From the bottom up, in the order of `height` in src/nav.rs.
+    if Stage.shows(Kind.home): Home {
         systems: root.systems;
         places: root.system-places;
         closed-width: root.closed-width;
@@ -94,9 +143,21 @@ export component Door inherits Window {
         system-tapped(n) => { root.system-tapped(n); }
         all-tapped => { root.all-tapped(); }
         random-tapped => { root.random-tapped(); }
+        favorites-tapped => { root.favorites-tapped(); }
+        settings-tapped => { root.settings-tapped(); }
         strip-tapped => { root.strip-tapped(); }
     }
-    if root.shelf-shown: Shelf {
+    if Stage.shows(Kind.setup): Setup { }
+    if Stage.shows(Kind.no-games): NoGames {
+        geese: root.geese;
+        settings => { root.settings-tapped(); }
+        shut-down => { root.shut-down-asked(); }
+    }
+    if Stage.shows(Kind.system): System { }
+    if Stage.shows(Kind.list): List { }
+    if Stage.shows(Kind.wall): Wall { }
+    if Stage.shows(Kind.favorites): Favorites { }
+    if Stage.shows(Kind.shelf): Shelf {
         faces: root.faces;
         places: root.places;
         lit-book: root.lit-book;
@@ -107,6 +168,44 @@ export component Door inherits Window {
         back-x: root.back-x;
         passing: root.shelf-passing;
         touched(kind, x, y) => { root.shelf-touched(kind, x, y); }
+    }
+    if root.growing: Image {
+        x: root.grow-x;
+        y: root.grow-y;
+        width: root.grow-width;
+        height: root.grow-height;
+        source: root.grow-picture;
+        image-fit: cover;
+    }
+    if Stage.shows(Kind.page): Page { }
+    if Stage.shows(Kind.replace): Replace { }
+    if Stage.shows(Kind.cabinet): Cabinet { }
+    if Stage.shows(Kind.cancel): CancelQuestion {
+        keep => { root.cancel-kept(); }
+        stop => { root.cancel-sure(); }
+    }
+    if Stage.shows(Kind.settings): Settings { }
+    if Stage.shows(Kind.pick): PickOne {
+        titles: root.pick-titles;
+        pages: root.pick-pages;
+        turn-page => { root.pick-more(); }
+    }
+    if Stage.shows(Kind.address): Address { }
+    if Stage.shows(Kind.name): NameKeys { }
+    if Stage.shows(Kind.shut-down): ShutDown {
+        loading: root.leaving-while;
+        failed: root.leaving-failed;
+        stay => { root.leaving-stay(); }
+        leave => { root.leaving-go(); }
+    }
+    if Stage.shows(Kind.idle): Idle { }
+    if root.dimmed > 0: Rectangle { background: #000000; opacity: root.dimmed; }
+    if root.asleep: TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.woken();
+            }
+        }
     }
     if root.meter != "": Rectangle {
         x: parent.width - self.width;

@@ -1,0 +1,140 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Stage, Kind } from "../stage.slint";
+import { Words, Down, Fitted, Poster, Paragraph } from "../parts/words.slint";
+import { Block, Button, BigButton, Booty } from "../parts/block.slint";
+
+export enum SetupStep { looking, found, games }
+export struct Slim { main: string, rest: string, field: color, text-color: color, foot: image }
+
+export global SetupView {
+    in property <SetupStep> step;
+    in property <string> address;
+    in property <image> painting;
+    in property <int> games;
+    in property <[Slim]> spines;
+    callback use;
+    callback type-address;
+    callback start;
+}
+
+component Card inherits Rectangle {
+    in property <[string]> title;
+    in property <length> largest: 999px;
+    in property <string> text;
+    x: 900px;
+    y: 0px;
+    width: 380px;
+    height: 600px;
+    Booty { x: 0px; y: 0px; width: 380px; height: 200px; enabled: false; }
+    Rectangle {
+        y: 200px;
+        height: 400px;
+        background: Theme.peach;
+        heading := Poster { x: Theme.margin; y: 32px; lines: root.title; room: 332px; largest: root.largest; }
+        Paragraph { x: Theme.margin; y: heading.y + heading.tall + 14px; text: root.text; room: 332px; }
+    }
+}
+
+export component Setup inherits Rectangle {
+    property <int> beat;
+    x: 1280px * Stage.away-of(Kind.setup);
+    width: 1280px;
+    height: 800px;
+    background: Theme.ink;
+    // The two lit bars run along while Booty looks.
+    Timer { interval: 120ms; running: SetupView.step == SetupStep.looking; triggered => { root.beat = mod(root.beat + 1, 8); } }
+    TouchArea { }
+    if SetupView.step != SetupStep.games: Image { x: 0px; y: 0px; width: 900px; height: 600px; source: SetupView.painting; }
+    if SetupView.step == SetupStep.looking: Card {
+        title: [@tr("PLUG IN"), @tr("YOUR CABINET")];
+        largest: 110px;
+        text: @tr("Connect its network cable and turn it on.");
+    }
+    if SetupView.step == SetupStep.looking: Rectangle {
+        x: 0px;
+        y: 600px;
+        width: 900px;
+        height: 200px;
+        background: Theme.pink;
+        Fitted { x: Theme.margin; y: 44px; text: @tr("LOOKING FOR IT"); room: 560px; color: Theme.white; }
+        for n in 8: Rectangle {
+            x: Theme.margin + n * 107px;
+            y: 150px;
+            width: n < 7 ? 95px : 103px;
+            height: 16px;
+            background: n == root.beat || n == mod(root.beat + 1, 8) ? Theme.white : #000000.mix(Theme.pink, 0.35);
+        }
+    }
+    if SetupView.step == SetupStep.found: Card {
+        title: [@tr("FOUND IT")];
+        text: @tr("A cabinet answered at {}.", SetupView.address);
+    }
+    if SetupView.step == SetupStep.found: BigButton {
+        x: 0px;
+        y: 600px;
+        width: 900px;
+        height: 200px;
+        text: @tr("USE THIS CABINET");
+        fill: Theme.yellow;
+        text-color: Theme.ink;
+        tapped => { SetupView.use(); }
+    }
+    if SetupView.step != SetupStep.games: Button {
+        x: 900px;
+        y: 600px;
+        width: 380px;
+        height: 200px;
+        text: SetupView.step == SetupStep.looking ? @tr("Type its address") : @tr("Type another address");
+        fill: Theme.char(0.12);
+        tapped => { SetupView.type-address(); }
+    }
+    if SetupView.step == SetupStep.games: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 900px;
+        height: 600px;
+        background: Theme.ink;
+        for spine[n] in SetupView.spines: Rectangle {
+            property <length> size: min(36px, 360px / max(0.1, Ink.width(spine.main, Face.poster)));
+            property <length> second: min(24px, 360px / max(0.1, Ink.width(spine.rest, Face.second)));
+            x: round(900 * n / SetupView.spines.length) * 1px;
+            width: round(900 * (n + 1) / SetupView.spines.length) * 1px - self.x;
+            clip: true;
+            background: spine.field;
+            property <length> middle: self.width / 2;
+            Down {
+                x: parent.middle + (spine.rest == "" ? 0px : 9px) + parent.size * Theme.cap / 2;
+                y: 20px;
+                text: spine.main;
+                face: Face.poster;
+                size: parent.size;
+                color: spine.text-color;
+            }
+            if spine.rest != "": Down {
+                x: parent.middle - 15px + parent.second * Theme.cap / 2;
+                y: 20px;
+                text: spine.rest;
+                face: Face.second;
+                size: parent.second;
+                color: spine.text-color;
+            }
+            Image { x: 0px; y: 400px; width: parent.width; height: 200px; source: spine.foot; image-fit: cover; }
+        }
+    }
+    if SetupView.step == SetupStep.games: Card {
+        title: [@tr("{n} GAME" | "{n} GAMES" % SetupView.games)];
+        text: @tr("They are on your shelf and ready to play.");
+    }
+    if SetupView.step == SetupStep.games: BigButton {
+        x: 0px;
+        y: 600px;
+        width: 1280px;
+        height: 200px;
+        text: @tr("START");
+        face: Face.wide;
+        most: 110px;
+        fill: Theme.yellow;
+        text-color: Theme.ink;
+        tapped => { SetupView.start(); }
+    }
+}

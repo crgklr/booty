@@ -1,44 +1,89 @@
-//! Stand-ins for the library and the cabinet service while the door is built, and a way to jump to any screen.
+//! Stand-ins while the door is built: a library in a temporary folder, a pretend cabinet service, and a way to
+//! jump to any screen.
 //!
 //! Only in builds with the `dev` feature, which refuses to compile without debug assertions, so no release has it.
 //!
 //! | Variable | Means |
 //! |---|---|
-//! | `BOOTY_DEV_LIBRARY` | `mine` (Craig's 15 games), `big` (the whole catalog), `none`, or a number: that many of the 15 |
-//! | `BOOTY_DEV_CABINET` | `loaded:146`, `sending:114`, `checking:114`, `empty`; not set, the real service is used |
-//! | `BOOTY_DEV_SCREEN` | `splash@1200`, `arriving@0.5`, `home:triforce`, `shelf:all:146`, `shelf:naomi:179` |
+//! | `BOOTY_DEV_LIBRARY` | `mine` (the files in `BOOTY_TEST_ROMS`), `big` (every game in the catalog), `none`, or a number: that many of the files |
+//! | `BOOTY_DEV_FAVORITES` | Catalog numbers of the favorites, `135` when not set |
+//! | `BOOTY_DEV_CABINET` | What the pretend service starts with; see [`Script`]. Not set: the real service is used |
+//! | `BOOTY_DEV_TROUBLE` | How its sends end: a problem's name, `connection_lost@64` to get that far, or `refuse:cannot_reach` |
+//! | `BOOTY_DEV_SCREEN` | A screen to open at once; see `app/jump.rs` |
 
 #[cfg(not(debug_assertions))]
 compile_error!("the `dev` feature must never be in a release build");
 
-use crate::catalog::{Catalog, Colors, Game, Library, Part, Picture, Set, SystemEntry};
+use crate::{
+    cabinet::{Heard, Service},
+    stock::Stock,
+};
 use anyhow::{Context, anyhow};
-use booty_proto::{Now, PowerOn, State, System};
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use booty_library::{Crop, GameKey, Image, Inside, Library, Picture, Places, PlainReader, ReadInside, ReadProblem};
+use booty_proto::{Cabinet, Game, Now, PowerOn, Problem, Request, State, System};
 use serde::Deserialize;
 use std::{
     collections::HashMap,
     env,
+    fs,
     path::{Path, PathBuf},
+    sync::{Arc, mpsc},
     thread,
     time::Duration,
 };
 
-pub const SYSTEMS: [(&str, System); 5] = [
-    ("naomi", System::Naomi),
-    ("naomi2", System::Naomi2),
-    ("triforce", System::Triforce),
-    ("chihiro", System::Chihiro),
-    ("atomiswave", System::Atomiswave),
-];
+// ---- the library
 
-fn system(slug: &str) -> anyhow::Result<System> {
-    SYSTEMS.iter().find(|s| s.0 == slug).map(|s| s.1).with_context(|| format!("no system is called {slug}"))
+/// Goes by the filename alone, for the pretend files of the big library.
+struct NameOnly;
+
+impl ReadInside for NameOnly {
+    fn read(&self, _: &Path) -> Result<Inside, ReadProblem> {
+        Ok(Inside::default())
+    }
 }
 
-/// Reads the catalog the way the screens need it. The pictures the design's shelf shows, and the ones flipping in
-/// its splash, are not in the catalog; their names and crops are in `dev/look.json`.
-pub struct DevLibrary;
+/// The real library code on a Games folder and owner's data made for this run.
+pub fn library() -> anyhow::Result<Library> {
+    let base = env::temp_dir().join(format!("booty-dev-{}", std::process::id()));
+    let places = Places { games: base.join("Games"), data: base.join("data"), ..Places::from_env() };
+    fs::create_dir_all(&places.games)?;
+    fs::create_dir_all(&places.data)?;
+    if is_big() {
+        for name in include_str!("../dev/big.txt").lines() {
+            fs::write(places.games.join(name), "a pretend game")?;
+        }
+    } else {
+        let mine = PathBuf::from(env::var_os("BOOTY_TEST_ROMS").context("BOOTY_TEST_ROMS is not set")?);
+        let mut files: Vec<_> = fs::read_dir(mine)?.map(|f| f.map(|f| f.path())).collect::<Result<_, _>>()?;
+        files.sort();
+        let most = match which().as_str() {
+            "mine" => files.len(),
+            "none" => 0,
+            n => n.parse().context("BOOTY_DEV_LIBRARY is not one of its values")?,
+        };
+        for file in files.iter().take(most) {
+            std::os::unix::fs::symlink(file, places.games.join(file.file_name().context("a file with no name")?))?;
+        }
+    }
+    let library = Library::open(places)?;
+    for id in env::var("BOOTY_DEV_FAVORITES").unwrap_or_else(|_| "135".into()).split(',').filter(|id| !id.is_empty()) {
+        library.set_favorite(&GameKey::Catalog(id.parse()?), true)?;
+    }
+    Ok(library)
+}
+
+pub fn reader() -> Arc<dyn ReadInside> {
+    if is_big() { Arc::new(NameOnly) } else { Arc::new(PlainReader) }
+}
+
+fn which() -> String {
+    env::var("BOOTY_DEV_LIBRARY").unwrap_or_else(|_| "mine".into())
+}
+
+fn is_big() -> bool {
+    which() == "big"
+}
 
 #[derive(Deserialize)]
 struct Look {
@@ -46,135 +91,234 @@ struct Look {
     splash: Vec<(PathBuf, f32, f32, f32, f32)>,
 }
 
-impl Library for DevLibrary {
-    fn load(&mut self) -> anyhow::Result<Catalog> {
-        let media = PathBuf::from(env::var_os("BOOTY_MEDIA").context("BOOTY_MEDIA is not set")?);
-        let which = env::var("BOOTY_DEV_LIBRARY").unwrap_or_else(|_| "mine".into());
-        let look: Look = serde_json::from_str(include_str!("../dev/look.json"))?;
-        let mut games = games(which == "big", &media)?;
-        for game in &mut games {
-            if let Some(still) = game.id.and_then(|id| look.stills.get(&id)) {
-                game.still = Some(Picture { path: media.join(still), part: Part::WHOLE });
+/// The pictures the design's shelf shows and the ones flipping in its splash, until the catalog holds them.
+pub fn dress(stock: &mut Stock) {
+    let look: Look = serde_json::from_str(include_str!("../dev/look.json")).expect("dev/look.json is in the program");
+    let media = Places::from_env().media;
+    let image = |path: PathBuf| Image { path: media.join(path), width: 1, height: 1 };
+    for page in &mut stock.games {
+        if let GameKey::Catalog(id) = page.game.key
+            && let Some(still) = look.stills.get(&id)
+            && media.join(still).is_file()
+        {
+            page.gallery.insert(0, image(still.clone()));
+        }
+    }
+    let there = look.splash.into_iter().filter(|(path, ..)| media.join(path).is_file());
+    stock.splash = there
+        .map(|(path, left, top, width, height)| Picture {
+            image: image(path),
+            crop: Crop { left, top, right: left + width, bottom: top + height },
+        })
+        .collect();
+}
+
+// ---- the cabinet service
+
+/// What the pretend service starts with:
+///
+/// `none` (no cabinet set up), `off`, `empty`, `loaded:146`, `starting:114`, `preparing:114`, `sending:114` (which goes
+/// on to the end), `sending:114@64` (which stays there), `checking:114`, `failed:114:connection_lost:2@64`.
+/// Anything but `none`, `off` and `empty` can end in `+146`: the game that was there before.
+#[derive(Debug, Clone, PartialEq)]
+struct Script {
+    what: String,
+    game: Option<i64>,
+    problem: Option<Problem>,
+    failures: u32,
+    percent: Option<u64>,
+    before: Option<i64>,
+}
+
+fn read_script(text: &str) -> anyhow::Result<Script> {
+    let (text, before) = text.split_once('+').map_or((text, None), |(t, b)| (t, Some(b)));
+    let (text, percent) = text.split_once('@').map_or((text, None), |(t, p)| (t, Some(p)));
+    let mut parts = text.split(':');
+    Ok(Script {
+        what: parts.next().unwrap_or_default().into(),
+        game: parts.next().map(str::parse).transpose()?,
+        problem: parts.next().map(problem).transpose()?,
+        failures: parts.next().map_or(Ok(1), str::parse)?,
+        percent: percent.map(str::parse).transpose()?,
+        before: before.map(str::parse).transpose()?,
+    })
+}
+
+fn problem(name: &str) -> anyhow::Result<Problem> {
+    Ok(match name {
+        "busy" => Problem::Busy,
+        "cannot_reach" => Problem::CannotReach,
+        "file_missing" => Problem::FileMissing,
+        "file_damaged" => Problem::FileDamaged,
+        "wrong_system" => Problem::WrongSystem { needs: System::Naomi2 },
+        "too_big" => Problem::TooBig { needs: 512 << 20, has: 256 << 20 },
+        "unlock_failed" => Problem::UnlockFailed,
+        "connection_lost" => Problem::ConnectionLost,
+        "memory_check_failed" => Problem::MemoryCheckFailed,
+        "needs_power_cycle" => Problem::NeedsPowerCycle,
+        "other" => Problem::Other { detail: "made up".into() },
+        _ => return Err(anyhow!("there is no problem called {name}")),
+    })
+}
+
+const TOTAL: u64 = 143 << 20;
+const SPEED: u64 = 11 << 20;
+
+struct Pretend<H> {
+    state: State,
+    heard: H,
+    trouble: Option<String>,
+    failures: u32,
+}
+
+/// Plays the cabinet service's part. `None` when no pretend cabinet was asked for.
+pub fn cabinet(heard: impl Fn(Heard) + Send + 'static) -> anyhow::Result<Option<Service>> {
+    let Ok(script) = env::var("BOOTY_DEV_CABINET") else { return Ok(None) };
+    let script = read_script(&script)?;
+    let (requests, inbox) = mpsc::channel();
+    let cabinet = Cabinet {
+        name: "Main cabinet".into(),
+        address: "192.168.1.50".into(),
+        system: System::Naomi,
+        key_chip: true,
+        skip_memory_check: false,
+    };
+    let state = State {
+        cabinet: Some(cabinet).filter(|_| script.what != "none"),
+        power_on: PowerOn::Nothing,
+        now: Now::Empty,
+    };
+    let pretend = Pretend { state, heard, trouble: env::var("BOOTY_DEV_TROUBLE").ok(), failures: 0 };
+    thread::spawn(move || pretend.run(&script, &inbox));
+    Ok(Some(Service::new(requests)))
+}
+
+fn game(id: i64) -> Game {
+    let file = format!("/games/{id}.bin").into();
+    Game { id: Some(id), title: format!("Game {id}"), system: System::Naomi, file, options: Default::default() }
+}
+
+fn sending(game: Game, percent: u64) -> Now {
+    Now::Sending { game, sent: TOTAL * percent / 100, total: TOTAL, bytes_per_second: 1 << 20 }
+}
+
+impl<H: Fn(Heard)> Pretend<H> {
+    fn tell(&mut self, now: Now) {
+        self.state.now = now;
+        (self.heard)(Heard::State(Box::new(self.state.clone())));
+    }
+
+    fn run(mut self, script: &Script, inbox: &mpsc::Receiver<Request>) {
+        let wanted = game(script.game.unwrap_or(114));
+        let before = script.before.map(game);
+        if !matches!(script.what.as_str(), "none" | "off" | "empty" | "loaded") {
+            self.tell(Now::Starting { game: wanted.clone(), replaces: before });
+        }
+        match script.what.as_str() {
+            "none" => self.tell(Now::NoCabinet),
+            "off" => self.tell(Now::Unreachable { last: None }),
+            "loaded" => self.tell(Now::Loaded { game: wanted, may_be_in_use: true }),
+            "starting" => {}
+            "preparing" => self.tell(Now::Preparing { game: wanted }),
+            "sending" => match script.percent {
+                Some(percent) => self.tell(sending(wanted, percent)),
+                None => self.send(wanted, inbox),
+            },
+            "checking" => {
+                self.tell(sending(wanted.clone(), 100));
+                self.tell(Now::Checking { game: wanted });
+            }
+            "failed" => {
+                if let Some(percent) = script.percent {
+                    self.tell(sending(wanted.clone(), percent));
+                }
+                let problem = script.problem.clone().unwrap_or(Problem::ConnectionLost);
+                self.tell(Now::Failed { game: wanted, problem, failures: script.failures });
+            }
+            _ => self.tell(Now::Empty),
+        }
+        while let Ok(request) = inbox.recv() {
+            self.obey(request, inbox);
+        }
+    }
+
+    fn obey(&mut self, request: Request, inbox: &mpsc::Receiver<Request>) {
+        match request {
+            Request::Send { game } => match self.trouble.as_deref().and_then(|t| t.strip_prefix("refuse:")) {
+                Some(name) => (self.heard)(Heard::Refused(problem(name).unwrap_or(Problem::CannotReach))),
+                None => self.send(game, inbox),
+            },
+            Request::Cancel | Request::FinishedPlaying => self.tell(Now::Empty),
+            Request::Find => {
+                thread::sleep(Duration::from_secs(3));
+                (self.heard)(Heard::Found(vec!["192.168.1.50".into()]));
+            }
+            Request::SetCabinet { cabinet } => {
+                self.state.cabinet = Some(cabinet);
+                let now = if self.state.now == Now::NoCabinet { Now::Empty } else { self.state.now.clone() };
+                self.tell(now);
+            }
+            Request::SetPowerOn { power_on } => {
+                self.state.power_on = power_on;
+                let now = self.state.now.clone();
+                self.tell(now);
             }
         }
-        match which.as_str() {
-            "mine" | "big" => {}
-            "none" => games.clear(),
-            n => games.truncate(n.parse().context("BOOTY_DEV_LIBRARY is not one of its values")?),
+    }
+
+    /// True if the owner canceled while it waited.
+    fn wait(inbox: &mpsc::Receiver<Request>, time: Duration) -> bool {
+        matches!(inbox.recv_timeout(time), Ok(Request::Cancel))
+    }
+
+    fn send(&mut self, game: Game, inbox: &mpsc::Receiver<Request>) {
+        let before = self.state.now.clone();
+        let replaces = if let Now::Loaded { game, .. } = &before { Some(game.clone()) } else { None };
+        self.tell(Now::Starting { game: game.clone(), replaces });
+        if Self::wait(inbox, Duration::from_secs(3)) {
+            return self.tell(before);
         }
-        let entry = |system| {
-            let years = || games.iter().filter(move |g: &&Game| g.system == system).filter_map(|g| g.year);
-            let found = games.iter().any(|g| g.system == system);
-            found.then(|| SystemEntry { system, years: years().min().zip(years().max()) })
-        };
-        let systems = SYSTEMS.iter().filter_map(|s| entry(s.1)).collect();
-        let splash = look
-            .splash
-            .into_iter()
-            .map(|(path, left, top, width, height)| Picture {
-                path: media.join(path),
-                part: Part { left, top, width, height },
-            })
-            .collect();
-        Ok(Catalog { systems, games, splash })
-    }
-}
-
-/// The whole catalog, or only Craig's own files.
-fn games(big: bool, media: &Path) -> anyhow::Result<Vec<Game>> {
-    let path = env::var_os("BOOTY_CATALOG").context("BOOTY_CATALOG is not set")?;
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
-    let mut query = db.prepare(
-        "SELECT g.id, s.slug, g.main_title, g.rest_of_title, g.developer, g.year,
-                COALESCE(g.field, s.field), COALESCE(g.text, s.text), COALESCE(g.accent, s.accent),
-                COALESCE(g.accent_text, s.accent_text),
-                (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'screenshot' AND m.is_primary = 1),
-                (SELECT path FROM media m WHERE m.game_id = g.id AND m.kind = 'gameplay' AND m.is_primary = 1)
-         FROM games g JOIN systems s ON s.id = g.system_id
-         WHERE ?1 OR g.id IN (SELECT game_id FROM fingerprints) ORDER BY g.sort_title",
-    )?;
-    let mut crop = db.prepare(
-        "SELECT m.path, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0 FROM crops c JOIN media m ON m.id = c.media_id
-         WHERE c.game_id = ?1 AND c.used_for = ?2",
-    )?;
-    // The catalog's paths start at the project's folder; the door's start at the art folder inside it.
-    let in_media = |path: String| media.join(path.strip_prefix("media/").unwrap_or(&path));
-    let mut rows = query.query([big])?;
-    let mut games = Vec::new();
-    while let Some(row) = rows.next()? {
-        let id: i64 = row.get(0)?;
-        let color = |n: usize| -> anyhow::Result<u32> {
-            Ok(u32::from_str_radix(row.get_ref(n)?.as_str()?.trim_start_matches('#'), 16)?)
-        };
-        let mut picture = |used_for: &str| {
-            let found = crop.query_row((id, used_for), |r| {
-                let part = Part { left: r.get(1)?, top: r.get(2)?, width: r.get(3)?, height: r.get(4)? };
-                Ok(Picture { path: in_media(r.get(0)?), part })
-            });
-            found.optional()
-        };
-        games.push(Game {
-            id: Some(id),
-            system: system(&row.get::<_, String>(1)?)?,
-            main: row.get(2)?,
-            rest: row.get(3)?,
-            // The design leaves off the studio's internal division.
-            maker: row.get::<_, Option<String>>(4)?.unwrap_or_default().replace(" Production Studio 1", ""),
-            year: row.get(5)?,
-            favorite: FAVORITES.contains(&id),
-            colors: Colors { field: color(6)?, text: color(7)?, accent: color(8)?, accent_text: color(9)? },
-            foot: picture("foot")?,
-            square: picture("square")?,
-            still: row.get::<_, Option<String>>(10)?.map(|p| Picture { path: in_media(p), part: Part::WHOLE }),
-            clip: row.get::<_, Option<String>>(11)?.map(in_media),
-        });
-    }
-    Ok(games)
-}
-
-/// Craig's: Capcom vs. SNK 2 and Azumanga Daioh Puzzle Bobble.
-const FAVORITES: [i64; 2] = [135, 166];
-
-/// Plays the cabinet service's part. Returns false when no pretend cabinet was asked for.
-pub fn cabinet(heard: impl Fn(Option<State>) + Send + 'static) -> anyhow::Result<bool> {
-    let Ok(script) = env::var("BOOTY_DEV_CABINET") else { return Ok(false) };
-    let (what, id) = script.split_once(':').unwrap_or((&script, "0"));
-    let id = id.parse()?;
-    let game = booty_proto::Game {
-        id: Some(id),
-        title: String::new(),
-        system: System::Naomi,
-        file: PathBuf::new(),
-        options: Default::default(),
-    };
-    let tell = move |now| heard(Some(State { cabinet: None, power_on: PowerOn::Nothing, now }));
-    match what {
-        "loaded" => tell(Now::Loaded { game, may_be_in_use: true }),
-        "checking" => tell(Now::Checking { game }),
-        "empty" => tell(Now::Empty),
-        "sending" => {
-            thread::spawn(move || {
-                let (total, bytes_per_second) = (143 << 20, 3 << 20);
-                for sent in (0..=total).step_by(bytes_per_second as usize / 4) {
-                    tell(Now::Sending { game: game.clone(), sent, total, bytes_per_second });
-                    thread::sleep(Duration::from_millis(250));
-                }
-                tell(Now::Loaded { game, may_be_in_use: true });
-            });
+        self.tell(Now::Preparing { game: game.clone() });
+        if Self::wait(inbox, Duration::from_millis(900)) {
+            return self.tell(before);
         }
-        _ => return Err(anyhow!("BOOTY_DEV_CABINET is not one of its values")),
+        let (trouble, stops_at) = match self.trouble.as_deref().map(|t| t.split_once('@').unwrap_or((t, "0"))) {
+            Some((name, percent)) => (problem(name).ok(), percent.parse().unwrap_or(0)),
+            None => (None, 101),
+        };
+        let mut sent = 0;
+        while sent < TOTAL {
+            if sent * 100 / TOTAL >= stops_at {
+                break;
+            }
+            self.tell(Now::Sending { game: game.clone(), sent, total: TOTAL, bytes_per_second: SPEED });
+            if Self::wait(inbox, Duration::from_millis(250)) {
+                self.tell(Now::Unreachable { last: None });
+                thread::sleep(Duration::from_millis(400));
+                return self.tell(Now::Empty);
+            }
+            sent += SPEED / 4;
+        }
+        if let Some(problem) = trouble {
+            self.failures += 1;
+            return self.tell(Now::Failed { game, problem, failures: self.failures });
+        }
+        self.tell(Now::Checking { game: game.clone() });
+        thread::sleep(Duration::from_secs(2));
+        self.tell(Now::Loaded { game, may_be_in_use: true });
     }
-    Ok(true)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+// ---- jumping to a screen
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Jump {
     /// The splash, stopped at a moment.
     Splash(Duration),
     /// Home on its way in, stopped with this much still to go.
     Arriving(f32),
-    Home(System),
-    Shelf(Set, i64),
+    /// A screen and what it shows, such as `shelf`, `all`, `146`.
+    Open(Vec<String>),
 }
 
 pub fn jump() -> anyhow::Result<Option<Jump>> {
@@ -182,20 +326,11 @@ pub fn jump() -> anyhow::Result<Option<Jump>> {
 }
 
 fn read_jump(text: &str) -> anyhow::Result<Jump> {
-    if let Some((screen, moment)) = text.split_once('@') {
-        return match screen {
-            "splash" => Ok(Jump::Splash(Duration::from_millis(moment.parse()?))),
-            "arriving" => Ok(Jump::Arriving(moment.parse()?)),
-            _ => Err(anyhow!("no moments in {screen}")),
-        };
-    }
-    let parts: Vec<&str> = text.split(':').collect();
-    match parts[..] {
-        ["home"] => Ok(Jump::Home(System::Naomi)),
-        ["home", slug] => Ok(Jump::Home(system(slug)?)),
-        ["shelf", "all", id] => Ok(Jump::Shelf(Set::All, id.parse()?)),
-        ["shelf", slug, id] => Ok(Jump::Shelf(Set::System(system(slug)?), id.parse()?)),
-        _ => Err(anyhow!("BOOTY_DEV_SCREEN is not one of its values")),
+    match text.split_once('@') {
+        Some(("splash", moment)) => Ok(Jump::Splash(Duration::from_millis(moment.parse()?))),
+        Some(("arriving", moment)) => Ok(Jump::Arriving(moment.parse()?)),
+        Some((screen, _)) => Err(anyhow!("no moments in {screen}")),
+        None => Ok(Jump::Open(text.split(':').map(Into::into).collect())),
     }
 }
 
@@ -206,9 +341,16 @@ mod tests {
     #[test]
     fn jumps_are_read_or_refused() {
         assert_eq!(read_jump("splash@1200").unwrap(), Jump::Splash(Duration::from_millis(1200)));
-        assert_eq!(read_jump("home:triforce").unwrap(), Jump::Home(System::Triforce));
-        assert_eq!(read_jump("shelf:naomi:179").unwrap(), Jump::Shelf(Set::System(System::Naomi), 179));
-        assert!(read_jump("shelf:nowhere:1").is_err() && read_jump("home@3").is_err());
+        assert_eq!(read_jump("shelf:all:146").unwrap(), Jump::Open(vec!["shelf".into(), "all".into(), "146".into()]));
+        assert!(read_jump("home@3").is_err());
+    }
+
+    #[test]
+    fn scripts_are_read_or_refused() {
+        let script = read_script("failed:114:connection_lost:2@64+146").unwrap();
+        assert_eq!((script.game, script.failures, script.percent, script.before), (Some(114), 2, Some(64), Some(146)));
+        assert_eq!(script.problem, Some(Problem::ConnectionLost));
+        assert!(read_script("failed:114:bad_luck").is_err());
     }
 
     #[test]

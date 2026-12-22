@@ -1,0 +1,35 @@
+// Which screens are showing, and the move between two of them. Rust decides; see src/nav.rs.
+
+export enum Kind {
+    none, home, setup, no-games, system, list, wall, favorites, shelf, page, replace, cabinet, cancel, settings, pick, address,
+    name, shut-down, idle, splash
+}
+
+export global Stage {
+    in property <Kind> now: Kind.splash;
+    // The screen being left, drawn until the move is over.
+    in property <Kind> other;
+    in property <Kind> upper: Kind.splash;
+    // How far the upper screen is from its place: 0 there, 1 gone.
+    in property <float> away;
+    // A finger landed somewhere, so somebody is here.
+    callback touched;
+
+    pure public function shows(kind: Kind) -> bool {
+        root.now == kind || root.other == kind
+    }
+    pure public function away-of(kind: Kind) -> float {
+        root.upper == kind ? root.away : 0
+    }
+}
+
+// A game as every screen needs it.
+export struct Look {
+    // Position of the game in the library, or -1.
+    game: int,
+    title: string,
+    field: color,
+    text-color: color,
+    accent: color,
+    accent-text: color,
+}

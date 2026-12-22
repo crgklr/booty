@@ -1,0 +1,237 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Look, Stage, Kind } from "../stage.slint";
+import { Words, Side } from "../parts/words.slint";
+import { Block, Button, Booty } from "../parts/block.slint";
+import { Gameplay } from "../parts/gameplay.slint";
+
+// One title lying flat. `turned` is how it stands as it flips: 1 facing front, 0 edge on.
+export struct Row {
+    // -1 for no game here.
+    game: int,
+    main: string,
+    rest: string,
+    field: color,
+    text-color: color,
+    picture: image,
+    // Its system's color, where games of several are shown.
+    system: color,
+    turned: float,
+}
+export struct Letter { label: string }
+export struct SideBlock { label: string, count: int, fill: color, text-color: color }
+export struct KindTile { name: string, count: int, fill: color, text-color: color, still: image }
+
+export global ListView {
+    // One system's games, or everything.
+    in property <bool> whole;
+    in property <[Row]> rows;
+    in property <[Letter]> letters;
+    in property <int> letter;
+    in property <image> painting;
+    in property <color> fill;
+    // All kinds or the one chosen, and favorites; for everything, also the systems.
+    in property <[SideBlock]> sides;
+    in property <int> side: -1;
+    in property <bool> picking;
+    in property <[KindTile]> kinds;
+    // The empty end of the shelf shows the system's hardware.
+    in property <image> gap;
+    in property <int> gap-column: -1;
+    in property <int> gap-rows;
+    callback home;
+    callback system;
+    callback open(int, length, length);
+    callback pick-letter(int);
+    callback pick-side(int);
+    callback pick-kind(int);
+}
+
+component RowBlock inherits Block {
+    in property <Row> entry;
+    property <length> room: ListView.whole ? 396px : 408px;
+    property <length> size: min(48px, root.room / max(0.1, Ink.width(root.entry.main, Face.poster)));
+    property <length> second: root.entry.rest == "" ? 0px : min(26px, root.room / max(0.1, Ink.width(root.entry.rest, Face.detail)));
+    property <length> tall: root.size * Theme.cap + (root.entry.rest == "" ? 0px : 11px + root.second * Theme.cap);
+    width: 540px;
+    height: 88px;
+    fill: root.entry.field;
+    text-color: root.entry.text-color;
+    Image { x: 0px; y: 0px; width: 88px; height: 88px; source: root.entry.picture; }
+    Words {
+        x: 108px;
+        y: (88px - root.tall) / 2;
+        text: root.entry.main;
+        face: Face.poster;
+        size: root.size;
+        color: root.now-color;
+    }
+    if root.entry.rest != "": Words {
+        x: 108px;
+        y: (88px - root.tall) / 2 + root.size * Theme.cap + 11px;
+        text: root.entry.rest;
+        face: Face.detail;
+        size: root.second;
+        color: root.now-color;
+    }
+    if ListView.whole: Rectangle { x: 520px; y: 0px; width: 4px; height: 88px; background: Theme.ink; }
+    if ListView.whole: Rectangle { x: 524px; y: 0px; width: 16px; height: 88px; background: root.entry.system; }
+}
+
+// The left column inside one system: large counts.
+component Tall inherits Block {
+    in property <SideBlock> side;
+    height: 200px;
+    width: 200px;
+    Words { x: 100px; y: 46px; text: root.side.count; face: Face.poster; size: 64px / Theme.cap; side: Side.center; color: root.now-color; }
+    Words {
+        x: 100px;
+        y: 142px;
+        text: root.side.label;
+        face: Face.label;
+        size: min(30px, 176px / max(0.1, Ink.width(root.side.label, Face.label)));
+        side: Side.center;
+        color: root.now-color;
+    }
+}
+
+// The left column for everything: one flat block for each system.
+component Flat inherits Block {
+    in property <SideBlock> side;
+    in property <bool> first;
+    height: 88px;
+    width: 200px;
+    if root.first: Words { x: Theme.margin; y: 44px - 15px * Theme.cap; text: root.side.label; face: Face.label; size: min(30px, 96px / max(0.1, Ink.width(root.side.label, Face.label))); color: root.now-color; }
+    if root.first: Words { x: 176px; y: 44px - 18px * Theme.cap; text: root.side.count; face: Face.label; size: 36px; side: Side.right; color: root.now-color; }
+    if !root.first: Words { x: Theme.margin; y: 18px; text: root.side.label; face: Face.poster; size: min(34px, 152px / max(0.1, Ink.width(root.side.label, Face.poster))); color: root.now-color; }
+    if !root.first: Words { x: Theme.margin; y: 52px; text: root.side.count; face: Face.label; color: root.now-color; }
+}
+
+export component List inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.list);
+    property <length> bar-x: ListView.whole ? 0px : 200px;
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    Rectangle {
+        x: 200px + 1080px * root.away;
+        y: 0px;
+        width: 1080px;
+        height: 800px;
+        background: ListView.whole ? Theme.char(0.10) : ListView.fill;
+        if !ListView.picking && ListView.gap-column >= 0: Image {
+            x: ListView.gap-column * 540px;
+            y: (8 - ListView.gap-rows) * 88px;
+            width: 540px;
+            height: ListView.gap-rows * 88px;
+            source: ListView.gap;
+            image-fit: cover;
+        }
+        if !ListView.picking: Rectangle {
+            for row[n] in ListView.rows: Rectangle {
+                x: floor(n / 8) * 540px;
+                y: mod(n, 8) * 88px;
+                width: 540px;
+                height: 88px;
+                if row.game >= 0: RowBlock {
+                    x: 0px;
+                    y: 0px;
+                    visible: row.turned > 0.02;
+                    transform-scale-y: row.turned;
+                    entry: row;
+                    tapped => { ListView.open(row.game, parent.x + 200px, parent.y); }
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: -200px * root.away;
+        y: 0px;
+        width: 200px;
+        height: ListView.whole ? 704px : 800px;
+        background: Theme.ink;
+        Booty {
+            x: 0px;
+            y: 0px;
+            width: 200px;
+            height: ListView.whole ? 176px : 200px;
+            logo: ListView.whole ? 140px : 144px;
+            tapped => { ListView.home(); }
+        }
+        if !ListView.whole: painting := Block {
+            y: 200px;
+            height: 200px;
+            fill: ListView.fill;
+            tapped => { ListView.system(); }
+            Image { width: 200px; height: 200px; source: ListView.painting; }
+        }
+        for side[n] in ListView.whole ? [] : ListView.sides: Tall {
+            y: 400px + n * 200px;
+            side: side;
+            fill: n == ListView.side ? Theme.white : side.fill;
+            text-color: n == ListView.side ? Theme.ink : side.text-color;
+            tapped => { ListView.pick-side(n); }
+        }
+        for side[n] in ListView.whole ? ListView.sides : []: Flat {
+            y: 176px + n * 88px;
+            side: side;
+            first: n == 0;
+            fill: n == ListView.side ? Theme.white : side.fill;
+            text-color: n == ListView.side ? Theme.ink : side.text-color;
+            tapped => { ListView.pick-side(n); }
+        }
+    }
+    if !ListView.picking: Rectangle {
+        x: root.bar-x;
+        y: 704px + 96px * root.away;
+        width: 1280px - root.bar-x;
+        height: 96px;
+        background: Theme.ink;
+        for letter[n] in ListView.letters: Button {
+            x: round(parent.width * n / ListView.letters.length / 1px) * 1px;
+            width: round(parent.width * (n + 1) / ListView.letters.length / 1px) * 1px - self.x;
+            height: 96px;
+            text: letter.label;
+            size: ListView.whole ? (letter.label.character-count < 4 ? 40px : 30px) : 44px;
+            fill: n == ListView.letter ? Theme.white : Theme.char(0.10 + 0.07 * mod(n, 2));
+            text-color: n == ListView.letter ? Theme.ink : Theme.white;
+            tapped => { ListView.pick-letter(n); }
+        }
+    }
+    if ListView.picking: Rectangle {
+        x: 200px;
+        y: 0px;
+        width: 1080px;
+        height: 800px;
+        background: Theme.ink;
+        TouchArea { }
+        for tile[n] in ListView.kinds: Block {
+            property <length> top: round(floor(n / 3) * 800 / 3) * 1px;
+            x: mod(n, 3) * 360px;
+            y: self.top;
+            width: 360px;
+            height: round((floor(n / 3) + 1) * 800 / 3) * 1px - self.top;
+            fill: tile.fill;
+            text-color: tile.text-color;
+            tapped => { ListView.pick-kind(n); }
+            Image { x: 0px; y: 0px; width: 360px; height: 180px; source: tile.still; }
+            Words {
+                x: Theme.margin;
+                y: 180px + (parent.height - 180px) / 2 - self.size * Theme.cap / 2;
+                text: tile.name;
+                face: Face.label;
+                size: min(36px, 250px / max(0.1, Ink.width(tile.name, Face.label)));
+                color: parent.now-color;
+            }
+            Words {
+                x: 336px;
+                y: 180px + (parent.height - 180px) / 2 - self.size * Theme.cap / 2;
+                text: tile.count;
+                face: Face.label;
+                size: 36px;
+                side: Side.right;
+                color: parent.now-color;
+            }
+        }
+    }
+}

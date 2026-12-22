@@ -1,0 +1,202 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Look, Stage, Kind } from "../stage.slint";
+import { Words, Named, Side } from "../parts/words.slint";
+import { Block, Button, BigButton, Choices, Heart } from "../parts/block.slint";
+import { Gameplay } from "../parts/gameplay.slint";
+
+export struct OptionRow { label: string, choices: [string], chosen: int, stepper: bool }
+
+export global PageView {
+    in property <Look> look;
+    in property <image> still;
+    in property <[string]> title;
+    in property <[string]> facts;
+    // About the game, already cut to the room there is.
+    in property <[string]> about;
+    in property <bool> favorite;
+    // The card shows the game's options.
+    in property <bool> turned;
+    // Where the card is as it turns over: 1 facing front, 0 edge on.
+    in property <float> face: 1;
+    in property <[OptionRow]> options;
+    // What the cabinet lacks, in place of PLAY.
+    in property <string> needs;
+    // Where the picture comes from as the page opens.
+    in property <length> from-x;
+    in property <length> from-y;
+    in property <length> from-width: 800px;
+    in property <length> from-height: 600px;
+    callback back;
+    callback like;
+    callback turn;
+    callback play;
+    // `by` is the choice, or -1 and 1 for a stepper.
+    callback choose(row: int, by: int);
+}
+
+component FightCard inherits Rectangle {
+    property <color> words: PageView.look.text-color;
+    first := Named { x: Theme.margin; y: 32px; text: PageView.title[0]; room: 432px; color: root.words; }
+    second := Named {
+        x: Theme.margin;
+        y: first.y + first.tall + 14px;
+        text: PageView.title[1];
+        visible: self.text != "";
+        room: 432px;
+        color: root.words;
+    }
+    property <length> facts-y: second.y + (second.text == "" ? 0px : second.tall + 14px) + 14px;
+    for fact[n] in PageView.facts: Words { x: Theme.margin; y: root.facts-y + n * 38px; text: fact; color: root.words; }
+    for line[n] in PageView.about: Words {
+        x: Theme.margin;
+        y: 568px - 24px * Theme.cap - (PageView.about.length - 1 - n) * 32px;
+        size: 24px;
+        text: line;
+        color: root.words;
+    }
+}
+
+component Options inherits Rectangle {
+    property <color> words: PageView.look.text-color;
+    for option[n] in PageView.options: Rectangle {
+        x: 0px;
+        y: n * 150px;
+        width: 480px;
+        height: 150px;
+        Words { x: Theme.margin; y: 25px - 14px * Theme.cap; text: option.label; color: root.words; }
+        if !option.stepper: Choices {
+            y: 50px;
+            height: 100px;
+            options: option.choices;
+            chosen: option.chosen;
+            fill: PageView.look.field;
+            text-color: root.words;
+            chosen-text: root.words == Theme.white ? PageView.look.field : Theme.white;
+            alternate: false;
+            size: 40px;
+            choose(choice) => { PageView.choose(n, choice); }
+        }
+        if option.stepper: Rectangle {
+            y: 50px;
+            height: 100px;
+            for part[i] in ["−", option.choices[option.chosen], "+"]: Button {
+                x: i * 160px;
+                width: 160px;
+                height: 100px;
+                text: part;
+                enabled: i != 1;
+                fill: i == 1 ? root.words : Theme.tone(PageView.look.field, root.words, 0.30);
+                text-color: i != 1 ? root.words : root.words == Theme.white ? PageView.look.field : Theme.white;
+                tapped => { PageView.choose(n, i - 1); }
+            }
+        }
+    }
+}
+
+export component Page inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.page);
+    property <Look> look: PageView.look;
+    property <color> edge: Theme.tone(root.look.field, root.look.text-color, 0.30);
+    property <color> middle: Theme.tone(root.look.field, root.look.text-color, 0.18);
+    // The bottom row follows a little behind the card.
+    property <length> row-y: 600px + 200px * min(1, root.away * 1.3);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+
+    // Touches never reach the screen being left.
+    TouchArea { }
+    Gameplay {
+        x: PageView.from-x * root.away;
+        y: PageView.from-y * root.away;
+        width: 800px + (PageView.from-width - 800px) * root.away;
+        height: 600px + (PageView.from-height - 600px) * root.away;
+        game: root.look.game;
+        still: PageView.still;
+    }
+    Rectangle {
+        x: 800px + 480px * root.away;
+        y: 0px;
+        width: 480px;
+        height: 600px;
+        background: Theme.ink;
+        // Turned over like a card on a table: it narrows to its edge, and widens with the other side up.
+        Rectangle {
+            x: 240px * (1 - PageView.face);
+            width: 480px * PageView.face;
+            clip: true;
+            background: root.look.field;
+            Rectangle {
+                x: -240px * (1 - PageView.face);
+                width: 480px;
+                if !PageView.turned: FightCard { }
+                if PageView.turned: Options { }
+            }
+        }
+    }
+    Button {
+        x: 0px;
+        y: root.row-y;
+        width: 200px;
+        height: 200px;
+        text: @tr("Back");
+        fill: root.edge;
+        text-color: root.look.text-color;
+        tapped => { PageView.back(); }
+    }
+    like := Block {
+        x: 200px;
+        y: root.row-y;
+        width: 300px;
+        height: 200px;
+        fill: root.middle;
+        text-color: root.look.text-color;
+        tapped => { PageView.like(); }
+        property <length> words: Ink.width(@tr("Favorite"), Face.label) * 40px;
+        property <length> start: (self.width - self.words - 62px) / 2;
+        // The heart jumps when it is filled.
+        property <float> beat: PageView.favorite ? 1 : 0;
+        animate beat { duration: 260ms; easing: ease-out-back; }
+        Heart {
+            x: like.start + 24px;
+            y: 102px;
+            scale: 2.0 * (PageView.favorite ? 0.6 + 0.4 * like.beat : 1);
+            color: like.now-color;
+            full: PageView.favorite;
+        }
+        Words {
+            x: like.start + 62px;
+            y: 100px - 20px * Theme.cap;
+            text: @tr("Favorite");
+            face: Face.label;
+            size: 40px;
+            color: like.now-color;
+        }
+    }
+    Button {
+        x: 500px;
+        y: root.row-y;
+        width: 300px;
+        height: 200px;
+        text: @tr("Options");
+        enabled: PageView.options.length > 0;
+        fill: PageView.turned ? root.look.text-color : root.edge;
+        text-color: PageView.turned
+            ? (root.look.text-color == Theme.white ? root.look.field : Theme.white)
+            : PageView.options.length > 0 ? root.look.text-color : root.look.text-color.mix(root.edge, 0.35);
+        tapped => { PageView.turn(); }
+    }
+    BigButton {
+        x: 800px;
+        y: root.row-y;
+        width: 480px;
+        height: 200px;
+        text: PageView.needs == "" ? @tr("PLAY") : PageView.needs;
+        face: PageView.needs == "" ? Face.wide : Face.poster;
+        most: 99px;
+        enabled: PageView.needs == "";
+        fill: PageView.needs == "" ? root.look.accent : Theme.ink;
+        text-color: PageView.needs == "" ? root.look.accent-text : Theme.white;
+        tapped => { PageView.play(); }
+    }
+}

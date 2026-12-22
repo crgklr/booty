@@ -1,0 +1,78 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Look, Stage, Kind } from "../stage.slint";
+import { Words, Side } from "../parts/words.slint";
+import { BigButton } from "../parts/block.slint";
+
+export global ReplaceView {
+    in property <Look> old;
+    in property <Look> new;
+    in property <image> old-art;
+    in property <image> new-art;
+    callback keep;
+    callback play;
+}
+
+// A new challenger: the two games slide in from both sides and VS lands between them.
+export component Replace inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.replace);
+    property <string> play: @tr("PLAY {}", ReplaceView.new.title.to-uppercase());
+    // Both answers are set in the size the longer one needs.
+    property <length> most: min(92px, 592px / max(0.1, Ink.width(root.play, Face.poster)) * Theme.cap);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    Rectangle {
+        x: -640px * root.away;
+        y: 0px;
+        width: 640px;
+        height: 800px;
+        Image { x: 0px; y: 0px; width: 640px; height: 600px; source: ReplaceView.old-art; }
+        BigButton {
+            y: 600px;
+            height: 200px;
+            text: @tr("KEEP PLAYING");
+            more: ReplaceView.old.title;
+            most: root.most;
+            fill: ReplaceView.old.field;
+            text-color: ReplaceView.old.text-color;
+            tapped => { ReplaceView.keep(); }
+        }
+    }
+    Rectangle {
+        x: 640px + 640px * root.away;
+        y: 0px;
+        width: 640px;
+        height: 800px;
+        Image { x: 0px; y: 0px; width: 640px; height: 600px; source: ReplaceView.new-art; }
+        BigButton {
+            y: 600px;
+            height: 200px;
+            text: root.play;
+            more: @tr("This ends {}.", ReplaceView.old.title);
+            most: root.most;
+            fill: ReplaceView.new.accent;
+            text-color: ReplaceView.new.accent-text;
+            tapped => { ReplaceView.play(); }
+        }
+    }
+    Rectangle {
+        // Falls in last.
+        property <float> late: max(0, min(1, root.away * 3));
+        x: 560px;
+        y: 440px - 640px * self.late;
+        width: 160px;
+        height: 160px;
+        background: Theme.ink;
+        property <length> size: 112px / max(0.1, Ink.width(@tr("VS"), Face.poster));
+        Words {
+            x: 80px;
+            y: 80px - parent.size * Theme.cap / 2;
+            text: @tr("VS");
+            face: Face.poster;
+            size: parent.size;
+            side: Side.center;
+            color: Theme.white;
+        }
+    }
+}

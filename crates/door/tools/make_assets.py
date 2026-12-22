@@ -3,8 +3,8 @@
 Run again only when one of those changes:  python3 make_assets.py <booty-next folder> <Archivo[wdth,wght].ttf>
 Needs fonttools, numpy and Pillow.
 
-Slint can drive a font's weight but not its width, so the six cuts of Archivo the door uses are shipped as
-six fonts, each its own family. The narrow cuts also get a word space twice as wide: Archivo's own is too
+Slint can drive a font's weight but not its width, so the cuts of Archivo the door uses are shipped as
+separate fonts, each its own family. The narrow cuts also get a word space twice as wide: Archivo's own is too
 tight for poster lettering.
 """
 import json
@@ -20,6 +20,10 @@ ROOT, ARCHIVO = Path(sys.argv[1]), Path(sys.argv[2])
 OUT = Path(__file__).resolve().parent.parent / "assets"
 CUTS = {
     "Poster": (62, 900, True),
+    "Poster75": (75, 900, False),
+    "Poster88": (88, 900, False),
+    "Poster100": (100, 900, False),
+    "Poster112": (112, 900, False),
     "Second": (62, 700, True),
     "Label": (75, 800, False),
     "Detail": (75, 700, False),
@@ -97,6 +101,7 @@ def main():
         painting = Image.open(ROOT / f"art/originals/interface/background_{system}.jpg").convert("RGB")
         painting.save(OUT / "paintings" / f"{system}.jpg", quality=92, subsampling=0, optimize=True)
     shutil.copyfile(ROOT / "art/originals/interface/main.jpg", OUT / "paintings/arcade.jpg")
+    shutil.copyfile(ROOT / "art/originals/interface/background_no_game.gif", OUT / "paintings/geese.gif")
 
 
 main()
