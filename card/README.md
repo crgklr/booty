@@ -15,6 +15,15 @@ runs in a container that sees this checkout and none of the computer's disks, an
 **Keep `card/keys/booty-update.key` safe.** The first build makes it. Only it can sign updates for cards written
 from that image, and it is not in git. To keep it elsewhere, set `BOOTY_UPDATE_KEY`.
 
+## Writing a card
+
+1. Put a card of 16 GB or more in the computer and open Raspberry Pi Imager.
+2. Choose any Pi, then under the operating system **Use custom**, then `build/booty-<version>.img.xz`.
+3. Choose the card, **checking its size**, and write. If it asks about settings to apply, say no: Booty ignores them.
+4. Take the card out and put it back in. Copy games into `Games` on the BOOTY drive, eject, and move it to the Pi.
+
+Writing erases the whole card, favorites included. No script here writes to a card.
+
 ## What a person sees
 
 | | |
@@ -116,6 +125,17 @@ An update replaces Booty, not the system under it. A new system means writing th
 - **One kernel** (`kernel8.img`) for the Pi 3, 4 and 5. The Pi 5 has its own, optional, faster one.
 - **Our own start code** instead of the usual initramfs: two programs, one module, under 2 MB to load.
 - **Video plugins are listed once at build time,** not at each start.
+
+## Other people's work in the image
+
+- **483 packages** from Debian and Raspberry Pi, all freely distributable: the kernel (GPL), systemd, Mesa, GStreamer,
+  FFmpeg with x264 and x265 (GPL) and the rest. Each one's license is in the system under `/usr/share/doc`. Anyone who
+  hands the image to others must be able to point to the GPL sources, at the versions in `build/packages.txt`.
+- **Raspberry Pi's firmware** is closed, and may be passed on for use on a Raspberry Pi. Its license is on PI-SYSTEM.
+- **In Booty's programs:** the Rust libraries in `Cargo.lock`; Slint; fonts under the SIL Open Font License.
+- **In the catalog:** facts and descriptions gathered from IGDB, ScreenScraper and others. Text only.
+
+There are no games, no downloaded pictures or clips, and no secrets: only the public half of the signing key.
 
 ## Notes for the door
 
