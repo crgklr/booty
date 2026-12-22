@@ -31,7 +31,7 @@ pi_on() {
     -append "$(cat $work/cmdline.txt) console=ttyAMA0,115200 systemd.watchdog_sec=0 systemd.journald.forward_to_console=1 systemd.journald.max_level_console=info ${2:-}" \
     $(card_in "${socket:-sd}") \
     -device usb-net,netdev=wire -device usb-tablet \
-    -netdev user,id=wire,net=10.77.0.0/24,host=10.77.0.2,restrict=on,hostfwd=tcp:127.0.0.1:2222-10.77.0.1:22 \
+    -netdev user,id=wire,net=192.168.1.0/24,host=192.168.1.1,restrict=on,hostfwd=tcp:127.0.0.1:2222-192.168.1.250:22 \
     -serial stdio </dev/null >"$1" 2>&1 &
   pi_pid=$!
 }

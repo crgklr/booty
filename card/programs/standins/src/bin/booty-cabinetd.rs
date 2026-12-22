@@ -21,13 +21,13 @@ fn main() {
     can("save cabinet.json", save(&data.join("cabinet.json"), "{}"));
     can("read the Games folder", fs::read_dir(&games));
     // Nothing waits for the network at start, and a Pi 3's port is on its USB bus: it may appear after this does.
-    let mut wire = UdpSocket::bind("10.77.0.1:0");
+    let mut wire = UdpSocket::bind("192.168.1.250:0");
     for _ in 0..60 {
         if wire.is_ok() {
             break;
         }
         thread::sleep(Duration::from_secs(1));
-        wire = UdpSocket::bind("10.77.0.1:0");
+        wire = UdpSocket::bind("192.168.1.250:0");
     }
     can("use the cabinet network", wire);
     let router: SocketAddr = ([1, 1, 1, 1], 443).into();

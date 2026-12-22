@@ -26,7 +26,7 @@ A failed connection leaves a `NetDimm` unusable, as in the original, so the serv
 | `BOOTY_GAMES` | `/games/Games` | The owner's game files. Never written, renamed or deleted |
 | `BOOTY_DATA` | `/data` | `owner.db` (favorites, settings, history) and the service's `cabinet.json` |
 | `BOOTY_SOCKET` | `/run/booty/cabinet.sock` | The service's socket |
-| `BOOTY_CABINET_NETWORK` | `10.77.0.0/24` | The only addresses the service may talk to |
+| `BOOTY_CABINET_NETWORK` | `192.168.1.0/24` | The only addresses the service may talk to |
 
 ## Rules
 

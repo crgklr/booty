@@ -15,7 +15,7 @@ UMask=0007
 Environment=BOOTY_CATALOG=/opt/booty/booty.db BOOTY_MEDIA=/games/Art BOOTY_GAMES=/games/Games
 Environment=BOOTY_DATA=/data BOOTY_SOCKET=/run/booty/cabinet.sock RUST_LOG=info
 # The range set in network/10-cabinet.network.
-Environment=BOOTY_CABINET_NETWORK=10.77.0.0/24
+Environment=BOOTY_CABINET_NETWORK=192.168.1.0/24
 # A busy screen must not slow a send, and memory running out must not end one.
 CPUWeight=300
 OOMScoreAdjust=-500
@@ -26,7 +26,7 @@ InaccessiblePaths=-/data/system -/boot
 PrivateDevices=yes
 RestrictAddressFamilies=AF_INET AF_UNIX
 IPAddressDeny=any
-IPAddressAllow=10.77.0.0/24
+IPAddressAllow=192.168.1.0/24
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 PrivateTmp=yes

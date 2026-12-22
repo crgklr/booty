@@ -66,7 +66,7 @@ Files on the card a person may make or edit:
 | BOOTY | `Test.booty` | Runs instead of Booty while it is there: see below |
 | BOOTY | a folder named `Logs` | Is filled with the logs of the last ten starts, at each start while it exists |
 | PI-SYSTEM | `screen.txt` | One `dtoverlay=` line for a small screen on the pins. Part of `config.txt` |
-| PI-SYSTEM | `ssh-keys.txt` | Public keys, one a line. Turns on login as `root` at 10.77.0.1. Without it nothing listens |
+| PI-SYSTEM | `ssh-keys.txt` | Public keys, one a line. Turns on login as `root` at 192.168.1.250. Without it nothing listens |
 
 ## How the card is laid out
 
@@ -119,7 +119,7 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 | `logs` | `true` if logs were just copied to the Logs folder |
 
 - The programs run as `booty-cabinet` and `booty-door`. Each can change only its own files in `/data`. The service has
-  the 10.77.0.x network, may ping without being root, and has no screen; the door has the screen, touch and decoder and no network.
+  the 192.168.1.x network, may ping without being root, and has no screen; the door has the screen, touch and decoder and no network.
 - A program that stops is started again after a second, forever. If the whole Pi hangs, its watchdog restarts it.
 - The door says that it is alive for each frame it is asked to draw (`WATCHDOG=1`, three times a minute). After 60 seconds
   without a word it is stopped and started again. There is no limit to how often: with the screen unplugged it goes on
@@ -130,7 +130,7 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
   own folder. `booty-power-off` sees it, keeps the log and turns the Pi off. The cabinet service cannot write there,
   and the door can ask for nothing else.
 - **Brightness:** only `booty-door` is in the group that may use `/dev/i2c-*`.
-- The wired port is 10.77.0.1/24. Set the NetDIMM to 10.77.0.2. The range is written in `10-cabinet.network` and again
+- The wired port is 192.168.1.250/24. The NetDIMM keeps the address it has: Booty looks for it at every other 192.168.1 address, and older netboot setups use 192.168.1.1. The cable is the only connection, so it cannot clash with a home network. The range is written in `10-cabinet.network` and again
   in `booty-cabinetd.service`; change both. There is no gateway, DNS, Wi-Fi or Bluetooth.
 - Logs are in memory. The last 256 KiB of each of the last ten starts is kept in `/data/system/logs`, written after 45
   seconds and then every five minutes, so what happens in the last minutes before a cut can be missing. Shut Down
@@ -230,7 +230,7 @@ On the real Pi, in this order:
 3. BOOTY fills a real card, and opens on Windows and a Mac before and after. Eject it, and also pull it out.
 4. Twenty power cuts, some in the first ten seconds. The `Logs` folder works, ten starts in a row, and BOOTY is still
    sound on a computer afterwards.
-5. The NetDIMM answers at 10.77.0.2 over the real cable.
+5. The NetDIMM answers at its own 192.168.1 address over the real cable.
 6. The watchdog: `echo c > /proc/sysrq-trigger` over SSH restarts it (first `sysctl kernel.sysrq=1`).
 7. The screen goes dark when idle, and a test's log says whether `ddcutil` finds it. Shut Down turns the Pi off.
 8. Everything in `crates/door/PI-TEST.md`, as above. For the door's 60 seconds: time ten

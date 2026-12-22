@@ -5,7 +5,7 @@ use booty_cabinetd::{Config, Service, Timing, ping::Icmp, prepare::GameFiles};
 use std::{env, fs, path::PathBuf, sync::Arc};
 
 /// The network on the cabinet cable, unless `BOOTY_CABINET_NETWORK` names another.
-const DEFAULT_NETWORK: &str = "10.77.0.0/24";
+const DEFAULT_NETWORK: &str = "192.168.1.0/24";
 
 fn place(name: &str, default: &str) -> PathBuf {
     env::var_os(name).unwrap_or_else(|| default.into()).into()

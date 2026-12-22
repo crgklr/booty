@@ -34,7 +34,7 @@ fn main() {
         gstreamer("qtdemux").and(gstreamer("h264parse")).and(gstreamer("avdec_h264")),
     );
 
-    cannot("use the network", UdpSocket::bind("10.77.0.1:0"));
+    cannot("use the network", UdpSocket::bind("192.168.1.250:0"));
     cannot("write to the shared section", fs::write("/games/Games/x", "x"));
     cannot("write to the system", fs::write("/opt/booty/x", "x"));
     cannot("replace the cabinet service's file", fs::remove_file(data.join("cabinet.json")));

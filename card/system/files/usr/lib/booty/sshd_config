@@ -1,4 +1,4 @@
-ListenAddress 10.77.0.1
+ListenAddress 192.168.1.250
 HostKey /data/system/ssh_host_ed25519_key
 AuthorizedKeysFile /run/booty-ssh/keys
 PermitRootLogin prohibit-password
