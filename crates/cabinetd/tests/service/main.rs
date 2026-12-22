@@ -84,6 +84,8 @@ impl Setup {
             reset_timer_every: ms(40),
             report_every: ms(5),
             retry_pause: ms(20),
+            comeback_limit: ms(500),
+            question_limit: ms(1500),
             check_every: ms(15),
             check_silence: Duration::from_secs(3),
             restart_limit: Duration::from_secs(3),
@@ -596,4 +598,93 @@ fn what_cannot_be_prepared_says_why() {
     assert_eq!(prepare(&Game { file: setup.folder.join("gone"), ..game.clone() }), Some(Problem::FileMissing));
     assert_eq!(prepare(&Game { file: setup.folder.clone(), ..game.clone() }), Some(Problem::FileDamaged));
     assert_eq!(prepare(&setup.game("empty", 0)), Some(Problem::FileDamaged));
+}
+
+/// A connection that closes fails at once, but a NetDIMM needs a while to restart.
+#[test]
+fn the_retry_waits_for_a_cabinet_that_restarts() {
+    let mut setup = Setup::bare(Behavior { speed: Some(20_000_000), ..Default::default() });
+    // The real ones.
+    setup.timing.comeback_limit = Timing::default().comeback_limit;
+    setup.timing.retry_pause = Timing::default().retry_pause;
+    setup.start();
+    let mut door = setup.door();
+    door.ask(Request::SetCabinet { cabinet: known_cabinet() });
+    door.until(|now| *now == Now::Empty);
+    let game = setup.game("a", 20_000_000);
+    door.send(&game);
+    door.until(|now| matches!(now, Now::Sending { sent, .. } if *sent > 0));
+    setup.cabinet.power(false);
+    let went = Instant::now();
+    door.until(|now| matches!(now, Now::Sending { sent: 0, .. }));
+    thread::sleep(Duration::from_secs(10).saturating_sub(went.elapsed()));
+    setup.cabinet.power(true);
+    let seen = door.until(|now| is_loaded(now) || is_failed(now));
+    assert!(went.elapsed() > Duration::from_secs(10));
+    assert!(is_loaded(seen.last().unwrap()), "{seen:?}");
+    assert_eq!(setup.cabinet.game().unwrap().size, 20_000_000);
+}
+
+#[test]
+fn canceling_while_waiting_for_the_cabinet_to_come_back() {
+    let mut setup = Setup::new(Behavior { speed: Some(20_000_000), ..Default::default() });
+    setup.timing.comeback_limit = LONG;
+    setup.start();
+    let mut door = setup.door();
+    door.until(|now| *now == Now::Empty);
+    door.send(&setup.game("a", 20_000_000));
+    door.until(|now| matches!(now, Now::Sending { sent, .. } if *sent > 0));
+    setup.cabinet.power(false);
+    door.until(|now| matches!(now, Now::Sending { sent: 0, .. }));
+    let asked = Instant::now();
+    door.ask(Request::Cancel);
+    door.until(|now| matches!(now, Now::Empty | Now::Unreachable { .. }));
+    assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+}
+
+/// Every piece comes in time, but there is no end to them.
+#[test]
+fn an_answer_that_drips_forever_is_given_up_and_blocks_nobody() {
+    let setup = Setup::bare(Behavior { drip: Some(ms(10)), ..Default::default() });
+    let mut door = setup.door();
+    let start = Instant::now();
+    door.ask(Request::SetCabinet { cabinet: known_cabinet() });
+    let asked = |setup: &Setup| count(setup, 0x05);
+    while asked(&setup) == 0 {
+        assert!(start.elapsed() < LONG);
+        thread::sleep(ms(5));
+    }
+    // It is dripping now, and the door is still served.
+    let request = Instant::now();
+    door.ask(Request::SetPowerOn { power_on: PowerOn::LastPlayed });
+    while door.state().power_on != PowerOn::LastPlayed {}
+    assert!(request.elapsed() < ms(1000), "{:?}", request.elapsed());
+    // It gives up and asks again.
+    while asked(&setup) < 2 {
+        assert!(start.elapsed() < LONG, "still waiting for the first answer");
+        thread::sleep(ms(5));
+    }
+    setup.cabinet.change(|b| b.drip = None);
+    door.until(|now| *now == Now::Empty);
+}
+
+#[test]
+fn cancel_ends_a_wait_for_a_dripping_answer() {
+    let mut setup = Setup::new(Behavior { check_time: LONG, ..Default::default() });
+    setup.timing.question_limit = LONG;
+    setup.start();
+    let mut door = setup.door();
+    door.until(|now| *now == Now::Empty);
+    door.send(&setup.game("a", 50_000));
+    door.until(|now| matches!(now, Now::Checking { .. }));
+    setup.cabinet.change(|b| b.drip = Some(ms(10)));
+    let before = count(&setup, 0x05);
+    while count(&setup, 0x05) <= before {
+        thread::sleep(ms(5));
+    }
+    let asked = Instant::now();
+    door.ask(Request::Cancel);
+    door.until(|now| *now == Now::Empty);
+    assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+    setup.cabinet.change(|b| b.drip = None);
 }

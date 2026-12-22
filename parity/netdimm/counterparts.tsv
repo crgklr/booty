@@ -205,3 +205,4 @@ message.py:receive_message.raise#1	Error::NoMessageProtocol
 message.py:receive_message.raise#2	Error::DudPacket
 message.py:receive_message.raise#3	Error::Decompress
 message.py:receive_message.raise#4	Error::Decompress
+netdimm.py:NetDimm.__print.self.log#2	deviation 12

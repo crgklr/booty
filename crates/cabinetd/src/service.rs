@@ -232,9 +232,10 @@ impl Engine {
 
     fn look(&self, number: u64) {
         let Some(cabinet) = self.core.cabinet().cloned() else { return };
-        let (port, news) = (self.config.port, self.news.clone());
+        let (config, news) = (self.config.clone(), self.news.clone());
         self.spawn("look", move || {
-            let info = job::ask(&cabinet, port).inspect_err(|error| log::info!("the cabinet does not answer: {error}"));
+            let info = job::ask(&cabinet, &config, None)
+                .inspect_err(|error| log::info!("the cabinet does not answer: {error}"));
             // Fails only when the service has stopped.
             let _ = news.send(News::Looked(number, info.ok()));
         });

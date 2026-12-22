@@ -4,6 +4,7 @@
 mod core;
 pub mod find;
 mod job;
+mod link;
 mod monitor;
 pub mod ping;
 pub mod prepare;
@@ -50,6 +51,10 @@ pub struct Timing {
     pub reset_timer_every: Duration,
     pub report_every: Duration,
     pub retry_pause: Duration,
+    /// A second try waits this long for a cabinet that is still restarting. The original waited 10 seconds.
+    pub comeback_limit: Duration,
+    /// For one question and its whole answer, however slowly it comes.
+    pub question_limit: Duration,
     pub check_every: Duration,
     /// The cabinet may say nothing for this long while it checks its memory.
     pub check_silence: Duration,
@@ -69,6 +74,8 @@ impl Default for Timing {
             reset_timer_every: Duration::from_secs(5),
             report_every: Duration::from_millis(250),
             retry_pause: Duration::from_secs(1),
+            comeback_limit: Duration::from_secs(30),
+            question_limit: Duration::from_secs(10),
             check_every: Duration::from_secs(1),
             check_silence: Duration::from_secs(60),
             check_limit: Duration::from_secs(5 * 60),

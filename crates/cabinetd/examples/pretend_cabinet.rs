@@ -47,6 +47,7 @@ Commands:
   bad-check [N]    the next N memory checks fail
   stubborn on|off  a running game does not give way
   silent on|off    it answers pings and nothing else
+  drip on|off      its longer answers come in tiny pieces and never end
   stops SECONDS    without a key chip, a game ends after this long; 0 is never
   status           what the cabinet holds
   quit";
@@ -132,6 +133,10 @@ fn command(cabinet: &Cabinet, words: &[&str]) -> anyhow::Result<()> {
         ["silent", value] => {
             let value = is_on(value)?;
             cabinet.change(|b| b.silent = value);
+        }
+        ["drip", value] => {
+            let value = is_on(value)?;
+            cabinet.change(|b| b.drip = value.then_some(Duration::from_millis(100)));
         }
         ["stops", value] => {
             let value = seconds(value)?;

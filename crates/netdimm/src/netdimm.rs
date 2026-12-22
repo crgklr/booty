@@ -372,7 +372,8 @@ impl<N: Network> NetDimm<N> {
         let wire = Packet::new(kind, flags, data).to_wire();
         match &mut self.link {
             Link::None => Err(Error::NotConnected),
-            Link::Dead => Err(Error::Send(io::ErrorKind::NotConnected.into())),
+            // What the system tells the original.
+            Link::Dead => Err(Error::Send(io::ErrorKind::BrokenPipe.into())),
             // The original can send half a packet when the network is slow, and carry on. This sends all of it.
             Link::Open(stream) => stream.write_all(&wire).map_err(Error::Send),
         }

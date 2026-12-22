@@ -211,3 +211,30 @@ fn a_receiver_that_stops_is_an_error() {
     let result = sender.send(&mut data.as_slice(), data.len() as u64, options, &mut go_on);
     assert!(matches!(result, Err(Error::Send(_))), "{result:?}");
 }
+
+/// The original keeps a connection it has given up on, and uses it when it opens after all (deviations.md, 7;
+/// `parity/exam/late_connect.py` on branch `exam` shows that). This closes it.
+#[test]
+fn a_connection_that_comes_late_is_not_used() {
+    // With its waiting line full, Linux ignores the first knock. The next comes a second later, too late.
+    let cabinet = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    cabinet.bind(&std::net::SocketAddr::from(([127, 0, 0, 1], 0)).into()).unwrap();
+    cabinet.listen(0).unwrap();
+    let cabinet: std::net::TcpListener = cabinet.into();
+    let _filler = std::net::TcpStream::connect(cabinet.local_addr().unwrap()).unwrap();
+
+    let network = Tcp::new(cabinet.local_addr().unwrap().port());
+    let mut dimm = NetDimm::on(network, "127.0.0.1", Settings::default());
+    let first = dimm.reboot();
+    assert!(matches!(&first, Err(Error::Connect(cause)) if cause.kind() == io::ErrorKind::TimedOut), "{first:?}");
+    cabinet.accept().unwrap();
+    // Time enough for the knocks after 1 and 3 seconds.
+    std::thread::sleep(Duration::from_secs(3));
+    let second = dimm.reboot();
+    assert!(matches!(&second, Err(Error::Send(cause)) if cause.kind() == io::ErrorKind::BrokenPipe), "{second:?}");
+    cabinet.set_nonblocking(true).unwrap();
+    if let Ok((mut late, _)) = cabinet.accept() {
+        late.set_nonblocking(false).unwrap();
+        assert_eq!(late.read(&mut [0; 100]).unwrap_or(0), 0, "something was sent on the late connection");
+    }
+}
