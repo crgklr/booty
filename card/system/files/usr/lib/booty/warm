@@ -1,0 +1,7 @@
+#!/bin/sh
+# Loads the graphics driver once and lets go of it, while the card's sections are still being checked. Linux keeps what
+# was read in memory, so the door finds it there: 26 MB that would otherwise come from the card with a black screen.
+set -u
+lib=/usr/lib/aarch64-linux-gnu
+LD_BIND_NOW=1 LD_PRELOAD="$(echo $lib/libgallium-*.so) $lib/libEGL_mesa.so.0 $lib/libgbm.so.1 $lib/libGLESv2.so.2 $lib/libgstgl-1.0.so.0 $lib/libinput.so.10 $lib/libfontconfig.so.1" \
+  exec /usr/bin/true

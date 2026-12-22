@@ -136,6 +136,10 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
   seconds and then every five minutes, so what happens in the last minutes before a cut can be missing. Shut Down
   keeps it first.
 
+Two things make the start look and be shorter. `first-picture` puts the big B on the screen as soon as the screen's driver
+is up, and it stays until the door draws the same. `booty-warm.service` loads the graphics driver once while the card's
+sections are being checked, so that most of what the door needs is in memory by the time it starts.
+
 ## Updates
 
 A `.booty` file holds a new `/opt/booty` and a signature. At start it is copied to `/data`, its signature is checked

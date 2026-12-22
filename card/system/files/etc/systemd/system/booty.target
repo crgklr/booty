@@ -1,6 +1,6 @@
 [Unit]
 Description=Booty
 Requires=basic.target
-Wants=booty-cabinetd.service booty-door.service booty-app-check.service booty-logs.timer booty-power-off.path booty-test.service booty-ssh.service systemd-networkd.service
+Wants=booty-cabinetd.service booty-door.service booty-warm.service booty-app-check.service booty-logs.timer booty-power-off.path booty-test.service booty-ssh.service systemd-networkd.service
 After=basic.target
 AllowIsolate=yes

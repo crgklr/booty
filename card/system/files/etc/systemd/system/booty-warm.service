@@ -1,0 +1,11 @@
+[Unit]
+Description=Read what the door will need, ahead of time
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/booty/warm
+TimeoutStartSec=1min

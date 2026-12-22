@@ -1,0 +1,11 @@
+#!/bin/sh
+# Shows the big B at once, when the screen's driver has just come up. The door needs many seconds more to load, and draws
+# this same picture first, so nothing jumps when it takes over. A screen of another size stays black until then, and so
+# does one with another driver, which may keep red and blue the other way round.
+set -u
+screen=/sys/class/graphics/fb0
+read -r size <$screen/virtual_size && read -r bits <$screen/bits_per_pixel && read -r row <$screen/stride || exit 0
+[ "$(cat $screen/name)" = vc4drmfb ] || exit 0
+picture=/usr/lib/booty/first-picture.$bits
+[ "$size" = 1280,800 ] && [ "$row" = $((1280 * bits / 8)) ] && [ -f "$picture" ] || exit 0
+exec cat "$picture" >/dev/fb0

@@ -75,9 +75,17 @@ chroot $root env GST_REGISTRY=/usr/lib/booty/gstreamer.registry gst-inspect-1.0 
 chmod 0644 $root/usr/lib/booty/gstreamer.registry
 chroot $root ldconfig
 
+# The first picture as the screen's memory holds it, for screens of 16 and of 32 bits.
+cp image/first-picture.png $root/tmp/
+for kind in 16:RGB16 32:BGRx; do
+  chroot $root gst-launch-1.0 -q filesrc location=/tmp/first-picture.png ! pngdec ! videoconvert dither=none ! \
+    "video/x-raw,format=${kind#*:}" ! filesink location="/usr/lib/booty/first-picture.${kind%:*}"
+  [ "$(stat -c %s "$root/usr/lib/booty/first-picture.${kind%:*}")" = $((1280 * 800 * ${kind%:*} / 8)) ]
+done
+
 # Nothing here is used again: PI-SYSTEM has the kernel, and packages are never installed on the Pi.
 rm -rf /tmp/system/boot/* /tmp/system/usr/lib/raspi-firmware /tmp/system/usr/lib/linux-image-* \
-  /tmp/system/var/{cache,lib/apt,log,tmp}/* /tmp/system/tmp/* /tmp/system/run/* /tmp/system/etc/ssh/ssh_host_*
+  /tmp/system/*.core /tmp/system/var/{cache,lib/apt,log,tmp}/* /tmp/system/tmp/* /tmp/system/run/* /tmp/system/etc/ssh/ssh_host_*
 touch $root/usr/lib/clock-epoch
 
 rm -f build/system.squashfs
