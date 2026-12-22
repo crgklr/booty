@@ -21,8 +21,8 @@ pub use letters::{LetterGroup, letter_groups};
 pub use library::{Library, Places};
 pub use matching::MatchedBy;
 pub use model::{
-    Clip, Color, Colors, Crop, Filter, Game, GameFile, GameKey, GamePage, Image, Need, Needs, Picture, Region, Screen,
-    SystemShelf,
+    Clip, Color, Colors, Credit, Crop, Filter, Game, GameFile, GameKey, GamePage, Gave, Highlight, Image, Need, Needs,
+    Picture, Region, Screen, SystemShelf,
 };
 pub use owner::{Cabinet, OwnerError, OwnerHealth, Play, PlayId, PlayResult};
 pub use reader::{Damage, Inside, ReadInside, ReadProblem, Takes};
