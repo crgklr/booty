@@ -9,16 +9,15 @@ workspace = true
 
 [features]
 # Stand-ins for the library and the cabinet, and a way to jump to any screen. Never in a release build.
-dev = ["dep:rusqlite", "dep:serde"]
+dev = []
 
 [dependencies]
 booty-proto.workspace = true
+booty-library.workspace = true
 anyhow.workspace = true
-serde = { workspace = true, optional = true }
 serde_json.workspace = true
 log.workspace = true
 env_logger.workspace = true
-rusqlite = { workspace = true, optional = true }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit-x11", "backend-linuxkms-noseat", "renderer-femtovg"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif"] }
 fast_image_resize = "6"
@@ -29,6 +28,7 @@ gstreamer-app = "0.24"
 gstreamer-video = "0.24"
 gstreamer-gl = "0.24"
 gstreamer-gl-egl = "0.24"
+rustix = { version = "1.1", features = ["fs"] }
 
 [build-dependencies]
 slint-build = "1.19"

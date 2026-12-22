@@ -15,6 +15,7 @@ use pipeline::{Order, Worker};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex, mpsc},
+    time::Duration,
 };
 pub use texture::Shared;
 
@@ -23,11 +24,19 @@ pub fn prepare() -> anyhow::Result<()> {
     Ok(gstreamer::init()?)
 }
 
+/// The part of a file to play: from its first full picture to its last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Clip {
+    pub path: PathBuf,
+    pub start: Duration,
+    pub end: Duration,
+}
+
 /// What to play and how large it will be shown, in pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playlist {
     /// Played in order, then again from the first. One clip loops without a seam.
-    pub clips: Vec<PathBuf>,
+    pub clips: Vec<Clip>,
     pub width: u32,
     pub height: u32,
 }
@@ -83,5 +92,33 @@ impl Player {
             }
         };
         Some((clip, image))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[test]
+    fn a_clip_goes_on_after_its_end() {
+        // Needs one of the real clips, which are not kept with the code.
+        let path = std::env::var_os("BOOTY_MEDIA").map(|media| PathBuf::from(media).join("screenscraper/37436.mp4"));
+        let Some(path) = path.filter(|path| path.exists()) else { return };
+        prepare().unwrap();
+        let frames = Arc::new(AtomicU32::new(0));
+        let count = frames.clone();
+        let new_frame = move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        };
+        let player = Player::new(None, new_frame).unwrap();
+        // One second of it, 30 pictures, well inside the file.
+        let clip = Clip { path, start: Duration::from_millis(10010), end: Duration::from_millis(11010) };
+        player.play(Playlist { clips: vec![clip], width: 80, height: 60 });
+        let start = std::time::Instant::now();
+        while frames.load(Ordering::Relaxed) < 100 && start.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(frames.load(Ordering::Relaxed) >= 100, "it stopped after {} pictures", frames.load(Ordering::Relaxed));
     }
 }

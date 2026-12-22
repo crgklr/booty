@@ -437,6 +437,7 @@ name = "booty-door"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "booty-library",
  "booty-proto",
  "env_logger",
  "fast_image_resize",
@@ -448,8 +449,7 @@ dependencies = [
  "harfrust",
  "image",
  "log",
- "rusqlite",
- "serde",
+ "rustix 1.1.7",
  "serde_json",
  "skrifa 0.44.0",
  "slint",

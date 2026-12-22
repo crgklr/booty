@@ -1,4 +1,6 @@
-import { Theme } from "../theme.slint";
+import { Theme, Ink, Face } from "../theme.slint";
+import { Stage } from "../stage.slint";
+import { Words, Side } from "words.slint";
 
 // A flat block that does something. It turns white the moment a finger lands, like a hit in a fighting game,
 // and lets go in a tenth of a second. A white block turns black instead.
@@ -7,6 +9,8 @@ export component Block inherits Rectangle {
     in property <color> text-color: Theme.white;
     // For the words inside: readable on the block as it is now.
     out property <color> now-color: root.lit > 0.5 ? (root.is-white ? Theme.white : Theme.ink) : root.text-color;
+    out property <bool> hit: root.lit > 0.5;
+    in property <bool> enabled <=> touch.enabled;
     callback tapped;
 
     property <bool> is-white: root.fill == Theme.white;
@@ -22,6 +26,7 @@ export component Block inherits Rectangle {
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down) {
                 self.slid = false;
+                Stage.touched();
             }
         }
         moved => {
@@ -37,4 +42,111 @@ export component Block inherits Rectangle {
     }
 
     @children
+}
+
+// A block with a word or two in its middle.
+export component Button inherits Block {
+    in property <string> text;
+    in property <length> size: 40px;
+    in property <length> edge: Theme.margin;
+    property <length> fitted: min(root.size, (root.width - 2 * root.edge) / max(0.1, Ink.width(root.text, Face.label)));
+    Words {
+        x: root.width / 2;
+        y: (root.height - root.fitted * Theme.cap) / 2;
+        text: root.text;
+        face: Face.label;
+        size: root.fitted;
+        side: Side.center;
+        color: root.now-color;
+    }
+}
+
+// The main action on a screen, in poster lettering. With `more` under it, both start at the margin.
+export component BigButton inherits Block {
+    in property <string> text;
+    in property <string> more;
+    in property <Face> face: Face.poster;
+    in property <length> most: 92px;
+    in property <length> gap: 24px;
+    property <length> size: min(root.most / Theme.cap, (root.width - 2 * Theme.margin) / max(0.1, Ink.width(root.text, root.face)));
+    property <length> tall: root.size * Theme.cap + (root.more == "" ? 0px : root.gap + Theme.body-size * Theme.cap);
+    Words {
+        x: root.more == "" ? root.width / 2 : Theme.margin;
+        y: (root.height - root.tall) / 2;
+        text: root.text;
+        face: root.face;
+        size: root.size;
+        side: root.more == "" ? Side.center : Side.left;
+        color: root.now-color;
+    }
+    if root.more != "": Words {
+        x: Theme.margin;
+        y: (root.height - root.tall) / 2 + root.size * Theme.cap + root.gap;
+        text: root.more;
+        color: root.now-color;
+    }
+}
+
+// The logo on ink. It always leads Home.
+export component Booty inherits Block {
+    in property <length> logo: 144px;
+    fill: Theme.ink;
+    Image {
+        x: (root.width - root.logo) / 2;
+        y: (root.height - self.height) / 2;
+        width: root.logo;
+        height: self.width * 113.1 / 120;
+        source: @image-url("../../assets/booty.png");
+    }
+}
+
+// Choices side by side in one row, one of them chosen.
+export component Choices inherits Rectangle {
+    in property <[string]> options;
+    // Position of the chosen one, or -1.
+    in property <int> chosen;
+    in property <color> fill;
+    in property <color> text-color;
+    in property <length> size: 36px;
+    in property <length> edge: Theme.margin;
+    // A game's options show the chosen one in the game's color. Settings show it in ink or white.
+    in property <color> chosen-fill: root.text-color;
+    in property <color> chosen-text: root.text-color == Theme.white ? Theme.ink : Theme.white;
+    in property <bool> alternate: true;
+    callback choose(int);
+    for option[n] in root.options: Button {
+        x: round(root.width * n / root.options.length / 1px) * 1px;
+        width: round(root.width * (n + 1) / root.options.length / 1px) * 1px - self.x;
+        height: root.height;
+        text: option;
+        size: root.size;
+        edge: root.edge;
+        fill: n == root.chosen ? root.chosen-fill
+            : root.alternate ? Theme.step(root.fill, root.text-color, n) : Theme.tone(root.fill, root.text-color, 0.30);
+        text-color: n == root.chosen ? root.chosen-text : root.text-color;
+        tapped => { root.choose(n); }
+    }
+}
+
+// Craig's heart. `scale` is in the design's units: 10 from its middle to its point.
+export component Heart {
+    in property <color> color;
+    in property <bool> full;
+    in property <float> scale: 2.0;
+    width: 0px;
+    height: 0px;
+    Path {
+        x: -15px * root.scale;
+        y: -15px * root.scale;
+        width: 30px * root.scale;
+        height: 30px * root.scale;
+        viewbox-x: -15;
+        viewbox-y: -15;
+        viewbox-width: 30;
+        viewbox-height: 30;
+        fill: root.full ? root.color : transparent;
+        stroke: root.color;
+        stroke-width: 5px;
+        commands: "M 0 10 C -15 0 -10 -12 0 -5 C 10 -12 15 0 0 10 Z";
+    }
 }

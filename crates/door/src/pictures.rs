@@ -3,8 +3,8 @@
 //! Each picture is made at exactly the size it is shown. Asking never waits: the answer is the picture if it is
 //! ready, and otherwise nothing for now, with a call when it arrives. A missing or damaged file stays nothing.
 
-use crate::catalog::{Part, Picture};
-use booty_proto::System;
+use anyhow::Context;
+use booty_library::{Crop, Image as Art, Picture, System};
 use fast_image_resize::{PixelType, ResizeOptions, Resizer, images::Image as Plane};
 use image::ImageReader;
 use slint::{Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
@@ -28,12 +28,16 @@ pub enum Source {
     Painting(System),
     /// His arcade.
     Arcade,
+    /// One of the two frames of his Geese.
+    Geese(usize),
 }
+
+pub const WHOLE: Crop = Crop { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Cut {
     source: Source,
-    /// The part of the picture, in millionths so it can be compared.
+    /// Left, top, right and bottom of the part of the picture, in millionths so it can be compared.
     part: [i32; 4],
     width: u32,
     height: u32,
@@ -42,29 +46,36 @@ pub struct Cut {
 }
 
 impl Cut {
-    pub fn new(source: Source, part: Part, width: u32, height: u32) -> Self {
-        let part = [part.left, part.top, part.width, part.height].map(|v| (v * 1e6) as i32);
+    /// A part of a picture. A space of another shape gets the middle of it, never a stretched one.
+    pub fn new(source: Source, part: Crop, width: u32, height: u32) -> Self {
+        let part = [part.left, part.top, part.right, part.bottom].map(|v| (v * 1e6) as i32);
         Self { source, part, width, height, logo: false }
     }
 
     pub fn of(picture: &Picture, width: u32, height: u32) -> Self {
-        Self::new(Source::File(picture.path.clone()), picture.part, width, height)
+        Self::new(Source::File(picture.image.path.clone()), picture.crop, width, height)
+    }
+
+    pub fn whole(image: &Art, width: u32, height: u32) -> Self {
+        Self::new(Source::File(image.path.clone()), WHOLE, width, height)
     }
 
     /// A picture for the splash, inside the big B.
-    pub fn logo(source: Source, part: Part) -> Self {
+    pub fn logo(source: Source, part: Crop) -> Self {
         Self { logo: true, ..Self::new(source, part, 610, 554) }
     }
 
     /// Left, top, width and height in a picture of this size: the right shape, and always inside the picture.
     fn area(&self, width: f64, height: f64) -> [f64; 4] {
-        let [left, top, part_width, part_height] = self.part.map(|v| f64::from(v) / 1e6);
+        let [left, top, right, bottom] = self.part.map(|v| f64::from(v) / 1e6);
+        let (part_width, part_height) = (right - left, bottom - top);
         let ratio = f64::from(self.width) / f64::from(self.height);
         let room = (part_width * width).clamp(1.0, width).min((part_height * height).clamp(1.0, height) * ratio);
         let (w, h) = (room, room / ratio);
         let x = left * width + (part_width * width - w) / 2.0;
         let y = top * height + (part_height * height - h) / 2.0;
-        [x.clamp(0.0, width - w), y.clamp(0.0, height - h), w, h]
+        // Rounding can leave a hair less than nothing beside a part as wide as its picture.
+        [x.clamp(0.0, (width - w).max(0.0)), y.clamp(0.0, (height - h).max(0.0)), w, h]
     }
 }
 
@@ -191,6 +202,7 @@ fn make(cut: &Cut, resizer: &mut Resizer) -> anyhow::Result<Pixels> {
         Source::File(path) => std::fs::read(path)?.into(),
         Source::Painting(system) => std::borrow::Cow::Borrowed(painting(*system)),
         Source::Arcade => std::borrow::Cow::Borrowed(&include_bytes!("../assets/paintings/arcade.jpg")[..]),
+        Source::Geese(frame) => return geese(*frame, cut),
     };
     let mut reader = ImageReader::new(Cursor::new(&bytes[..])).with_guessed_format()?;
     let mut limits = image::Limits::default();
@@ -205,6 +217,22 @@ fn make(cut: &Cut, resizer: &mut Resizer) -> anyhow::Result<Pixels> {
     let mut plane = Plane::from_slice_u8(cut.width, cut.height, to.make_mut_bytes(), PixelType::U8x3)?;
     resizer.resize(&from, &mut plane, &ResizeOptions::new().crop(left, top, width, height))?;
     Ok(if cut.logo { Pixels::Shaped(inside_b(&to)?) } else { Pixels::Plain(to) })
+}
+
+/// Craig's GIF pixel for pixel: only the empty background at its sides is left off.
+fn geese(frame: usize, cut: &Cut) -> anyhow::Result<Pixels> {
+    use image::AnimationDecoder;
+    let gif = image::codecs::gif::GifDecoder::new(Cursor::new(&include_bytes!("../assets/paintings/geese.gif")[..]))?;
+    let frame = gif.into_frames().nth(frame).context("Geese has two frames")??.into_buffer();
+    let [left, top, _, _] = cut.part.map(|v| f64::from(v) / 1e6);
+    let (x, y) = ((left * f64::from(frame.width())).round() as u32, (top * f64::from(frame.height())).round() as u32);
+    anyhow::ensure!(x + cut.width <= frame.width() && y + cut.height <= frame.height(), "outside the frame");
+    let part = image::imageops::crop_imm(&frame, x, y, cut.width, cut.height).to_image();
+    let mut out = SharedPixelBuffer::<Rgb8Pixel>::new(cut.width, cut.height);
+    for (to, from) in out.make_mut_slice().iter_mut().zip(part.pixels()) {
+        *to = Rgb8Pixel { r: from.0[0], g: from.0[1], b: from.0[2] };
+    }
+    Ok(Pixels::Plain(out))
 }
 
 fn painting(system: System) -> &'static [u8] {
@@ -233,14 +261,25 @@ fn inside_b(art: &SharedPixelBuffer<Rgb8Pixel>) -> anyhow::Result<SharedPixelBuf
 mod tests {
     use super::*;
 
-    fn cut(part: Part, width: u32, height: u32) -> Cut {
+    fn cut(part: Crop, width: u32, height: u32) -> Cut {
         Cut::new(Source::Arcade, part, width, height)
     }
 
     #[test]
+    fn a_picture_of_any_size_can_fill_any_space() {
+        for (width, height) in (1..400).flat_map(|w| [(w, 7 * w % 391 + 1), (w, w), (w * 3, w * 4)]) {
+            for (w, h) in [(250, 333), (640, 600), (60, 400), (1067, 800), (1, 1)] {
+                let [x, y, wide, tall] = cut(WHOLE, w, h).area(f64::from(width), f64::from(height));
+                assert!(x >= 0.0 && y >= 0.0 && wide > 0.0 && tall > 0.0);
+                assert!(x + wide <= f64::from(width) + 1e-6 && y + tall <= f64::from(height) + 1e-6);
+            }
+        }
+    }
+
+    #[test]
     fn a_part_is_always_inside_the_picture_and_never_stretched() {
-        for (left, top, width, height) in [(0.9, 0.0, 0.3, 0.5), (-3.0, 9.0, 7.0, 0.0), (0.2, 0.2, 0.1, 0.1)] {
-            let [x, y, w, h] = cut(Part { left, top, width, height }, 96, 200).area(1000.0, 700.0);
+        for (left, top, right, bottom) in [(0.9, 0.0, 1.2, 0.5), (-3.0, 9.0, 4.0, 9.0), (0.2, 0.2, 0.3, 0.3)] {
+            let [x, y, w, h] = cut(Crop { left, top, right, bottom }, 96, 200).area(1000.0, 700.0);
             assert!((w / h - 0.48).abs() < 1e-6);
             assert!(x >= 0.0 && y >= 0.0 && x + w <= 1000.0 && y + h <= 700.0, "{x} {y} {w} {h}");
         }
@@ -248,15 +287,26 @@ mod tests {
 
     #[test]
     fn the_whole_picture_gives_its_middle() {
-        assert_eq!(cut(Part::WHOLE, 800, 600).area(1920.0, 1080.0), [240.0, 0.0, 1440.0, 1080.0]);
-        assert_eq!(cut(Part::WHOLE, 800, 600).area(600.0, 800.0), [0.0, 175.0, 600.0, 450.0]);
+        assert_eq!(cut(WHOLE, 800, 600).area(1920.0, 1080.0), [240.0, 0.0, 1440.0, 1080.0]);
+        assert_eq!(cut(WHOLE, 800, 600).area(600.0, 800.0), [0.0, 175.0, 600.0, 450.0]);
+    }
+
+    #[test]
+    fn geese_has_two_different_frames() {
+        let frame = |n| {
+            let part = Crop { left: 98.0 / 1280.0, ..WHOLE };
+            let Pixels::Plain(p) = geese(n, &Cut::new(Source::Geese(n), part, 900, 800)).unwrap() else { panic!() };
+            p.as_bytes().to_vec()
+        };
+        assert_ne!(frame(0), frame(1));
+        assert!(geese(2, &cut(WHOLE, 900, 800)).is_err());
     }
 
     #[test]
     fn a_missing_file_is_an_answer_too() {
         let (send, arrived) = std::sync::mpsc::channel();
         let mut pictures = Pictures::new(move || send.send(()).unwrap()).unwrap();
-        let missing = Cut::new(Source::File("/nowhere/at/all.jpg".into()), Part::WHOLE, 10, 10);
+        let missing = Cut::new(Source::File("/nowhere/at/all.jpg".into()), WHOLE, 10, 10);
         assert!(pictures.get(&missing).is_none());
         arrived.recv().unwrap();
         pictures.collect();
@@ -266,8 +316,8 @@ mod tests {
     #[test]
     fn a_damaged_picture_gives_way_to_the_spare_one() {
         let mut pictures = Pictures::new(|| ()).unwrap();
-        let bad = Cut::new(Source::File("/nowhere.jpg".into()), Part::WHOLE, 96, 200);
-        let spare = Cut::new(Source::Arcade, Part::WHOLE, 96, 200);
+        let bad = Cut::new(Source::File("/nowhere.jpg".into()), WHOLE, 96, 200);
+        let spare = Cut::new(Source::Arcade, WHOLE, 96, 200);
         for _ in 0..500 {
             if pictures.get_or(Some(bad.clone()), spare.clone()).is_some() {
                 return;
@@ -280,10 +330,10 @@ mod tests {
 
     #[test]
     fn a_painting_comes_out_at_the_size_asked_for() {
-        let wanted = Cut::new(Source::Painting(System::Naomi), Part::WHOLE, 88, 200);
+        let wanted = Cut::new(Source::Painting(System::Naomi), WHOLE, 88, 200);
         let Pixels::Plain(p) = make(&wanted, &mut Resizer::new()).unwrap() else { panic!("not cut to the B") };
         assert_eq!((p.width(), p.height()), (88, 200));
-        let Pixels::Shaped(p) = make(&Cut::logo(Source::Arcade, Part::WHOLE), &mut Resizer::new()).unwrap() else {
+        let Pixels::Shaped(p) = make(&Cut::logo(Source::Arcade, WHOLE), &mut Resizer::new()).unwrap() else {
             panic!("cut to the B")
         };
         assert_eq!(p.as_slice()[0].a, 0, "the corner is outside the B");

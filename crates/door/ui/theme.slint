@@ -1,14 +1,24 @@
 // Every color, typeface and measure the screens share.
 
 import "../assets/fonts/BootyPoster.ttf";
+import "../assets/fonts/BootyPoster75.ttf";
+import "../assets/fonts/BootyPoster88.ttf";
+import "../assets/fonts/BootyPoster100.ttf";
+import "../assets/fonts/BootyPoster112.ttf";
+import "../assets/fonts/BootyWide.ttf";
 import "../assets/fonts/BootySecond.ttf";
+import "../assets/fonts/BootyDetail.ttf";
 import "../assets/fonts/BootyLabel.ttf";
 import "../assets/fonts/BootyBody.ttf";
 
 // Cuts of Archivo. Poster: names and headings. Second: the second line of a spine.
-// Label: words on blocks. Body: facts and sentences.
+// Label: words on blocks. Detail: the second line of a row. Body: facts and sentences.
+// The numbered posters and wide are for short names, which get wider letters rather than taller ones.
 @rust-attr(derive(Eq, Hash))
-export enum Face { poster, second, label, body }
+export enum Face { poster, poster75, poster88, poster100, poster112, wide, second, label, detail, body }
+
+// A cut of poster lettering and the size at which some words fill their space.
+export struct Fit { face: Face, size: length }
 
 export global Theme {
     out property <color> ink: #141014;
@@ -16,6 +26,11 @@ export global Theme {
     out property <color> peach: #fa9c94;
     out property <color> pink: #e833a2;
     out property <color> charcoal: #3a363a;
+    // Trouble is always this yellow with ink, like a hazard sign.
+    out property <color> yellow: #ffc800;
+    out property <color> red: #c81e2b;
+    out property <color> purple: #8a1d68;
+    out property <color> grape: #4a1c47;
     out property <color> splash-yellow: #ffc917;
     out property <color> splash-pink: #e3127e;
     out property <color> splash-black: #000000;
@@ -28,7 +43,24 @@ export global Theme {
     out property <length> body-size: 28px;
 
     pure public function family(face: Face) -> string {
-        face == Face.poster ? "Booty Poster" : face == Face.second ? "Booty Second" : face == Face.label ? "Booty Label" : "Booty Body"
+        face == Face.poster ? "Booty Poster" : face == Face.poster75 ? "Booty Poster75" : face == Face.poster88 ? "Booty Poster88"
+            : face == Face.poster100 ? "Booty Poster100" : face == Face.poster112 ? "Booty Poster112" : face == Face.wide ? "Booty Wide"
+            : face == Face.second ? "Booty Second" : face == Face.label ? "Booty Label" : face == Face.detail ? "Booty Detail" : "Booty Body"
+    }
+
+    // Ink, lightened by this much: the greys of blocks that belong to no game.
+    pure public function char(by: float) -> color {
+        root.white.mix(root.ink, by)
+    }
+
+    // A block's color, a step away from its words: darker under white ones, lighter under ink.
+    pure public function tone(fill: color, words: color, by: float) -> color {
+        (words == root.white ? #000000 : #ffffff).mix(fill, by)
+    }
+
+    // Two such steps, for blocks side by side.
+    pure public function step(fill: color, words: color, n: int) -> color {
+        root.tone(fill, words, 0.14 + 0.10 * mod(n, 2))
     }
 }
 
@@ -36,4 +68,10 @@ export global Theme {
 export global Ink {
     pure callback width(text: string, face: Face) -> float;
     pure callback left(text: string, face: Face) -> float;
+    // The narrowest poster cut whose capitals stay within `most` when the words fill `width`.
+    pure callback fit(text: string, width: length, most: length) -> Fit;
+    // A sentence as lines that fit.
+    pure callback wrap(text: string, width: length, size: length) -> [string];
+    // A name as one or two lines of about the same length, in capitals.
+    pure callback name-lines(text: string) -> [string];
 }

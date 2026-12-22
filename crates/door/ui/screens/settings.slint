@@ -1,0 +1,335 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Look, Stage, Kind } from "../stage.slint";
+import { Words, Down, Fitted, Poster, Paragraph, Side } from "../parts/words.slint";
+import { Block, Button, BigButton, Booty, Choices } from "../parts/block.slint";
+
+export enum PowerChoice { nothing, last, one }
+
+export global SettingsView {
+    // The open page: cabinet, power-on, screen, games, about.
+    in property <int> open;
+    callback home;
+    callback turn-to(int);
+
+    // Cabinet.
+    in property <string> name;
+    in property <string> system;
+    in property <string> address;
+    in property <bool> vertical;
+    in property <bool> key-chip;
+    in property <[string]> regions;
+    in property <int> region;
+    in property <image> painting;
+    // What the service says about the cabinet, in large and small words.
+    in property <string> connection;
+    in property <string> on-it;
+    callback change-name;
+    callback change-address;
+    callback set-vertical(bool);
+    callback set-key-chip(bool);
+    callback set-region(int);
+    callback check;
+
+    // Power-on.
+    in property <PowerChoice> power;
+    in property <string> last-title;
+    in property <image> last-picture;
+    in property <string> one-title;
+    in property <image> one-picture;
+    callback set-power(PowerChoice);
+    callback pick;
+
+    // Screen.
+    in property <int> brightness;
+    in property <[string]> idle-times;
+    in property <[string]> dim-times;
+    in property <[string]> off-times;
+    in property <int> idle-after;
+    in property <int> dim-after;
+    in property <int> off-after;
+    callback set-brightness(int);
+    callback set-time(which: int, choice: int);
+
+    // Games.
+    in property <int> games;
+    in property <string> space;
+    in property <string> damaged;
+    in property <[image]> pictures;
+
+    // About.
+    in property <image> arcade;
+    in property <bool> leaving;
+    callback shut-down;
+}
+
+// One line of a page: what it is on the left, what it says on the right.
+component Line inherits Block {
+    in property <string> label;
+    in property <string> value;
+    in property <length> tall: 80px;
+    height: root.tall;
+    width: 800px;
+    Words { x: Theme.margin; y: (root.tall - 36px * Theme.cap) / 2; text: root.label; face: Face.label; size: 36px; color: root.now-color; }
+    Words { x: 776px; y: (root.tall - 36px * Theme.cap) / 2; text: root.value; size: min(36px, 480px / max(0.1, Ink.width(root.value, Face.body))); side: Side.right; color: root.now-color; }
+}
+
+component CabinetPane inherits Rectangle {
+    property <color> fill: Theme.peach;
+    Image { x: 600px; y: 0px; width: 200px; height: 200px; source: SettingsView.painting; }
+    Fitted { x: Theme.margin; y: 42px; text: SettingsView.name.to-uppercase(); room: 500px; largest: 100px; }
+    Words { x: Theme.margin; y: 134px; text: SettingsView.system; }
+    Line { y: 200px; label: @tr("Name"); value: SettingsView.name; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; tapped => { SettingsView.change-name(); } }
+    Line { y: 280px; label: @tr("Address"); value: SettingsView.address; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; tapped => { SettingsView.change-address(); } }
+    Line { y: 360px; label: @tr("Monitor"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Choices {
+        x: 400px;
+        y: 360px;
+        width: 400px;
+        height: 80px;
+        options: [@tr("Horizontal"), @tr("Vertical")];
+        chosen: SettingsView.vertical ? 1 : 0;
+        fill: root.fill;
+        text-color: Theme.ink;
+        choose(n) => { SettingsView.set-vertical(n == 1); }
+    }
+    Line { y: 440px; label: @tr("Zero key chip"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; }
+    Choices {
+        x: 400px;
+        y: 440px;
+        width: 400px;
+        height: 80px;
+        options: [@tr("Yes"), @tr("No")];
+        chosen: SettingsView.key-chip ? 0 : 1;
+        fill: root.fill;
+        text-color: Theme.ink;
+        choose(n) => { SettingsView.set-key-chip(n == 0); }
+    }
+    Line { y: 520px; label: @tr("Region"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Choices {
+        x: 180px;
+        y: 520px;
+        width: 620px;
+        height: 80px;
+        options: SettingsView.regions;
+        chosen: SettingsView.region;
+        size: 30px;
+        edge: 6px;
+        fill: root.fill;
+        text-color: Theme.ink;
+        choose(n) => { SettingsView.set-region(n); }
+    }
+    for n in 4: Rectangle { x: 0px; y: 278px + n * 80px; width: 800px; height: 4px; background: root.fill; }
+    BigButton { x: 0px; y: 600px; width: 580px; height: 200px; enabled: false; text: SettingsView.connection; more: SettingsView.on-it; most: 70px; fill: Theme.ink; }
+    Button { x: 580px; y: 600px; width: 220px; height: 200px; text: @tr("Check again"); size: 36px; fill: Theme.yellow; text-color: Theme.ink; tapped => { SettingsView.check(); } }
+}
+
+component PowerLine inherits Block {
+    in property <image> picture;
+    in property <string> text;
+    in property <string> more;
+    in property <bool> chosen;
+    in property <int> n;
+    x: 0px;
+    y: 200px + root.n * 200px;
+    height: 200px;
+    fill: root.chosen ? Theme.white : Theme.step(Theme.pink, Theme.white, root.n);
+    text-color: root.chosen ? Theme.ink : Theme.white;
+    property <length> size: min(76px, (root.width - 248px) / max(0.1, Ink.width(root.text, Face.poster)));
+    property <length> top: (200px - root.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
+    Image { x: 0px; y: 0px; width: 200px; height: 200px; source: root.picture; }
+    Words { x: 224px; y: root.top; text: root.text; face: Face.poster; size: root.size; color: root.now-color; }
+    Words { x: 224px; y: root.top + root.size * Theme.cap + 24px; text: root.more; size: min(28px, (root.width - 248px) / max(0.1, Ink.width(root.more, Face.body))); color: root.now-color; }
+}
+
+component PowerPane inherits Rectangle {
+    property <length> size: 560px / max(0.1, Ink.width(@tr("WHEN THE CABINET"), Face.poster));
+    Words { x: Theme.margin; y: 87px - root.size * Theme.cap; text: @tr("WHEN THE CABINET"); face: Face.poster; size: root.size; color: Theme.white; }
+    Words { x: Theme.margin; y: 113px; text: @tr("TURNS ON"); face: Face.poster; size: root.size; color: Theme.white; }
+    PowerLine {
+        n: 0;
+        width: 800px;
+        picture: SettingsView.painting;
+        text: @tr("LOAD NOTHING");
+        more: @tr("You pick a game each time.");
+        chosen: SettingsView.power == PowerChoice.nothing;
+        tapped => { SettingsView.set-power(PowerChoice.nothing); }
+    }
+    PowerLine {
+        n: 1;
+        width: 800px;
+        picture: SettingsView.last-picture;
+        text: @tr("LOAD THE LAST GAME");
+        more: SettingsView.last-title == "" ? @tr("The one you played last") : @tr("Right now, {}", SettingsView.last-title);
+        chosen: SettingsView.power == PowerChoice.last;
+        tapped => { SettingsView.set-power(PowerChoice.last); }
+    }
+    PowerLine {
+        n: 2;
+        width: 600px;
+        picture: SettingsView.one-picture;
+        text: @tr("LOAD ONE GAME");
+        more: SettingsView.one-title == "" ? @tr("You pick which") : SettingsView.one-title;
+        chosen: SettingsView.power == PowerChoice.one;
+        tapped => { SettingsView.set-power(PowerChoice.one); }
+    }
+    Button { x: 600px; y: 600px; width: 200px; height: 200px; text: @tr("Change"); size: 36px; fill: #000000.mix(Theme.pink, 0.4); tapped => { SettingsView.pick(); } }
+}
+
+component Times inherits Rectangle {
+    in property <string> label;
+    in property <[string]> times;
+    in property <int> chosen;
+    in property <int> which;
+    x: 0px;
+    y: 308px + root.which * 164px;
+    width: 800px;
+    height: 164px;
+    Words { x: Theme.margin; y: 28px - 14px * Theme.cap; text: root.label; color: Theme.white; }
+    Choices {
+        y: 56px;
+        height: 108px;
+        options: root.times;
+        chosen: root.chosen;
+        fill: Theme.purple;
+        text-color: Theme.white;
+        choose(n) => { SettingsView.set-time(root.which, n); }
+    }
+}
+
+component ScreenPane inherits Rectangle {
+    Words { x: Theme.margin; y: 32px; text: @tr("SCREEN"); face: Face.poster; size: 100px; color: Theme.white; }
+    Words { x: Theme.margin; y: 160px - 14px * Theme.cap; text: @tr("Brightness"); color: Theme.white; }
+    for n in 8: Block {
+        x: n * 100px;
+        y: 188px;
+        width: 100px;
+        height: 120px;
+        fill: n < SettingsView.brightness ? Theme.white : Theme.step(Theme.purple, Theme.white, n);
+        tapped => { SettingsView.set-brightness(n + 1); }
+        Rectangle { x: 0px; y: 0px; width: n > 0 && n < SettingsView.brightness ? 2px : 0px; background: Theme.purple; }
+        Rectangle { x: 98px; y: 0px; width: n + 1 < SettingsView.brightness ? 2px : 0px; background: Theme.purple; }
+    }
+    Times { which: 0; label: @tr("Gameplay starts after"); times: SettingsView.idle-times; chosen: SettingsView.idle-after; }
+    Times { which: 1; label: @tr("Screen dims after"); times: SettingsView.dim-times; chosen: SettingsView.dim-after; }
+    Times { which: 2; label: @tr("Screen turns off after"); times: SettingsView.off-times; chosen: SettingsView.off-after; }
+}
+
+component GamesPane inherits Rectangle {
+    Fitted { x: Theme.margin; y: 40px; text: @tr("{n} GAME" | "{n} GAMES" % SettingsView.games); room: 752px; largest: 150px; color: Theme.white; }
+    Words { x: Theme.margin; y: 184px; text: SettingsView.space; color: Theme.white; }
+    add := Paragraph {
+        x: Theme.margin;
+        y: 230px;
+        text: @tr("To add games, shut Booty down and copy them onto its SD card with a computer. Booty finds them when it starts.");
+        room: 752px;
+        color: Theme.white;
+    }
+    Words { x: Theme.margin; y: add.y + add.tall + 8px; text: SettingsView.damaged; color: Theme.yellow; size: min(28px, 752px / max(0.1, Ink.width(self.text, Face.body))); }
+    for picture[n] in SettingsView.pictures: Image { x: n * 200px; y: 400px; width: 200px; height: 200px; source: picture; }
+    Button { x: 0px; y: 600px; width: 800px; height: 200px; text: @tr("Shut down"); fill: Theme.step(Theme.grape, Theme.white, 1); tapped => { SettingsView.shut-down(); } }
+}
+
+component AboutPane inherits Rectangle {
+    property <color> fill: Theme.char(0.18);
+    Image { x: 0px; y: 0px; width: 800px; height: 300px; source: SettingsView.arcade; }
+    Fitted { x: Theme.margin; y: 324px; text: "THE FIRST BITE"; room: 420px; color: Theme.peach; }
+    Words { x: Theme.margin; y: 412px; text: @tr("Made and painted by Craig Keller."); color: Theme.white; }
+    Words { x: Theme.margin; y: 450px; text: @tr("Cabinet tools by DragonMinded. Game facts from IGDB."); color: Theme.white; }
+    Line { y: 500px; tall: 98px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
+    Rectangle { x: 0px; y: 598px; width: 800px; height: 4px; background: root.fill; }
+    Button { x: 0px; y: 602px; width: 800px; height: 198px; text: @tr("Shut down"); fill: Theme.step(root.fill, Theme.white, 0); tapped => { SettingsView.shut-down(); } }
+}
+
+export component Settings inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.settings);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    for page[n] in [
+        { title: @tr("CABINET"), fill: Theme.peach, words: Theme.ink },
+        { title: @tr("POWER-ON"), fill: Theme.pink, words: Theme.white },
+        { title: @tr("SCREEN"), fill: Theme.purple, words: Theme.white },
+        { title: @tr("GAMES"), fill: Theme.grape, words: Theme.white },
+        { title: @tr("ABOUT"), fill: Theme.char(0.18), words: Theme.white },
+    ]: spine := Block {
+        property <bool> open: n == SettingsView.open;
+        x: 96px + n * 96px + (n > SettingsView.open ? 704px : 0px) + 1184px * root.away * (1 + n * 0.05);
+        width: self.open ? 800px : 96px;
+        height: 800px;
+        // The rest are shoved aside with the same weight as the shelf's.
+        animate x { duration: root.away > 0 ? 0ms : 300ms; easing: ease-out-back; }
+        animate width { duration: 300ms; easing: ease-out; }
+        fill: page.fill;
+        text-color: page.words;
+        enabled: !self.open;
+        tapped => { SettingsView.turn-to(n); }
+        if !spine.open: Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: page.title; face: Face.poster; size: 60px; color: spine.now-color; }
+        if spine.open: Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 800px;
+            height: 800px;
+            if n == 0: CabinetPane { }
+            if n == 1: PowerPane { }
+            if n == 2: ScreenPane { }
+            if n == 3: GamesPane { }
+            if n == 4: AboutPane { }
+        }
+    }
+    back := Block {
+        x: -96px * root.away;
+        y: 0px;
+        width: 96px;
+        height: 800px;
+        fill: Theme.ink;
+        tapped => { SettingsView.home(); }
+        Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: @tr("SETTINGS"); face: Face.poster; size: 60px; color: back.now-color; }
+        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("../../assets/booty.png"); }
+    }
+}
+
+export component ShutDown inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.shut-down);
+    in property <string> loading;
+    in property <bool> failed;
+    callback stay;
+    callback leave;
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    Image { x: 0px; y: -600px * root.away; width: 800px; height: 600px; source: SettingsView.arcade; image-fit: cover; }
+    Rectangle {
+        x: 800px + 480px * root.away;
+        y: 0px;
+        width: 480px;
+        height: 600px;
+        background: Theme.yellow;
+        heading := Poster { x: Theme.margin; y: 32px; lines: [@tr("ARE YOU"), @tr("SURE?")]; room: 432px; largest: 130px; }
+        first := Paragraph {
+            x: Theme.margin;
+            y: heading.y + heading.tall + 16px;
+            text: root.failed ? @tr("Booty could not shut down. Try again.") : @tr("Unplug Booty and plug it in to start it again.");
+            room: 432px;
+        }
+        Paragraph {
+            x: Theme.margin;
+            y: first.y + first.tall + 16px;
+            text: root.loading == "" ? "" : @tr("{} is still loading.", root.loading);
+            room: 432px;
+        }
+    }
+    BigButton { x: 0px; y: 600px + 200px * root.away; width: 800px; height: 200px; text: @tr("STAY ON"); most: 84px; fill: Theme.peach; text-color: Theme.ink; tapped => { root.stay(); } }
+    BigButton {
+        x: 800px;
+        y: 600px + 200px * min(1, root.away * 1.3);
+        width: 480px;
+        height: 200px;
+        text: SettingsView.leaving ? @tr("SHUTTING DOWN") : @tr("SHUT DOWN");
+        most: 84px;
+        enabled: !SettingsView.leaving;
+        fill: Theme.ink;
+        tapped => { root.leave(); }
+    }
+}

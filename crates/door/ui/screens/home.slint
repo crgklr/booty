@@ -260,6 +260,8 @@ export component Home inherits Rectangle {
     callback all-tapped;
     callback random-tapped;
     callback strip-tapped;
+    callback favorites-tapped;
+    callback settings-tapped;
 
     width: 1280px;
     height: 800px;
@@ -283,6 +285,7 @@ export component Home inherits Rectangle {
             fill: Theme.pink;
             big: root.favorites;
             label: @tr("Favorite" | "Favorites" % root.favorites);
+            tapped => { root.favorites-tapped(); }
         }
         Shortcut {
             y: 320px;
@@ -296,6 +299,7 @@ export component Home inherits Rectangle {
             y: 480px;
             fill: Theme.charcoal;
             label: @tr("Settings");
+            tapped => { root.settings-tapped(); }
             Sliders { x: 48px; y: 36px; ink: settings.now-color; }
         }
     }
