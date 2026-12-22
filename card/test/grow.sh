@@ -9,9 +9,9 @@ for size in 15600000000 31900000000 63800000000 127900000000 255800000000 512000
   sectors=$(sed -n 's/^sectors=//p' /tmp/out)
   again=$($shared_tool grow $card | sed -n 's/^grown=//p')
   split_shared $card $work/shared.fat
-  if /usr/bin/env -i PATH=$PATH bash -c "TIMEFORMAT=%R; time fsck.vfat -n $work/shared.fat" >/tmp/fsck 2>/tmp/time &&
+  if /usr/bin/env -i PATH=$PATH bash -c "TIMEFORMAT=%R; time prlimit --as=400000000 fsck.vfat -n $work/shared.fat" >/tmp/fsck 2>/tmp/time &&
     [ "$again" = false ] && shared mtype $card ::Games/before.txt | cmp -s - layout.env; then
-    ok "$((size / 1000000000)) GB card: BOOTY is $((sectors / 1953125)) GB, sound, game kept (full check $(cat /tmp/time) s here)"
+    ok "$((size / 1000000000)) GB card: BOOTY is $((sectors / 1953125)) GB, sound, game kept (full check in under 400 MB of memory, $(cat /tmp/time) s here)"
   else
     fail "$((size / 1000000000)) GB card"; cat /tmp/fsck
   fi
@@ -41,6 +41,6 @@ done
 [ $broken = 0 ] && ok "killed 200 times at random ($midway of them between the two sizes), usable and finished each time" || fail "killing it"
 
 # It must refuse a real disk. A device that is no disk stands in for one: this box has none.
-$shared_tool grow /dev/null 2>&1 | grep -q 'nothing was touched' && ok "a device is refused outside Booty's Pi" || fail "a device was not refused"
+[[ "$($shared_tool grow /dev/null 2>&1)" = *"nothing was touched"* ]] && ok "a device is refused outside Booty's Pi" || fail "a device was not refused"
 rm -f $card $work/shared.fat
 finish

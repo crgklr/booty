@@ -24,7 +24,7 @@ echo "boot=booty booty.card=$CARD_SIGNATURE" \
   "booty.system=$(sectors $SYSTEM_START_MIB)+$(sectors $SYSTEM_MIB) booty.data=$(sectors $DATA_START_MIB)+$(sectors $DATA_MIB)" \
   "console=tty3 quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0 net.ifnames=0 panic=10" >build/boot/cmdline.txt
 truncate -s ${BOOT_MIB}M build/boot.part
-mkfs.vfat -F 32 -s 2 -n PI-SYSTEM -i B0071E5C -h "$(sectors $BOOT_START_MIB)" --invariant build/boot.part >/dev/null
+mkfs.vfat -F 32 -s 2 -n PI-SYSTEM -i B0071E5C -h "$(sectors $BOOT_START_MIB)" build/boot.part >/dev/null
 export MTOOLS_SKIP_CHECK=1
 mcopy -s -i build/boot.part build/boot/* image/boot/* ::
 put build/boot.part $BOOT_START_MIB

@@ -24,7 +24,7 @@ blkid -p $work/boot.fat $work/shared.fat $work/data.ext4 | sed 's/^/        /'
 mdir -a -i $work/shared.fat :: | sed 's/^/        /'
 
 rm -rf /tmp/tree
-check "the system opens" unsquashfs -q -n -d /tmp/tree -o $((SYSTEM_START_MIB * 1048576)) $image
+check "the system opens" unsquashfs -q -n -no-xattrs -d /tmp/tree -o $((SYSTEM_START_MIB * 1048576)) $image
 tree=/tmp/tree
 awk -F: '$2 !~ /^[*!]/ {exit 1}' $tree/etc/shadow && ok "no account has a password" || fail "an account has a password"
 awk -F: '$7 !~ /nologin|false|sync/ && $1 != "root" {print; exit 1}' $tree/etc/passwd && ok "no account but root has a shell" || fail "an account has a shell"

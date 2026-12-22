@@ -64,7 +64,7 @@ for unit in getty@.service autovt@.service serial-getty@.service console-getty.s
   ssh.service ssh.socket sshd-keygen.service e2scrub_reap.service e2scrub_all.timer fstrim.timer dpkg-db-backup.timer \
   systemd-ask-password-wall.path systemd-ask-password-console.path systemd-networkd-persistent-storage.service \
   systemd-pcrphase.service systemd-pcrphase-sysinit.service systemd-tpm2-setup.service systemd-tpm2-setup-early.service \
-  systemd-hibernate-clear.service; do
+  systemd-hibernate-clear.service dbus.service dbus.socket systemd-rfkill.service systemd-rfkill.socket; do
   ln -sf /dev/null "$units/$unit"
 done
 
@@ -81,7 +81,7 @@ rm -rf /tmp/system/boot/* /tmp/system/usr/lib/raspi-firmware /tmp/system/usr/lib
 touch $root/usr/lib/clock-epoch
 
 rm -f build/system.squashfs
-mksquashfs $root build/system.squashfs -noappend -comp zstd -Xcompression-level 19 -b 128K -processors 2 -mem 512M -quiet -no-progress
+mksquashfs $root build/system.squashfs -noappend -no-xattrs -comp zstd -Xcompression-level 19 -b 128K -processors 2 -mem 512M -quiet -no-progress
 size=$(stat -c %s build/system.squashfs)
 echo "system: $((size / 1048576)) MiB, of $SYSTEM_MIB"
 [ "$size" -le $((SYSTEM_MIB * 1048576)) ]

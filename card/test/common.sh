@@ -24,14 +24,15 @@ number_at() { od -An -tu4 -j "$2" -N 4 "$1" | tr -d ' '; }
 shared_at=$((SHARED_START_MIB * 1048576))
 export MTOOLS_SKIP_CHECK=1
 shared() { local tool=$1 card=$2; shift 2; "$tool" -i "$card@@$shared_at" "$@"; }
-# BOOTY as a file of its own, for programs that cannot start in the middle of one. Holes stay holes.
+# BOOTY as a file of its own, for programs that cannot start in the middle of one. The tests only ever use its
+# first 300 MiB; the rest is a hole.
 split_shared() { # split_shared <card> <file>
   rm -f "$2"
   local sectors
   sectors=$(number_at "$1" 474)
   truncate -s $((sectors * 512)) "$2"
-  dd if="$1" of="$2" bs=1M skip=$SHARED_START_MIB conv=notrunc,sparse status=none
+  dd if="$1" of="$2" bs=1M skip=$SHARED_START_MIB count=300 conv=notrunc,sparse status=none
 }
-join_shared() { dd if="$2" of="$1" bs=1M seek=$SHARED_START_MIB conv=notrunc,sparse status=none; }
+join_shared() { dd if="$2" of="$1" bs=1M seek=$SHARED_START_MIB count=300 conv=notrunc status=none; }
 shared_tool=build/target/release/booty-card
 [ -x $shared_tool ] || (cd programs && cargo build -q --release --locked)

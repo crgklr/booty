@@ -12,7 +12,7 @@ set -u
 store=/data/system/app
 mkdir -p "$store"
 use= good= tries=kept bad= seen=
-. "$store/state" 2>/dev/null || true
+[ ! -f "$store/state" ] || . "$store/state"
 . /usr/lib/booty/app-state
 
 factory=$(cat /opt/booty/VERSION)

@@ -9,7 +9,7 @@ out=$1 first=$2 clusters=$3 start=$4
 reserved=8192 # 4 MiB, so the files start on a card's own block boundaries
 table=$(((clusters + 2 + 127) / 128))
 truncate -s $(((reserved + 2 * table + clusters * 64) * 512)) "$out"
-mkfs.vfat -F 32 -S 512 -s 64 -R $reserved -f 2 -h "$start" -n BOOTY -i B0071E5D --invariant "$out" >/dev/null
+mkfs.vfat -F 32 -S 512 -s 64 -R $reserved -f 2 -h "$start" -n BOOTY -i B0071E5D "$out" >/dev/null
 number() { printf "$(printf '\\%03o\\%03o\\%03o\\%03o' $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)))"; }
 at() { dd of="$out" bs=1 seek="$1" conv=notrunc status=none; }
 for copy in 0 6; do

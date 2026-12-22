@@ -13,6 +13,8 @@ use std::{
 const SIGNATURE: u32 = 0xb007_1e5d;
 const START: u64 = 8192;
 const FIRST: u64 = 2_000_000;
+/// Clusters left on the test card with its one game on it.
+const FREE: u32 = 30_965;
 /// Room in the file table for 8 GiB, so one test can meet the limit.
 const CLUSTERS: u64 = 262_142;
 
@@ -132,7 +134,7 @@ fn a_cut_after_any_write_loses_nothing_and_the_next_start_finishes() {
         let path = scratch.card(8_000_000);
         // As a computer leaves it: the free space has been counted.
         for info in [1, 7] {
-            open(&path).write_all_at(&1000_u32.to_le_bytes(), (START + info) * SECTOR + 488).unwrap();
+            open(&path).write_all_at(&FREE.to_le_bytes(), (START + info) * SECTOR + 488).unwrap();
         }
         let cut = grow(&mut Cut { card: open(&path), left }, SIGNATURE);
         let table = open(&path).read(0).unwrap();
