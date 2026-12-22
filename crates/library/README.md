@@ -1,0 +1,54 @@
+# booty-library
+
+The catalog, the owner's data and the Games folder. The door holds one `Library`; everything it returns is plain owned data that can go to any thread.
+
+```rust
+let library = Arc::new(Library::open(Places::from_env())?);   // only an unusable catalog is an error
+let reader = Arc::new(PlainReader);                           // stands in until crates/rom implements ReadInside
+library.scan_in_background(reader, on_step, on_done)?;
+```
+
+**Never call it on the drawing thread.** `games`, `systems`, `genres` and `favorites` answer from memory but can wait behind a write; the rest use the disk.
+
+## Scanning
+
+- The shelf is empty until the first scan. `ScanStep::Reading` counts new and changed files, `ScanStep::Ready` means the shelf is usable, and `ScanStep::Fingerprints` may follow. When the scan is done, ask for the shelf again: a fingerprint can change which version a file is.
+- Unchanged files (same path, size and modified time) are not opened again.
+- Order of clues: title inside, corrections, fingerprint when versions share a title, filename, and otherwise an unknown game under its filename.
+- `ScanReport` lists unknown, damaged, doubled and skipped files. `Err(ScanError)` means the folder could not be read, and the shelf stays as it was.
+- A scan also checks which media files are there. Scan again after adding art.
+
+## What to call
+
+| For | Call |
+|---|---|
+| Systems on Home (only those with games) | `systems()` |
+| Games by system, genre, letter, favorites | `games(&Filter)` |
+| The list of kinds, with counts | `genres(system)` |
+| Letter buttons that each fit one screen | `letter_groups(&games, 16)` |
+| One game's page | `page(&key)`; `None` if it is not installed |
+| Favorites | `favorites()`, `set_favorite(&key, on)`, `move_favorite(&key, before)` |
+| Random pick, no repeats until all were shown | `random(&Filter)` |
+| Options for a send (`booty_proto::Options`) | `options(&key)`, `set_options(&key, &options)` |
+| History | `start_play(&key, cabinet)`, `finish_play(id, result, speed)`, `history(most)`, `recent(most)` |
+| Cabinets | `cabinets()`, `save_cabinet(&cabinet)`, `remove_cabinet(id)` |
+| Settings by name | `setting(name)`, `set_setting(name, value)` |
+| Whether the owner's data is being kept | `owner_health()` |
+
+## Good to know
+
+- `GameKey` names a game for good: `Catalog(id)`, or `File(filename)` for a game the catalog does not know. `booty_proto::Game::id` is the first kind.
+- `Game::system` is `None` only for an unknown file that does not say what it is for. Such a game is in the full list and in no system.
+- `foot` is 96 wide by 200 high. A narrower spine keeps the height and takes the middle. When it is `None`, use `SystemShelf::foot` or `square` on the system's painting.
+- Crops are fractions of the picture's width and height.
+- `SystemShelf::art` is in the media folder. If the door carries its own copy of Craig's paintings, the crops fit that copy too.
+- `Game::damaged` means every file of that game is damaged. `GamePage::files[0]` is the file to send.
+- `GamePage::has_unlock` says an unlock is known for the game. Whether it fits this file is for `crates/rom` to say.
+- A play left at `Sending` was cut off, or is still going.
+- Settings in use now: `theme`, `language`, `auto_unlock` (`1` or `0`).
+
+## Files
+
+- `catalog.sql` is the catalog's schema. `booty-next/tools/build_db.py` builds the catalog from it. Version 2.
+- `migrations/N.sql` bring `owner.db` up one version at a time. Never edit one that has shipped.
+- `owner.db` is in WAL mode with full sync. Each good start keeps `owner.backup.db`. A damaged database is renamed to `owner.damaged-N.db`, never deleted, and the copy takes its place. If nothing can be saved, Booty runs from memory and `owner_health()` says `NotSaving`.
