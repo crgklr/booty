@@ -61,7 +61,7 @@ pi_on $log
 until_says $log 'silent door' 900
 grep -aq 'running Booty 1.1.5' $log && ok "without a screen a new one is never blamed" || fail "it was blamed without a screen"
 # QEMU has no screen, so the kernel's word for one is put in its place.
-pi 'mount -t tmpfs none /sys/class/drm && mkdir /sys/class/drm/card0-HDMI-A-1 && echo connected >/sys/class/drm/card0-HDMI-A-1/status' ||
+pi 'mount -t tmpfs none /sys/class/drm && mkdir /sys/class/drm/card0-HDMI-A-1 && echo connected >/sys/class/drm/card0-HDMI-A-1/status && systemctl restart booty-app-check' ||
   fail "could not pretend a screen"
 until_says $log 'Booty 1.1.5 does not run: its screens stop. Going back to 1.0.0' 400 && ok "with a screen, a door that never draws is found out" || fail "a silent door was not found out"
 wait $pi_pid
