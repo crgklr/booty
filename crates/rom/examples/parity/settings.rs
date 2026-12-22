@@ -197,7 +197,7 @@ pub fn config(args: &Args) -> Answer {
     let mut reads = Vec::new();
     for read in args.list("reads") {
         let read = Args(read);
-        let settings = Settings::from_config(config.clone(), &read.bytes("data"), kind, big);
+        let settings = Settings::from_config(&mut config.clone(), &read.bytes("data"), kind, big);
         reads.push(wrap(settings.map(|mut settings| {
             let first = dump_settings(&settings);
             set_currents(&mut settings, read.get("edits"));
@@ -234,12 +234,12 @@ pub fn state(args: &Args) -> Answer {
         "defaults" => hex(&config().defaults()?),
         "to_bytes" => hex(&whole().to_bytes()?),
         "length" => whole().length()?.into(),
-        "from_config" => dump_settings(&Settings::from_config(
-            config(),
-            &args.bytes("data"),
-            args.get("kind").as_str(),
-            args.flag("big_endian"),
-        )?),
+        "from_config" => {
+            let mut config = config();
+            let kind = args.get("kind").as_str();
+            let read = Settings::from_config(&mut config, &args.bytes("data"), kind, args.flag("big_endian"));
+            json!([wrap(read.map(|settings| dump_settings(&settings))), dump_config(&config)])
+        }
         "eq_read_only" => (load_read_only(args.get("a")) == load_read_only(args.get("b"))).into(),
         "eq_condition" => (load_condition(args.get("a")) == load_condition(args.get("b"))).into(),
         "eq_group" => (load_group(args.get("a")) == load_group(args.get("b"))).into(),

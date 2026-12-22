@@ -19,7 +19,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -52,9 +52,9 @@ impl Prepare for SlowUnlock {
         &self,
         game: &Game,
         cabinet: &proto::Cabinet,
-        canceled: &dyn Fn() -> bool,
+        canceled: &Arc<AtomicBool>,
     ) -> Result<Box<dyn Image>, Problem> {
-        while game.options.unlock && !canceled() {
+        while game.options.unlock && !canceled.load(Ordering::Relaxed) {
             thread::sleep(ms(5));
         }
         GameFiles.prepare(game, cabinet, canceled)
@@ -601,19 +601,18 @@ fn an_unlock_that_does_not_fit_stops_the_send() {
 fn what_cannot_be_prepared_says_why() {
     let setup = Setup::bare(Behavior::default());
     let game = setup.game("a", 50_000);
-    let prepare = |game: &Game| GameFiles.prepare(game, &known_cabinet(), &|| false).err();
+    let prepare = |game: &Game| GameFiles.prepare(game, &known_cabinet(), &Arc::default()).err();
     assert_eq!(prepare(&game), None);
     let wishes = [
         (Options { free_play: true, ..Default::default() }, FailedOption::FreePlay),
         (Options { mute_attract: true, ..Default::default() }, FailedOption::MuteAttract),
-        (
-            Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() },
-            FailedOption::Setting { name: "Damage Level".into() },
-        ),
     ];
     for (options, option) in wishes {
         assert_eq!(prepare(&Game { options, ..game.clone() }), Some(Problem::OptionFailed { option }));
     }
+    // A saved choice for a game that has no such setting does not keep it from being sent.
+    let stale = Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() };
+    assert_eq!(prepare(&Game { options: stale, ..game.clone() }), None);
     assert_eq!(prepare(&Game { file: setup.folder.join("gone"), ..game.clone() }), Some(Problem::FileMissing));
     assert_eq!(prepare(&Game { file: setup.folder.clone(), ..game.clone() }), Some(Problem::FileDamaged));
     assert_eq!(prepare(&setup.game("empty", 0)), Some(Problem::FileDamaged));
@@ -706,4 +705,46 @@ fn cancel_ends_a_wait_for_a_dripping_answer() {
     door.until(|now| *now == Now::Empty);
     assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
     setup.cabinet.change(|b| b.drip = None);
+}
+
+/// A game that says it is Marvel vs. Capcom 2 and carries settings already, in `size` bytes that all look like where
+/// they begin.
+fn time_waster(setup: &Setup, size: u32) -> Game {
+    let mut game = setup.game("waster", 0x1000);
+    let mut data = vec![0; 0x1000];
+    data[..16].copy_from_slice(b"NAOMI           ");
+    data[0x134..0x138].copy_from_slice(b"BBG0");
+    data[0x360..0x3D8].fill(0xFF);
+    data[0x4FF] = 0xFF;
+    for (at, word) in [(0x360, 0x1000), (0x364, 0x0DFC_0000), (0x368, size), (0x420, 0x0DFC_0000)] {
+        data[at..at + 4].copy_from_slice(&u32::to_le_bytes(word));
+    }
+    data.resize(0x1000 + size as usize, 0xEE);
+    data.extend([0; 64]);
+    fs::write(&game.file, data).unwrap();
+    game.options.free_play = true;
+    game
+}
+
+#[test]
+fn a_file_made_to_waste_time_is_refused_soon_or_canceled_at_once() {
+    let setup = Setup::bare(Behavior::default());
+    let game = time_waster(&setup, 4 << 20);
+    let start = Instant::now();
+    let refused = Some(Problem::OptionFailed { option: FailedOption::FreePlay });
+    assert_eq!(GameFiles.prepare(&game, &known_cabinet(), &Arc::default()).err(), refused);
+    println!("4 MiB refused after {:?}", start.elapsed());
+    assert!(start.elapsed() < Duration::from_secs(60));
+
+    let game = time_waster(&setup, 1 << 30);
+    let canceled = Arc::new(AtomicBool::new(false));
+    thread::scope(|scope| {
+        let prepare = scope.spawn(|| GameFiles.prepare(&game, &known_cabinet(), &canceled).err());
+        thread::sleep(ms(300));
+        assert!(!prepare.is_finished(), "the file is large enough to be stopped in the middle");
+        canceled.store(true, Ordering::Relaxed);
+        let start = Instant::now();
+        assert!(prepare.join().unwrap().is_some());
+        assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+    });
 }

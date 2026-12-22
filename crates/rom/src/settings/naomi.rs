@@ -238,8 +238,8 @@ impl SettingsManager {
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, SYSTEM_FILE))?
             .config(SYSTEM_FILE)?;
         let game = game_config(&files, &eeprom.serial())?.unwrap_or_else(SettingsConfig::blank);
-        let read = |config, half: eeprom::Part, kind: SettingKind| {
-            Settings::from_config(config, &half.data(&eeprom), Some(kind.name()), false)
+        let read = |mut config: SettingsConfig, half: eeprom::Part, kind: SettingKind| {
+            Settings::from_config(&mut config, &half.data(&eeprom), Some(kind.name()), false)
         };
         let system = read(system, eeprom.system(), SettingKind::System)?;
         let game = read(game, eeprom.game(), SettingKind::Game)?;

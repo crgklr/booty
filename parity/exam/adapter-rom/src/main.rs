@@ -910,8 +910,10 @@ impl Case {
                 big_endian: big,
             }),
             "st.from_config" => {
-                let config = find!(self.objects, text(&s["config"]), Config).clone();
-                Object::Settings(Settings::from_config(config, &blob(&s["data"]), s["type"].as_str(), big)?)
+                let mut config = find!(self.objects, text(&s["config"]), Config).clone();
+                let read = Settings::from_config(&mut config, &blob(&s["data"]), s["type"].as_str(), big);
+                self.objects.insert(text(&s["config"]).to_owned(), Object::Config(config));
+                Object::Settings(read?)
             }
             "st.from_json" => {
                 let config = find!(self.objects, text(&s["config"]), Config).clone();

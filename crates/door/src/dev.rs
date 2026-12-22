@@ -6,9 +6,11 @@
 //! | Variable | Means |
 //! |---|---|
 //! | `BOOTY_DEV_LIBRARY` | `mine` (the files in `BOOTY_TEST_ROMS`), `big` (every game in the catalog), `none`, or a number: that many of the files |
+//! | `BOOTY_DEV_FOLDER` | Where that library is made. The next run with the same folder finds the owner's data again |
 //! | `BOOTY_DEV_FAVORITES` | Catalog numbers of the favorites, `135` when not set |
 //! | `BOOTY_DEV_CABINET` | What the pretend service starts with; see [`Script`]. Not set: the real service is used |
 //! | `BOOTY_DEV_TROUBLE` | How its sends end: a problem's name, `connection_lost@64` to get that far, or `refuse:cannot_reach` |
+//! | `BOOTY_DEV_LINE` | Stands in for the one line on every game's page |
 //! | `BOOTY_DEV_SCREEN` | A screen to open at once; see `app/jump.rs` |
 
 #[cfg(not(debug_assertions))]
@@ -39,7 +41,8 @@ impl ReadInside for NameOnly {
 
 /// The real library code on a Games folder and owner's data made for this run.
 pub fn library() -> anyhow::Result<Library> {
-    let base = env::temp_dir().join(format!("booty-dev-{}", std::process::id()));
+    let base = env::var_os("BOOTY_DEV_FOLDER")
+        .map_or_else(|| env::temp_dir().join(format!("booty-dev-{}", std::process::id())), PathBuf::from);
     let places = Places { games: base.join("Games"), data: base.join("data"), ..Places::from_env() };
     fs::create_dir_all(&places.games)?;
     fs::create_dir_all(&places.data)?;
@@ -57,7 +60,10 @@ pub fn library() -> anyhow::Result<Library> {
             n => n.parse().context("BOOTY_DEV_LIBRARY is not one of its values")?,
         };
         for file in files.iter().take(most) {
-            std::os::unix::fs::symlink(file, places.games.join(file.file_name().context("a file with no name")?))?;
+            let link = places.games.join(file.file_name().context("a file with no name")?);
+            if !link.exists() {
+                std::os::unix::fs::symlink(file, link)?;
+            }
         }
     }
     let library = Library::open(places)?;
@@ -77,6 +83,13 @@ fn which() -> String {
 
 fn is_big() -> bool {
     which() == "big"
+}
+
+pub fn change_line(mut page: booty_library::GamePage) -> booty_library::GamePage {
+    if let Ok(line) = env::var("BOOTY_DEV_LINE") {
+        page.highlight = Some(booty_library::Highlight::Line(line));
+    }
+    page
 }
 
 /// A video decoder that fails, to see the door go on without it: `BOOTY_DEV_DECODER` is `missing`, `failing` (after a

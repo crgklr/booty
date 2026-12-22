@@ -2,42 +2,35 @@
 
 use super::*;
 use crate::{
-    OptionRow, PageView, ReplaceView,
+    Face, OptionRow, PageView, ReplaceView, RosterName,
     flip::Flip,
     ink::{self, CAP},
     slam::Rect,
 };
-use booty_library::{GameKey, Need, Options};
+use booty_library::{GameKey, Highlight, Need, Options};
 use booty_proto::{FailedOption, Now, Problem, Request};
 
-/// The room for words on the card.
+/// The room for words on the card, and where the last of them stand.
 const ROOM: f32 = 432.0;
+const BOTTOM: f32 = 568.0;
 
 #[derive(Default)]
 pub struct PageScreen {
     game: Option<GameKey>,
-    /// Which side of the card is up: false the facts, true the options.
-    card: Option<Flip<bool>>,
+    /// 0 has the facts up, the others a sheet of options each.
+    card: Option<Flip<usize>>,
+    /// The options that are up, and as the screen has them.
+    pub(super) rows: Vec<options::Row>,
+    pub(super) shown: Rc<VecModel<OptionRow>>,
     /// The send that waits for an answer to "replace the game?".
     asked: Option<booty_proto::Game>,
 }
 
-/// What the file that will be sent can be given. No other option is shown.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Choice {
-    Unlock,
-    FreePlay,
-    AttractSound,
-}
-
-fn choices(page: &GamePage) -> Vec<Choice> {
-    let takes = page.takes;
-    let all = [
-        (takes.unlock, Choice::Unlock),
-        (takes.free_play, Choice::FreePlay),
-        (takes.mute_attract, Choice::AttractSound),
-    ];
-    all.into_iter().filter(|(taken, _)| *taken).map(|(_, choice)| choice).collect()
+impl PageScreen {
+    /// Which side of the card is up: 0 the facts, then the sheets of options.
+    pub(super) fn sheet(&self) -> usize {
+        self.card.as_ref().map_or(0, |card| *card.shown())
+    }
 }
 
 pub fn connect(door: &Door) {
@@ -46,10 +39,15 @@ pub fn connect(door: &Door) {
     view.on_like(|| with_app(App::like));
     view.on_turn(|| {
         with_app(|app| {
-            if let Some(card) = &mut app.page.card {
-                card.turn_to(!card.wanted(), 0.0);
-                app.wake();
-            }
+            // Through all the sheets and back to the facts.
+            let next = app.page.card.as_ref().map_or(0, |card| card.wanted() + 1);
+            app.turn_card(if next > app.sheets() { 0 } else { next });
+        });
+    });
+    view.on_leaf(|by| {
+        with_app(|app| {
+            let from = app.page.card.as_ref().map_or(0, |card| *card.wanted());
+            app.turn_card(from.saturating_add_signed(by as isize).min(app.sheets()));
         });
     });
     view.on_play(|| {
@@ -59,7 +57,7 @@ pub fn connect(door: &Door) {
             }
         });
     });
-    view.on_choose(|row, choice| with_app(|app| app.choose(row as usize, choice == 1)));
+    view.on_choose(|row, choice| with_app(|app| app.choose(row as usize, choice as usize)));
     let view = door.global::<ReplaceView>();
     view.on_keep(|| with_app(App::back));
     view.on_play(|| {
@@ -76,7 +74,7 @@ impl App {
         let Some(game) = self.stock.game(n) else { return };
         let key = game.key.clone();
         self.page.game = Some(key.clone());
-        self.page.card = Some(Flip::showing(false));
+        self.page.card = Some(Flip::showing(0));
         if let Some(door) = self.door() {
             let from =
                 if self.stage.now() == Kind::Shelf { slam::OPEN_BOOK } else { Rect::new(0.0, 0.0, 800.0, 600.0) };
@@ -96,6 +94,8 @@ impl App {
     pub(super) fn show_page(&mut self) {
         let (Some(door), Some(n)) = (self.door(), self.page_game()) else { return };
         let page = self.stock.games[n].clone();
+        #[cfg(feature = "dev")]
+        let page = crate::dev::change_line(page);
         let (view, say) = (door.global::<PageView>(), door.global::<Say>());
         view.set_look(self.look(n));
         view.set_still(self.first_frame(n, 800, 600));
@@ -107,7 +107,9 @@ impl App {
         facts.extend(measure.wrap(&rest, ROOM, 28.0));
         let made = walls::maker_and_year(&say, &page.game);
         facts.extend(measure.wrap(&made, ROOM, 28.0));
-        facts.extend(page.players.map(|n| say.invoke_players(n.into()).to_string()));
+        let players = page.players.map(|n| say.invoke_players(n.into()).to_string());
+        let style_at = facts.len();
+        facts.extend(page.play_style.clone().or(players));
         if page.takes.unlock && page.options.unlock {
             facts.push(say.invoke_unlocked().into());
         }
@@ -116,21 +118,39 @@ impl App {
         facts.extend(measure.wrap(&needs, ROOM, 28.0));
         // What is left of the card goes to what the game is.
         let tall: f32 = title.iter().map(|line| measure.fit(line, ROOM, 92.0).size * CAP + 14.0).sum();
-        let free = 568.0 - (32.0 + tall + 14.0 + facts.len() as f32 * 38.0);
-        let about = page.description.as_deref().unwrap_or_default();
-        view.set_about(lines(sentences(&measure, about, ROOM, (free / 32.0).max(0.0) as usize)));
+        let left = |facts: usize| BOTTOM - (32.0 + tall + 14.0 + facts as f32 * 38.0);
+        if let Some(Highlight::Roster(rows)) = &page.highlight {
+            // The names are the picture here: how it is played gives way before they shrink or touch the facts.
+            if page.play_style.is_some() && roster_height(&measure, rows) + 19.0 > left(facts.len()) {
+                facts.remove(style_at);
+            }
+        }
+        let free = left(facts.len());
+        let (mut names, mut line, mut about) = (Vec::new(), Vec::new(), Vec::new());
+        match &page.highlight {
+            Some(Highlight::Roster(rows)) => names = roster(&measure, rows, free),
+            Some(Highlight::Line(text)) => {
+                let (wrapped, size) = loud_line(&measure, text, free);
+                line = wrapped;
+                view.set_line_size(size);
+            }
+            None => {
+                let text = page.description.as_deref().unwrap_or_default();
+                about = sentences(&measure, text, ROOM, (free / 32.0).max(0.0) as usize);
+            }
+        }
+        view.set_roster(model(names));
+        view.set_line(lines(line));
+        view.set_about(lines(about));
         view.set_title(lines(title));
         view.set_facts(lines(facts));
         view.set_needs(self.lacking(n));
-        let rows = choices(&page).into_iter().map(|choice| {
-            let (label, on) = match choice {
-                Choice::Unlock => (say.invoke_unlocked(), page.options.unlock),
-                Choice::FreePlay => (say.invoke_free_play(), page.options.free_play),
-                Choice::AttractSound => (say.invoke_attract_sound(), !page.options.mute_attract),
-            };
-            OptionRow { label, choices: say.invoke_off_on(), chosen: on.into() }
-        });
-        view.set_options(model(rows.collect()));
+        self.show_options();
+        let sheets = self.sheets();
+        if let Some(card) = self.page.card.as_mut().filter(|card| *card.wanted() > sheets) {
+            card.turn_to(sheets, 0.0);
+            self.wake();
+        }
         self.place_card();
     }
 
@@ -179,16 +199,26 @@ impl App {
         door.global::<Say>().invoke_needs(system_name(system).to_uppercase().into())
     }
 
+    fn turn_card(&mut self, sheet: usize) {
+        if let Some(card) = &mut self.page.card {
+            card.turn_to(sheet, 0.0);
+            self.wake();
+        }
+    }
+
     fn place_card(&self) {
         let (Some(door), Some(card)) = (self.door(), &self.page.card) else { return };
         let view = door.global::<PageView>();
-        view.set_turned(*card.shown());
         view.set_face(card.face());
     }
 
     pub(super) fn page_frame(&mut self, time: Duration) -> bool {
         let Some(card) = self.page.card.as_mut().filter(|card| card.moving()) else { return false };
+        let before = *card.shown();
         card.frame(time);
+        if *card.shown() != before {
+            self.show_options();
+        }
         self.place_card();
         true
     }
@@ -199,20 +229,6 @@ impl App {
         let (key, on) = (game.key.clone(), !game.favorite);
         self.stock.like(n, on);
         self.change(move |library| library.set_favorite(&key, on));
-        self.refresh();
-    }
-
-    fn choose(&mut self, row: usize, on: bool) {
-        let Some(n) = self.page_game() else { return };
-        let page = &mut self.stock.games[n];
-        let Some(choice) = choices(page).get(row).copied() else { return };
-        match choice {
-            Choice::Unlock => page.options.unlock = on,
-            Choice::FreePlay => page.options.free_play = on,
-            Choice::AttractSound => page.options.mute_attract = !on,
-        }
-        let (key, options) = (page.game.key.clone(), page.options.clone());
-        self.change(move |library| library.set_options(&key, &options));
         self.refresh();
     }
 
@@ -230,8 +246,7 @@ impl App {
         if let Some(n) = self.stock.find_sent(&game) {
             let page = &mut self.stock.games[n];
             page.options = game.options.clone();
-            let (key, options) = (page.game.key.clone(), page.options.clone());
-            self.change(move |library| library.set_options(&key, &options));
+            self.keep_options(n);
         }
         game
     }
@@ -253,7 +268,7 @@ impl App {
         // A file that does not say what it is for is taken to be for the cabinet it is sent to.
         let own = self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map_or(System::Naomi, |c| c.system);
         // The service refuses a game with an option its file cannot take.
-        let takes = page.takes;
+        let takes = &page.takes;
         let options = Options {
             unlock: page.options.unlock && takes.unlock,
             free_play: page.options.free_play && takes.free_play,
@@ -350,6 +365,52 @@ fn runs(cabinet: System, game: System) -> bool {
     }
 }
 
+/// Who is in a game: each row as wide as the card, its names in turn in the accent and the text color. The last row
+/// stands on the card's lower margin, with `free` above that. Rows of few letters stay lower when it is not enough.
+fn roster(measure: &ink::Ink, rows: &[Vec<String>], free: f32) -> Vec<RosterName> {
+    let width = |names: &[String]| row_width(measure, names);
+    let sizes: Vec<f32> = rows.iter().map(|row| ROOM / width(row)).collect();
+    let tall = |most: f32| sizes.iter().map(|size| size.min(most) * CAP + GAP).sum::<f32>() - GAP;
+    let mut most = sizes.iter().copied().fold(0.0, f32::max);
+    while most > 24.0 && tall(most) > free {
+        most -= 1.0;
+    }
+    let mut y = BOTTOM - tall(most);
+    let mut names = Vec::new();
+    for (r, (row, size)) in rows.iter().zip(&sizes).enumerate() {
+        let size = size.min(most);
+        for (n, name) in row.iter().enumerate() {
+            let x = (width(row) - width(&row[n..])) * size;
+            names.push(RosterName { name: name.into(), x, y, size, accent: (r + n) % 2 == 0 });
+        }
+        y += size * CAP + GAP;
+    }
+    names
+}
+
+/// Of a row of names in letters of size 1.
+fn row_width(measure: &ink::Ink, names: &[String]) -> f32 {
+    measure.of(&names.join(" "), Face::Poster).width.max(0.1)
+}
+
+/// With every row as wide as the card.
+fn roster_height(measure: &ink::Ink, rows: &[Vec<String>]) -> f32 {
+    rows.iter().map(|row| ROOM / row_width(measure, row) * CAP + GAP).sum::<f32>() - GAP
+}
+
+/// Between two rows of names.
+const GAP: f32 = 12.0;
+
+/// One to three short sentences, in the largest letters that leave the facts above them alone.
+fn loud_line(measure: &ink::Ink, text: &str, free: f32) -> (Vec<String>, f32) {
+    let set = |size: f32| (measure.wrap_in(Face::Label, text, ROOM, size), size);
+    let fits = |(lines, size): &(Vec<String>, f32)| lines.len() as f32 * size * LEAD <= free;
+    (30..=44).rev().step_by(2).map(|size| set(size as f32)).find(fits).unwrap_or_else(|| set(28.0))
+}
+
+/// From one line to the next, per unit of type size.
+const LEAD: f32 = 52.0 / 44.0;
+
 /// As many whole sentences as fit in `most` lines of small type.
 pub fn sentences(measure: &ink::Ink, text: &str, room: f32, most: usize) -> Vec<String> {
     let mut fitting = Vec::new();
@@ -394,10 +455,32 @@ mod tests {
     }
 
     #[test]
-    fn only_options_the_file_can_take_are_offered() {
-        let mut page = crate::stock::tests::game(1, System::Naomi, "Other");
-        assert!(choices(&page).is_empty());
-        page.takes = booty_library::Takes { unlock: true, free_play: false, mute_attract: true };
-        assert_eq!(choices(&page), [Choice::Unlock, Choice::AttractSound]);
+    fn a_roster_fills_the_card_and_never_reaches_the_facts() {
+        let ink = ink::Ink::default();
+        let rows = [vec!["SPIDER-MAN".into(), "HULK".into()], vec!["X-MEN".into()]];
+        let names = roster(&ink, &rows, 400.0);
+        assert_eq!(names.iter().map(|n| n.accent).collect::<Vec<_>>(), [true, false, false]);
+        let right = |n: &RosterName| n.x + ink.of(&n.name, Face::Poster).width * n.size;
+        assert!((right(&names[1]) - ROOM).abs() < 2.0, "{}", right(&names[1]));
+        assert!(names[0].x < names[1].x && names[1].y < names[2].y);
+        for free in [90.0, 150.0, 400.0] {
+            let names = roster(&ink, &rows, free);
+            assert!(names[0].y >= BOTTOM - free - 0.1, "{free}: {}", names[0].y);
+            assert!((names[2].y + names[2].size * CAP - BOTTOM).abs() < 0.1);
+        }
+    }
+
+    #[test]
+    fn a_line_is_as_large_as_its_room_allows() {
+        let ink = ink::Ink::default();
+        let (lines, size) = loud_line(&ink, "Tag in. Team up. Hit the ceiling.", 300.0);
+        assert!(lines.len() <= 2 && size == 44.0, "{lines:?}");
+        let long = "Pick a team of three and swap them in mid-fight. Call for help. End it with all three now.";
+        assert_eq!(long.len(), 90);
+        for free in [130.0, 180.0, 230.0, 300.0] {
+            let (lines, size) = loud_line(&ink, long, free);
+            assert!(lines.len() as f32 * size * LEAD <= free, "{free}: {size} {lines:?}");
+            assert!(lines.iter().all(|line| ink.of(line, Face::Label).width * size <= ROOM), "{lines:?}");
+        }
     }
 }

@@ -117,7 +117,7 @@ pub struct Cabinet {
 
 /// Raise this when the same file would be read differently than before, for example because `crates/rom` learned a new
 /// patch. Every file is then read again.
-const READING: u32 = 1;
+const READING: u32 = 2;
 
 /// What is remembered about a file, good while its size and modified time stay the same.
 #[derive(Debug, Clone, PartialEq)]

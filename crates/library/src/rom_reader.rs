@@ -1,6 +1,6 @@
 //! Reads game files with `crates/rom`.
 
-use crate::reader::{Damage, Inside, ReadInside, ReadProblem, Takes};
+use crate::reader::{Damage, FileTakes, Inside, ReadInside, ReadProblem};
 use booty_proto::System;
 use booty_rom::header::{Header, Version};
 use std::{fs::File, path::Path};
@@ -15,7 +15,12 @@ impl ReadInside for RomReader {
             return Err(Damage::CutShort.into());
         }
         let takes = booty_rom::takes(&mut open)?;
-        let takes = Takes { unlock: takes.unlock, free_play: takes.free_play, mute_attract: takes.mute };
+        let takes = FileTakes {
+            unlock: takes.unlock,
+            free_play: takes.free_play,
+            mute_attract: takes.mute,
+            settings: takes.settings,
+        };
         let mut inside = Inside { takes, ..Inside::default() };
         if let Some(label) = file.naomi {
             inside.system = Some(match label.version {

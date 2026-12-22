@@ -2,13 +2,14 @@
 //! How the results compare to the original tools is for parity/rom to judge.
 #![allow(clippy::unwrap_used)]
 
+use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 
 use booty_rom::header::{Executable, Header, Region, Section};
 use booty_rom::rom_patch::SettingsPatcher;
 use booty_rom::{
-    Choice, EepromPlan, Error, Extras, Half, NoUnlock, Outcome, Patch, PrepareError, Request, Wish, identify, plan,
-    prepare, sha1,
+    Choice, EepromPlan, Error, Extras, Half, NoUnlock, Outcome, OwnSetting, Patch, PrepareError, Request, Wish,
+    identify, own_settings, plan, prepare, sha1,
 };
 
 /// A game with this serial and nothing else in it.
@@ -209,17 +210,65 @@ fn a_wish_that_cannot_be_met_is_named() {
         let plan = plan(&identify(&mut file).unwrap(), &extras).unwrap();
         plan.unmet(&prepare(file, &plan.request).err().unwrap())
     };
-    let set = |name: &str, value: &str| Extras {
-        free_play: true,
-        settings: [(name.to_owned(), value.to_owned())].into(),
-        ..Extras::default()
-    };
     assert_eq!(unmet(b"ABC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
     assert_eq!(unmet(b"ABC0", Extras { mute: true, ..Extras::default() }), Some(Wish::Mute));
-    assert_eq!(unmet(b"BBG0", set("Region", "Mars")), Some(Wish::Setting("Region".into())));
-    assert_eq!(unmet(b"BBG0", set("Color", "Red")), Some(Wish::Setting("Color".into())));
-    // Only a Korean game has a voice type to choose.
-    assert_eq!(unmet(b"BBG0", set("Voice Type", "On")), Some(Wish::Setting("Voice Type".into())));
     // Crazy Taxi's protection cannot be taken out of this file, so nothing can be attached.
     assert_eq!(unmet(b"BAC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
+    let OwnSetting { name, default, .. } = own_settings(*b"BAC0", Region::Japan, &chosen(&[])).remove(0);
+    let one = Extras { settings: chosen(&[(&name, &default)]), ..Extras::default() };
+    assert_eq!(unmet(b"BAC0", one), Some(Wish::Setting(name)));
+}
+
+fn chosen(all: &[(&str, &str)]) -> BTreeMap<String, String> {
+    all.iter().map(|&(name, value)| (name.to_owned(), value.to_owned())).collect()
+}
+
+/// The image a game with this serial becomes, and which choices were left out.
+fn made(serial: &[u8; 4], region: Region, settings: &[(&str, &str)]) -> (Vec<u8>, Vec<String>) {
+    let mut file = game(serial, 0x2000);
+    let wanted = Extras { unlock: true, region, settings: chosen(settings), ..Extras::default() };
+    let plan = plan(&identify(&mut file).unwrap(), &wanted).unwrap();
+    let mut out = Vec::new();
+    prepare(file, &plan.request).unwrap().read_to_end(&mut out).unwrap();
+    (out, plan.ignored)
+}
+
+#[test]
+fn a_choice_that_is_not_possible_counts_as_the_default() {
+    let plain = made(b"BBG0", Region::Usa, &[]).0;
+    for (name, value) in [
+        ("Difficulty", "9"),
+        ("Gone", "On"),
+        ("Voice Type", "On"),
+        ("VM Write", "On"),
+        ("Region", "Mars"),
+        ("Unknown", "1"),
+    ] {
+        assert_eq!(made(b"BBG0", Region::Usa, &[(name, value)]), (plain.clone(), vec![name.to_owned()]), "{name}");
+    }
+    let event = made(b"BBG0", Region::Usa, &[("Event", "On")]);
+    assert_ne!(event.0, plain);
+    assert_eq!(made(b"BBG0", Region::Usa, &[("Continue", "Off"), ("Event", "On")]), (event.0, vec!["Continue".into()]));
+    // A game whose settings nobody knows.
+    let plan = plan(
+        &identify(&mut game(b"ABC0", 0x2000)).unwrap(),
+        &Extras { settings: chosen(&[("Difficulty", "3")]), ..Extras::default() },
+    );
+    let plan = plan.unwrap();
+    assert_eq!((plan.request, plan.ignored), (Request::default(), vec!["Difficulty".to_owned()]));
+}
+
+#[test]
+fn every_choice_offered_is_accepted_and_changes_the_image() {
+    for region in Region::ALL {
+        let plain = made(b"BBG0", region, &[]).0;
+        for setting in own_settings(*b"BBG0", region, &chosen(&[])) {
+            assert_eq!(setting.current, setting.default);
+            for choice in &setting.choices {
+                let (image, ignored) = made(b"BBG0", region, &[(&setting.name, choice)]);
+                assert!(ignored.is_empty(), "{setting:?} {choice}");
+                assert_eq!(image == plain, *choice == setting.default, "{setting:?} {choice}");
+            }
+        }
+    }
 }

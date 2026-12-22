@@ -49,30 +49,55 @@ These are what the source does, checked by the judge, and probably not what its 
 14. **Errors in reading.** The source takes any error while looking for attached settings as "there are none"
     (`eeprom_info`, `get_eeprom`). The port does the same for errors about the data, but reports a file that cannot be
     read as `Error::Io`. Not compared: the judge has no failing disk.
+    A canceled send ends preparing this way too: `cabinetd` hands over a file that stops reading.
 15. **Streaming.** `prepare` reads only what its changes need, and `Image` reads the rest as it is sent.
 
 ## Decided by the port's types
 
-16. Python takes any object anywhere and finds out later. The port's functions do not accept a wrong one, so the errors
-    for those have no counterpart: they are the entries of `unreachable.tsv` about types.
+16. Python takes any object anywhere and finds out later, or never. The port's functions do not accept a wrong one, so the
+    errors for those have no counterpart: they are the entries of `unreachable.tsv` about types. Some wrong ones the
+    source accepts without an error (87 steps for each seed of the blind exam, `parity/exam`), and a Rust caller cannot
+    ask for them:
+    - an EEPROM checked against a serial that is not four bytes long (`naomi.eeprom/7`)
+    - defaults that are no bytes (`naomi.eeprom/95`)
+    - bytes where one number belongs, in an EEPROM (`naomi.eeprom/125`)
+    - a number that is no byte: kept in a `FileBytes` and found out when it is read (`arcadeutils.filebytes/33`), or
+      looked for in empty data (`naomi.rom_patch/205`)
+    - a comparison of two different kinds of condition (`settings.settings/669`)
 17. Python prints progress ("Attaching section to a new ROM section..."). The port hands the same lines to a callback as
     `Note`. The judge compares them.
 18. Names inside the message about settings a default depends on come out of a Python set, in an order that changes from
     run to run. The port uses the order written. The judge sorts the names on both sides, in that message only.
 19. Python text can hold half of a UTF-16 pair; Rust text cannot. No such input is tried.
+    **Settings objects are not shared.** In Python two lists can hold the same `Setting`, so reading data with one config
+    also changes a `Settings` made by hand from the same objects (12 cases of the exam, the first `settings.settings/319`). In Rust each list
+    has its own. `Settings::from_config` does leave the values it read in the config it was given, also after an error,
+    and the judge compares that (group `state`).
 20. How odd characters are quoted in messages follows the tables of the Python and Rust versions in the build box. The
     judge compares every character (group `unicode`).
+
+**Errors.** The source's own errors keep their words. Python's own are matched by kind, and some kinds are one in the
+port: `UnicodeDecodeError` and `UnicodeEncodeError` are `Error::Encoding`, `TypeError` and `AttributeError` are
+`Error::Type`, `IndexError` and `KeyError` are told apart only by their text, and whatever the system or a file handle
+raises (`OSError`, `io.UnsupportedOperation`, a `ValueError` about a position before the file) is `Error::Io`.
+The source's private `_patch_rom` raises "ROM file does not appear to be a Naomi netboot ROM!" and "ROM file does not have
+a suitable spot for the patch!". Its two callers catch both and nobody sees them, so the port's private `patch` returns
+`None` for both. What the callers raise is the same.
 
 ## For the coordinator to decide
 
 21. **The settings editor's window is not ported.** `naomi/settings/editor.py` is a program for a text terminal. Its rules
     are ported (`settings/editor.rs`): which settings can be changed, when others hide them, how the selection moves, what
     is saved. Its drawing, mouse handling, tabs and "Write back changes?" dialog are not, because Booty has its own screens.
-    20 items of the inventory are marked "not ported" for this.
+    20 items of the inventory are marked "not ported" for this, and 4 more for the empty stand-in that
+    `naomi/settings/__init__.py` (lines 22-26) uses where the terminal library is not installed.
 22. **Pressing a key on a page with nothing to change** crashes the source (it has no list to look in). In the port nothing
     happens. The judge does not press keys there.
 
 ## Booty's own, on top of the port
+
+`plan`, `takes` and `own_settings` are Booty's too. `plan` leaves out a saved choice that the game does not have or does not
+let be changed as things are, so that it counts as the default; `parity/rom/images` compares such an image with the source's.
 
 `identify` and `prepare` are not in the source. `prepare` is compared with the source's own way of sending a game
 (`netboot/hostutils.py`, `_handle_patches`; groups `send` and `real`) and differs from it on purpose in two ways:

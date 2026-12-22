@@ -45,7 +45,7 @@ fn library() -> Option<(tempfile::TempDir, Library)> {
 
 /// The message the door sends for this game, with the options the library gives.
 fn request(library: &Library, id: i64) -> Game {
-    let page = library.page(&GameKey::Catalog(id)).unwrap().expect("not in the folder");
+    let page = library.page(&GameKey::Catalog(id), Region::Japan).unwrap().expect("not in the folder");
     let system = page.game.system.unwrap();
     Game { id: Some(id), title: page.game.title, system, file: page.files[0].path.clone(), options: page.options }
 }
@@ -111,6 +111,21 @@ fn marvel_vs_capcom_2_arrives_unlocked_even_after_a_broken_connection_and_at_pow
 }
 
 #[test]
+fn settings_the_owner_saved_reach_the_image() {
+    let Some((_folder, library)) = library() else { return };
+    let key = GameKey::Catalog(146);
+    let rows = by_source();
+    let mut own = rows.iter().filter(|row| row.game == 146 && row.options.settings.contains_key("Difficulty"));
+    assert_eq!(own.clone().count(), 3, "one of them with a value there is no more");
+    assert!(own.all(|row| {
+        library.set_options(&key, &row.options).unwrap();
+        let game = request(&library, 146);
+        let mut image = GameFiles.prepare(&game, &known_cabinet(), &Arc::default()).unwrap();
+        game.options == row.options && booty_netdimm::crc(&mut image.open().unwrap()).unwrap() == row.crc
+    }));
+}
+
+#[test]
 fn every_choice_for_every_game_gives_what_the_original_tools_build() {
     let Some((_folder, library)) = library() else { return };
     let rows = by_source();
@@ -128,7 +143,7 @@ fn every_choice_for_every_game_gives_what_the_original_tools_build() {
                     let Some(row) = next.lock().unwrap().next() else { return };
                     let game = Game { options: row.options.clone(), ..request(&library, row.game) };
                     let cabinet = proto::Cabinet { region: row.region, ..known_cabinet() };
-                    let mut image = GameFiles.prepare(&game, &cabinet, &|| false).unwrap();
+                    let mut image = GameFiles.prepare(&game, &cabinet, &Arc::default()).unwrap();
                     assert_eq!(image.size(), row.size, "{} {:?}", row.title, row.options);
                     let mut out = Hashed(Sha1::new());
                     io::copy(&mut image.open().unwrap(), &mut out).unwrap();
@@ -145,15 +160,17 @@ fn every_choice_for_every_game_gives_what_the_original_tools_build() {
 fn the_library_offers_exactly_what_the_service_accepts() {
     let Some((_folder, library)) = library() else { return };
     for game in library.games(&Filter::default()) {
-        let takes = library.page(&game.key).unwrap().unwrap().takes;
+        let takes = library.page(&game.key, Region::Japan).unwrap().unwrap().takes;
         let GameKey::Catalog(id) = game.key else { panic!("{} is not known", game.title) };
         println!("{}: {takes:?}", game.title);
+        assert_eq!(!takes.settings.is_empty(), id == 146, "only Marvel vs. Capcom 2 has a definition");
         for wish in 0..8 {
             let (unlock, free_play, mute_attract) = (wish & 1 != 0, wish & 2 != 0, wish & 4 != 0);
             let offered =
                 (takes.unlock || !unlock) && (takes.free_play || !free_play) && (takes.mute_attract || !mute_attract);
             let options = Options { unlock, free_play, mute_attract, ..Options::default() };
-            let answer = GameFiles.prepare(&Game { options, ..request(&library, id) }, &known_cabinet(), &|| false);
+            let answer =
+                GameFiles.prepare(&Game { options, ..request(&library, id) }, &known_cabinet(), &Arc::default());
             assert_eq!(answer.is_ok(), offered, "{} {wish}", game.title);
             let refusal = matches!(answer.err(), None | Some(Problem::UnlockFailed | Problem::OptionFailed { .. }));
             assert!(refusal, "{} {wish}", game.title);

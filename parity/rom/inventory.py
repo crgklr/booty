@@ -47,6 +47,7 @@ def items(paths, label):
                 if isinstance(child, ast.Raise) and child.exc: out.append((file, at, "error", f"{name}: {ast.unparse(child.exc)}", None))
                 if isinstance(child, ast.Expr) and isinstance(child.value, ast.Call) and ast.unparse(child.value.func) == "print": out.append((file, at, "message", f"{name}: {ast.unparse(child.value)}", None))
                 if not inside_function and isinstance(child, (ast.Assign, ast.AnnAssign)) and child.value is not None:
+                    if ast.unparse(child).startswith("__all__"): continue  # names again, for `import *`
                     for t in child.targets if isinstance(child, ast.Assign) else [child.target]: out.append((file, at, "constant", ".".join([*scope, ast.unparse(t)]), None))
                 walk(child, scope, inside_function)
         walk(tree, [], False)

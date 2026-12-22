@@ -15,15 +15,16 @@ mod reader;
 mod rom_reader;
 
 pub use booty_proto::{Options, System};
+pub use booty_rom::OwnSetting;
 pub use catalog::CatalogError;
 pub use folder::{ScanError, ScanReport, ScanStep};
 pub use letters::{LetterGroup, letter_groups};
 pub use library::{Library, Places};
 pub use matching::MatchedBy;
 pub use model::{
-    Clip, Color, Colors, Crop, Filter, Game, GameFile, GameKey, GamePage, Image, Need, Needs, Picture, Region, Screen,
-    SystemShelf,
+    Clip, Color, Colors, Credit, Crop, Filter, Game, GameFile, GameKey, GamePage, Gave, Highlight, Image, Need, Needs,
+    Picture, Region, Screen, SystemShelf, Takes,
 };
 pub use owner::{Cabinet, OwnerError, OwnerHealth, Play, PlayId, PlayResult};
-pub use reader::{Damage, Inside, ReadInside, ReadProblem, Takes};
+pub use reader::{Damage, FileTakes, Inside, ReadInside, ReadProblem};
 pub use rom_reader::RomReader;

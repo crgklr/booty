@@ -1,7 +1,7 @@
 //! For taking pictures: opens any screen at once. `BOOTY_DEV_SCREEN` holds the screen and what it shows:
 //!
 //! `home[:naomi]` `system:naomi` `list:all[:PAGE]` `list:naomi[:PAGE]` `kinds:naomi` `kind:naomi:Fighting` `wall[:naomi]`
-//! `favorites` `shelf:all:146` `page:146` `options:146` `replace:114` `cabinet` `cancel` `settings:0` `pick` `address`
+//! `favorites` `shelf:all:146` `page:146` `options:146` `options:146:2` `replace:114` `cabinet` `cancel` `settings:0` `pick` `address`
 //! `name` `shutdown` `idle` `setup`
 
 use super::*;
@@ -68,8 +68,9 @@ impl App {
                     self.open_page(n);
                 }
                 if let (Some(door), "options") = (self.door(), parts[0]) {
+                    let sheet = number(2).unwrap_or(1);
                     slint::Timer::single_shot(Duration::from_millis(100), move || {
-                        door.global::<crate::PageView>().invoke_turn();
+                        (0..sheet).for_each(|_| door.global::<crate::PageView>().invoke_turn());
                     });
                 }
             }

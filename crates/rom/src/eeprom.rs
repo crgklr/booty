@@ -367,7 +367,7 @@ impl Part {
 
     pub fn get(&self, eeprom: &Eeprom, index: i64) -> Result<u8> {
         let index = self.index(index, "get")? + self.copies[0];
-        eeprom.data.get(index).copied().ok_or(Error::Index("index"))
+        eeprom.data.get(index).copied().ok_or(Error::Index(if eeprom.from_file { "FileBytes index" } else { "index" }))
     }
 
     pub fn slice(&self, eeprom: &Eeprom, start: Option<i64>, stop: Option<i64>, step: Option<i64>) -> Result<Vec<u8>> {

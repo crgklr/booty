@@ -1,6 +1,7 @@
 //! The real catalog and Craig's own files. Skipped where they are not present.
 
 use booty_library::*;
+use booty_proto::Region::Japan as JAPAN;
 use std::{env, path::PathBuf, time::Instant};
 
 #[test]
@@ -35,7 +36,7 @@ fn craigs_files_identify_themselves_without_their_filenames() {
     let report = library.scan(&RomReader, |step| steps.push(step)).unwrap();
     println!("scanned in {:?}: {report:?}\n{:?}", start.elapsed(), steps.last());
     for game in library.games(&Filter::default()) {
-        let page = library.page(&game.key).unwrap().unwrap();
+        let page = library.page(&game.key, JAPAN).unwrap().unwrap();
         println!(
             "{:?} {} [{} / {}] {:?} clip:{} logo:{} foot:{}",
             page.files[0].matched_by,

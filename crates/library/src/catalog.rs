@@ -2,7 +2,7 @@
 
 use crate::{
     matching::{Evidence, Matcher},
-    model::{Color, Colors, Crop, Need, Needs, Region, Screen},
+    model::{Color, Colors, Credit, Crop, Gave, Highlight, Need, Needs, Region, Screen},
 };
 use booty_proto::System;
 use rusqlite::{
@@ -10,7 +10,7 @@ use rusqlite::{
     types::{Type, ValueRef},
 };
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::{Component, Path, PathBuf},
     time::Duration,
 };
@@ -32,6 +32,7 @@ pub(crate) struct Catalog {
     pub matcher: Matcher,
     /// Best first.
     pub splash: Vec<SplashEntry>,
+    pub credits: Vec<Credit>,
 }
 
 #[derive(Debug)]
@@ -58,6 +59,8 @@ pub(crate) struct Entry {
     pub developer: Option<String>,
     pub publisher: Option<String>,
     pub players: Option<u8>,
+    pub play_style: Option<String>,
+    pub highlight: Option<Highlight>,
     pub modes: Option<String>,
     pub description: Option<String>,
     pub screen: Option<Screen>,
@@ -136,10 +139,11 @@ impl Catalog {
         }
         let mut games = games(&db)?;
         needs(&db, &mut games)?;
+        page_words(&db, &mut games)?;
         media(&db, &mut games)?;
         crops(&db, &mut games)?;
         let matcher = matcher(&db, &games)?;
-        Ok(Self { systems: systems(&db)?, games, matcher, splash: splash(&db)? })
+        Ok(Self { systems: systems(&db)?, games, matcher, splash: splash(&db)?, credits: credits(&db)? })
     }
 
     pub fn system(&self, system: System) -> Option<&SystemEntry> {
@@ -188,6 +192,8 @@ fn games(db: &Connection) -> rusqlite::Result<HashMap<i64, Entry>> {
             developer: r.get(9)?,
             publisher: r.get(10)?,
             players: r.get(11)?,
+            play_style: None,
+            highlight: None,
             modes: r.get(12)?,
             description: r.get(13)?,
             screen: r.get::<_, Option<String>>(14)?.and_then(|s| match s.as_str() {
@@ -216,6 +222,44 @@ fn games(db: &Connection) -> rusqlite::Result<HashMap<i64, Entry>> {
         Ok((r.get(0)?, entry))
     })?;
     rows.collect()
+}
+
+fn page_words(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<()> {
+    let mut query = db.prepare("SELECT game_id, play_style, line FROM page_words")?;
+    let mut rows = query.query([])?;
+    while let Some(r) = rows.next()? {
+        if let Some(game) = games.get_mut(&r.get(0)?) {
+            game.play_style = r.get(1)?;
+            game.highlight = r.get::<_, Option<String>>(2)?.map(Highlight::Line);
+        }
+    }
+    let mut rosters: BTreeMap<i64, BTreeMap<i64, Vec<String>>> = BTreeMap::new();
+    let mut query = db.prepare("SELECT game_id, row, word FROM roster_words ORDER BY game_id, row, position")?;
+    let mut rows = query.query([])?;
+    while let Some(r) = rows.next()? {
+        rosters.entry(r.get(0)?).or_default().entry(r.get(1)?).or_default().push(r.get(2)?);
+    }
+    for (id, roster) in rosters {
+        if let Some(game) = games.get_mut(&id) {
+            game.highlight = Some(Highlight::Roster(roster.into_values().collect()));
+        }
+    }
+    Ok(())
+}
+
+fn credits(db: &Connection) -> rusqlite::Result<Vec<Credit>> {
+    let mut gives = db.prepare("SELECT gave FROM credit_gives WHERE credit=?")?;
+    let mut query = db.prepare("SELECT position, name, url FROM credits ORDER BY position")?;
+    let mut rows = query.query([])?;
+    let mut credits = Vec::new();
+    while let Some(r) = rows.next()? {
+        let position: i64 = r.get(0)?;
+        let mut gave =
+            gives.query_map([position], |g| word(g, 0, Gave::parse))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        gave.sort_unstable();
+        credits.push(Credit { name: r.get(1)?, url: r.get(2)?, gave });
+    }
+    Ok(credits)
 }
 
 fn needs(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<()> {

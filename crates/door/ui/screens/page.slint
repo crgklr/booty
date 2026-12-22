@@ -1,10 +1,13 @@
 import { Theme, Ink, Face } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
 import { Words, Named, Side } from "../parts/words.slint";
-import { Block, Button, BigButton, Choices, Heart } from "../parts/block.slint";
+import { Block, Button, BigButton, Choices, Heart, Stepper } from "../parts/block.slint";
+import { Say } from "../say.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
-export struct OptionRow { label: string, choices: [string], chosen: int }
+// One name of a roster, placed from the card's margin.
+export struct RosterName { name: string, x: length, y: length, size: length, accent: bool }
+export struct OptionRow { label: string, choices: [string], chosen: int, steps: bool }
 
 export global PageView {
     in property <Look> look;
@@ -13,9 +16,15 @@ export global PageView {
     in property <[string]> facts;
     // About the game, already cut to the room there is.
     in property <[string]> about;
+    // Or in its place what stands out: who is in it, or a sentence or three.
+    in property <[RosterName]> roster;
+    in property <[string]> line;
+    in property <length> line-size;
     in property <bool> favorite;
-    // The card shows the game's options.
-    in property <bool> turned;
+    // The sheet of options that is up on the card, or 0 for the game itself.
+    in property <int> sheet;
+    in property <int> sheets;
+    out property <bool> turned: self.sheet > 0;
     // Where the card is as it turns over: 1 facing front, 0 edge on.
     in property <float> face: 1;
     in property <[OptionRow]> options;
@@ -29,6 +38,7 @@ export global PageView {
     callback back;
     callback like;
     callback turn;
+    callback leaf(by: int);
     callback play;
     callback choose(row: int, choice: int);
 }
@@ -46,6 +56,22 @@ component FightCard inherits Rectangle {
     }
     property <length> facts-y: second.y + (second.text == "" ? 0px : second.tall + 14px) + 14px;
     for fact[n] in PageView.facts: Words { x: Theme.margin; y: root.facts-y + n * 38px; text: fact; color: root.words; }
+    for one in PageView.roster: Words {
+        x: Theme.margin + one.x;
+        y: one.y;
+        text: one.name;
+        face: Face.poster;
+        size: one.size;
+        color: one.accent ? PageView.look.accent : root.words;
+    }
+    for line[n] in PageView.line: Words {
+        x: Theme.margin;
+        y: 568px - PageView.line-size * (Theme.cap + (PageView.line.length - 1 - n) * 52 / 44);
+        text: line;
+        face: Face.label;
+        size: PageView.line-size;
+        color: root.words;
+    }
     for line[n] in PageView.about: Words {
         x: Theme.margin;
         y: 568px - 24px * Theme.cap - (PageView.about.length - 1 - n) * 32px;
@@ -57,21 +83,33 @@ component FightCard inherits Rectangle {
 
 component Options inherits Rectangle {
     property <color> words: PageView.look.text-color;
+    property <color> chosen-text: root.words == Theme.white ? PageView.look.field : Theme.white;
     for option[n] in PageView.options: Rectangle {
         x: 0px;
         y: n * 150px;
         width: 480px;
         height: 150px;
         Words { x: Theme.margin; y: 25px - 14px * Theme.cap; text: option.label; color: root.words; }
-        Choices {
+        if option.steps: Stepper {
             y: 50px;
             height: 100px;
             options: option.choices;
             chosen: option.chosen;
             fill: PageView.look.field;
             text-color: root.words;
-            chosen-text: root.words == Theme.white ? PageView.look.field : Theme.white;
+            chosen-text: root.chosen-text;
+            choose(choice) => { PageView.choose(n, choice); }
+        }
+        if !option.steps: Choices {
+            y: 50px;
+            height: 100px;
+            options: option.choices;
+            chosen: option.chosen;
+            fill: PageView.look.field;
+            text-color: root.words;
+            chosen-text: root.chosen-text;
             alternate: false;
+            edge: option.choices.length > 2 ? 12px : Theme.margin;
             size: 40px;
             choose(choice) => { PageView.choose(n, choice); }
         }
@@ -115,7 +153,15 @@ export component Page inherits Rectangle {
                 x: -240px * (1 - PageView.face);
                 width: 480px;
                 if !PageView.turned: FightCard { }
-                if PageView.turned: Options { }
+                if PageView.turned: SwipeGestureHandler {
+                    width: 480px;
+                    height: 600px;
+                    enabled: PageView.sheets > 1;
+                    handle-swipe-left: true;
+                    handle-swipe-right: true;
+                    swiped => { PageView.leaf(self.current-position.x < self.pressed-position.x ? 1 : -1); }
+                    Options { }
+                }
             }
         }
     }
@@ -133,7 +179,7 @@ export component Page inherits Rectangle {
         x: 200px;
         y: root.row-y;
         // A game with no options leaves their place to the heart.
-        width: PageView.options.length > 0 ? 300px : 600px;
+        width: PageView.sheets > 0 ? 300px : 600px;
         height: 200px;
         fill: root.middle;
         text-color: root.look.text-color;
@@ -159,12 +205,15 @@ export component Page inherits Rectangle {
             color: like.now-color;
         }
     }
-    if PageView.options.length > 0: Button {
+    if PageView.sheets > 0: Button {
         x: 500px;
         y: root.row-y;
         width: 300px;
         height: 200px;
-        text: @tr("Options");
+        // With more than one sheet it leads through them, and back.
+        property <bool> leads: PageView.turned && PageView.sheets > 1;
+        text: !self.leads ? @tr("Options") : PageView.sheet < PageView.sheets ? @tr("More") : @tr("Done");
+        under: self.leads ? Say.step(PageView.sheet, PageView.sheets) : "";
         fill: PageView.turned ? root.look.text-color : root.edge;
         text-color: PageView.turned
             ? (root.look.text-color == Theme.white ? root.look.field : Theme.white)

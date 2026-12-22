@@ -45,6 +45,8 @@ struct Lengths {
 /// What every clone of one image has in common.
 struct Shared<H> {
     handle: H,
+    /// The last few kilobytes read, and where they start. A search for settings reads a few bytes at every place.
+    near: (i64, Vec<u8>),
     /// Which 32 KB blocks hold changes. The source shares this between
     /// clones, so one clone can rebuild it without another's changes.
     blocks: BTreeSet<i64>,
@@ -67,13 +69,32 @@ pub struct FileBytes<H> {
 
 pub const BLOCK: i64 = 0x8000;
 
-fn read_up_to<H: Read + Seek>(handle: &mut H, start: i64, length: i64) -> Result<Vec<u8>> {
-    let start =
-        u64::try_from(start).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "position before the file"))?;
-    handle.seek(SeekFrom::Start(start))?;
-    let mut out = Vec::new();
-    handle.by_ref().take(u64::try_from(length).unwrap_or(0)).read_to_end(&mut out)?;
-    Ok(out)
+/// Reads up to this long are kept in memory with what is around them.
+const SHORT: i64 = 512;
+const NEAR: i64 = 0x2000;
+
+impl<H: Read + Seek> Shared<H> {
+    fn read_file(&mut self, start: i64, length: i64) -> Result<Vec<u8>> {
+        let start = u64::try_from(start)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "position before the file"))?;
+        self.handle.seek(SeekFrom::Start(start))?;
+        let mut out = Vec::new();
+        self.handle.by_ref().take(u64::try_from(length).unwrap_or(0)).read_to_end(&mut out)?;
+        Ok(out)
+    }
+
+    /// The file's own bytes, fewer where it ends.
+    fn read_up_to(&mut self, start: i64, length: i64) -> Result<Vec<u8>> {
+        if !(1..=SHORT).contains(&length) || start < 0 {
+            return self.read_file(start, length);
+        }
+        let held = |(from, bytes): &(i64, Vec<u8>)| *from <= start && start + length <= from + bytes.len() as i64;
+        if !held(&self.near) {
+            self.near = (start, self.read_file(start, NEAR)?);
+        }
+        let bytes = &self.near.1[(start - self.near.0) as usize..];
+        Ok(bytes[..bytes.len().min(length as usize)].to_vec())
+    }
 }
 
 impl<H: Read + Seek> FileBytes<H> {
@@ -81,7 +102,13 @@ impl<H: Read + Seek> FileBytes<H> {
         let length = i64::try_from(handle.seek(SeekFrom::End(0))?).map_err(|_| Error::Limit("game file"))?;
         let lengths = Lengths { file: length, original: length, image: length };
         Ok(FileBytes {
-            shared: Arc::new(Mutex::new(Shared { handle, blocks: BTreeSet::new(), writes: 0, written: lengths })),
+            shared: Arc::new(Mutex::new(Shared {
+                handle,
+                near: Default::default(),
+                blocks: BTreeSet::new(),
+                writes: 0,
+                written: lengths,
+            })),
             changes: Changes::default(),
             lengths,
             lowest: None,
@@ -107,7 +134,9 @@ impl<H: Read + Seek> FileBytes<H> {
 
     /// Works on the file itself.
     pub fn with_handle<T>(&self, work: impl FnOnce(&mut H) -> T) -> T {
-        work(&mut self.shared().handle)
+        let mut shared = self.shared();
+        shared.near = Default::default();
+        work(&mut shared.handle)
     }
 
     pub fn len(&self) -> Result<u64> {
@@ -138,6 +167,9 @@ impl<H: Read + Seek> FileBytes<H> {
 
         // Read as the source reads, in the same pieces: `slice` depends on it.
         let piece = (size * 2).max(BLOCK);
+        if let Some(at) = self.near_match(needle, first, last, piece * 3)? {
+            return Ok(Some(at));
+        }
         let mut held_from = first;
         let mut held = self.slice(Some(first), Some(first + piece * 3), None)?;
         for at in first..last {
@@ -159,6 +191,58 @@ impl<H: Read + Seek> FileBytes<H> {
             }
         }
         Ok(None)
+    }
+
+    /// Looks through the first piece of a search a little at a time. A file that repeats what is searched for would
+    /// otherwise have all of the piece read again for every place.
+    fn near_match(&self, needle: &[u8], first: i64, last: i64, piece: i64) -> Result<Option<i64>> {
+        if needle.is_empty() {
+            return Ok(None);
+        }
+        let mut shared = self.fresh()?;
+        let stop = (first + piece).min(self.lengths.image);
+        // Whether changes are seen is decided for the whole piece.
+        let changed = self.notices_changes(&mut shared.blocks, first, stop, 1);
+        let mut reach = needle.len() as i64 * 8;
+        while reach < stop - first {
+            let held = self.view(&mut shared, first, first + reach, changed)?;
+            let found = held.windows(needle.len()).take((last - first) as usize).position(|window| window == needle);
+            if found.is_some() {
+                return Ok(found.map(|at| first + at as i64));
+            }
+            reach *= 8;
+        }
+        Ok(None)
+    }
+
+    /// Finds the first place from `start` up to `last` whose `size` bytes are what `fits` looks for, reading each part
+    /// of the file once: `Ok` with the place, or `Err` with where to go on with [`FileBytes::search`]. That is `start`
+    /// itself when there are changes around, because then only `search` knows what the source would see.
+    pub(crate) fn scan_file(
+        &self,
+        start: i64,
+        last: i64,
+        size: i64,
+        fits: impl Fn(&[u8]) -> bool,
+    ) -> Result<std::result::Result<i64, i64>> {
+        let mut shared = self.fresh()?;
+        let last = last.min(self.lengths.file - size);
+        if start < 0 || start > last || self.changes.any(start, last + size) {
+            return Ok(Err(start));
+        }
+        let mut from = start;
+        while from <= last {
+            let bytes = shared.read_file(from, (last + size - from).min(2 * BLOCK))?;
+            if let Some(at) = bytes.windows(size as usize).position(&fits) {
+                return Ok(Ok(from + at as i64));
+            }
+            let places = bytes.len() as i64 - size + 1;
+            if places <= 0 {
+                break; // the file shrank while it was open
+            }
+            from += places;
+        }
+        Ok(Err(from))
     }
 
     pub fn append(&mut self, bytes: &[u8]) -> Result<()> {
@@ -223,13 +307,13 @@ impl<H: Read + Seek> FileBytes<H> {
         if index >= self.lengths.file {
             return Err(Error::logic(FELL_THROUGH));
         }
-        read_up_to(&mut shared.handle, index, 1)?.first().copied().ok_or(Error::Index("position"))
+        shared.read_up_to(index, 1)?.first().copied().ok_or(Error::Index("FileBytes index"))
     }
 
     fn index(&self, index: i64) -> Result<i64> {
         let index = if index < 0 { self.lengths.image + index } else { index };
         if index >= self.lengths.image {
-            return Err(Error::Index("position"));
+            return Err(Error::Index("FileBytes index"));
         }
         Ok(index)
     }
@@ -285,15 +369,7 @@ impl<H: Read + Seek> FileBytes<H> {
         let changed = self.notices_changes(&mut shared.blocks, start, stop, step);
         if step.abs() == 1 {
             let (from, to) = if step == 1 { (start, stop) } else { (stop + 1, start + 1) };
-            let mut out = if changed && from >= self.lengths.file {
-                Vec::new()
-            } else {
-                read_up_to(&mut shared.handle, from, to - from)?
-            };
-            if changed {
-                out.resize((to - from) as usize, 0);
-                self.changes.lay_over(from, &mut out);
-            }
+            let mut out = self.view(shared, from, to, changed)?;
             if step == -1 {
                 out.reverse();
             }
@@ -306,8 +382,19 @@ impl<H: Read + Seek> FileBytes<H> {
             } else if at >= self.lengths.file {
                 return Err(Error::logic(FELL_THROUGH));
             } else {
-                out.extend(read_up_to(&mut shared.handle, at, 1)?);
+                out.extend(shared.read_up_to(at, 1)?);
             }
+        }
+        Ok(out)
+    }
+
+    /// The bytes from `from` up to `to`, with the changes laid over them or without.
+    fn view(&self, shared: &mut Shared<H>, from: i64, to: i64, changed: bool) -> Result<Vec<u8>> {
+        let mut out =
+            if changed && from >= self.lengths.file { Vec::new() } else { shared.read_up_to(from, to - from)? };
+        if changed {
+            out.resize((to - from) as usize, 0);
+            self.changes.lay_over(from, &mut out);
         }
         Ok(out)
     }
@@ -423,6 +510,7 @@ impl<H: Storage> FileBytes<H> {
         }
         {
             let mut shared = self.shared();
+            shared.near = Default::default();
             self.write_runs(&mut shared.handle)?;
             shared.handle.flush()?;
             shared.blocks.clear();

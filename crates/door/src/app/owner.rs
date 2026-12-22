@@ -6,6 +6,7 @@ use crate::{
     keys::{Address, Name},
     light,
 };
+use booty_library::{Credit, Gave};
 use booty_proto::{Cabinet, Now, PowerOn, Region, Request};
 use std::process::Command;
 
@@ -269,7 +270,23 @@ impl App {
         view.set_damaged(first.map(|title| say.invoke_file_damaged(title.into(), more)).unwrap_or_default());
         let pictures = (0..self.stock.games.len().min(4)).map(|n| self.square(Some(n))).collect();
         put(&view.get_pictures(), pictures, |m| view.set_pictures(m));
+        self.show_credits(&view, &say);
         self.show_arcade(&view);
+    }
+
+    fn show_credits(&self, view: &SettingsView<'_>, say: &Say<'_>) {
+        let all = &self.stock.credits;
+        let join = |gives: &dyn Fn(&Credit) -> bool| {
+            names(all.iter().filter(|c| gives(c)), |a, b| say.invoke_both(a.into(), b.into()).into())
+        };
+        let from = |gave: &[Gave]| join(&|c| gave.iter().any(|g| c.gave.contains(g)));
+        let mut thanks = Vec::new();
+        if !all.is_empty() {
+            thanks.push(say.invoke_tools_by(from(&[Gave::Tools]).into()));
+            thanks.push(say.invoke_art_from(from(&[Gave::Words, Gave::Pictures]).into(), from(&[Gave::Video]).into()));
+        }
+        view.set_thanks(model(thanks));
+        view.set_facts_from(join(&|c| c.gave == [Gave::Facts]).into());
     }
 
     /// A game's square picture, or else the arcade.
@@ -393,11 +410,34 @@ impl App {
     }
 }
 
+/// "MAME, Flycast and Dolphin". `both` joins the last two in the owner's language.
+fn names<'a>(given: impl Iterator<Item = &'a Credit>, both: impl Fn(&str, &str) -> String) -> String {
+    let given: Vec<&str> = given.map(|credit| credit.name.as_str()).collect();
+    match given.split_last() {
+        None => String::new(),
+        Some((last, [])) => (*last).into(),
+        Some((last, before)) => both(&before.join(", "), last),
+    }
+}
+
 fn size(say: &Say<'_>, bytes: u64) -> SharedString {
     let tenths = bytes / 100_000_000;
     match tenths {
         0..=9 => say.invoke_megabytes((bytes / 1_000_000) as i32),
         10..=99 => say.invoke_gigabytes(slint::format!("{}.{}", tenths / 10, tenths % 10)),
         _ => say.invoke_gigabytes(slint::format!("{}", tenths / 10)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_joined_as_in_a_sentence() {
+        let credit = |name: &str| Credit { name: name.into(), url: None, gave: vec![Gave::Facts] };
+        let all = [credit("MAME"), credit("Flycast"), credit("Dolphin")];
+        let join = |n: usize| names(all[..n].iter(), |a, b| format!("{a} and {b}"));
+        assert_eq!([join(0), join(1), join(2), join(3)], ["", "MAME", "MAME and Flycast", "MAME, Flycast and Dolphin"]);
     }
 }

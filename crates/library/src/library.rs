@@ -3,12 +3,15 @@
 use crate::{
     catalog::{Catalog, CatalogError, ClipPart, CropEntry, CropUse, Entry, Media, MediaKind, SplashEntry},
     folder::{self, Found, ScanError, ScanReport, ScanStep},
-    model::{Clip, Colors, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf},
+    model::{
+        Clip, Colors, Credit, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf, Takes,
+    },
     names,
     owner::{Cabinet, Contents, FileFacts, Owner, OwnerError, OwnerHealth, Play, PlayId, PlayResult},
-    reader::{ReadInside, Takes},
+    reader::{FileTakes, ReadInside},
 };
-use booty_proto::{Options, System};
+use booty_proto::{Options, Region, System};
+use booty_rom::OwnSetting;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     env, io,
@@ -166,13 +169,13 @@ impl Library {
     fn put_on_shelf(&self, known: &Known) {
         let mut games: BTreeMap<GameKey, (Option<System>, Vec<GameFile>)> = BTreeMap::new();
         for ((file, facts), (key, by)) in known.iter().zip(folder::identify_all(&self.catalog, known)) {
-            let (system, damage, takes) = match &facts.contents {
-                Contents::Sound(inside) => (inside.system, None, inside.takes),
-                Contents::Damaged(damage) => (None, Some(damage.clone()), Takes::default()),
+            let (system, damage, takes, serial) = match &facts.contents {
+                Contents::Sound(inside) => (inside.system, None, inside.takes, inside.serial.clone()),
+                Contents::Damaged(damage) => (None, Some(damage.clone()), FileTakes::default(), None),
             };
             let (game_system, files) = games.entry(key).or_default();
             *game_system = game_system.or(system);
-            files.push(GameFile { path: file.path.clone(), size: file.size, matched_by: by, damage, takes });
+            files.push(GameFile { path: file.path.clone(), size: file.size, matched_by: by, damage, takes, serial });
         }
         let mut shelf: Vec<Installed> = games
             .into_iter()
@@ -323,15 +326,22 @@ impl Library {
         genres
     }
 
-    /// `None` when the game is not installed.
-    pub fn page(&self, key: &GameKey) -> Result<Option<GamePage>, OwnerError> {
+    /// `None` when the game is not installed. `region` is what the cabinet is set to: some settings depend on it.
+    pub fn page(&self, key: &GameKey, region: Region) -> Result<Option<GamePage>, OwnerError> {
         let shelf = self.shelf();
         let Some(installed) = shelf.iter().find(|i| i.game.key == *key) else { return Ok(None) };
         let options = self.options(key)?;
+        let takes = installed.files[0].takes;
         let owned = self.owner();
         let mut page = GamePage {
             game: owned.mark(&installed.game),
             files: installed.files.clone(),
+            takes: Takes {
+                unlock: takes.unlock,
+                free_play: takes.free_play,
+                mute_attract: takes.mute_attract,
+                settings: self.own_settings(key, &options, region),
+            },
             options,
             plays: owned.data.play_count(key)?,
             version: None,
@@ -339,6 +349,8 @@ impl Library {
             needs: Needs::default(),
             publisher: None,
             players: None,
+            play_style: None,
+            highlight: None,
             modes: None,
             release_date: None,
             description: None,
@@ -347,7 +359,6 @@ impl Library {
             flyer: None,
             title_screen: None,
             gallery: Vec::new(),
-            takes: self.takes(key),
         };
         if let GameKey::Catalog(id) = key {
             let entry = &self.catalog.games[id];
@@ -357,6 +368,8 @@ impl Library {
             page.needs = entry.needs.clone();
             page.publisher = entry.publisher.clone();
             page.players = entry.players;
+            page.play_style = entry.play_style.clone();
+            page.highlight = entry.highlight.clone();
             page.modes = entry.modes.clone();
             page.release_date = entry.release_date.clone();
             page.description = entry.description.clone();
@@ -395,6 +408,11 @@ impl Library {
         entries.filter_map(picture).take(most).collect()
     }
 
+    /// Who gave the text, facts, pictures, video and tools, most important first.
+    pub fn credits(&self) -> Vec<Credit> {
+        self.catalog.credits.clone()
+    }
+
     // ---- favorites
 
     /// Installed favorites in the owner's order.
@@ -430,6 +448,18 @@ impl Library {
 
     // ---- options, history, cabinets, settings
 
+    /// The game's own settings to offer once `options` are chosen. One choice can open or close another, so ask again
+    /// after each. A choice goes into [`Options::settings`]. One that is not possible any more counts as the default,
+    /// here and when the game is sent, and comes back into force when it is possible again.
+    pub fn own_settings(&self, key: &GameKey, options: &Options, region: Region) -> Vec<OwnSetting> {
+        let shelf = self.shelf();
+        let file = shelf.iter().find(|i| i.game.key == *key).map(|i| &i.files[0]).filter(|file| file.takes.settings);
+        let serial = file.and_then(|file| file.serial.as_ref()?.as_bytes().try_into().ok());
+        // Both crates list the regions as the cabinet numbers them.
+        let region = booty_rom::header::Region::ALL[region as usize];
+        serial.map(|serial| booty_rom::own_settings(serial, region, &options.settings)).unwrap_or_default()
+    }
+
     /// The game's options. Until the owner changes it, unlock is on, or whatever the setting `auto_unlock` says.
     /// Nothing is on that the file cannot be given: the service would refuse to send it.
     pub fn options(&self, key: &GameKey) -> Result<Options, OwnerError> {
@@ -451,6 +481,9 @@ impl Library {
         options.unlock &= takes.unlock;
         options.free_play &= takes.free_play;
         options.mute_attract &= takes.mute_attract;
+        if !takes.settings {
+            options.settings.clear();
+        }
         Ok(options)
     }
 
@@ -520,8 +553,8 @@ impl Library {
     // ---- inside
 
     /// What the file to send can be given. Not to be called while holding [`Library::owner`].
-    fn takes(&self, key: &GameKey) -> Takes {
-        self.shelf().iter().find(|i| i.game.key == *key).map_or(Takes::default(), |i| i.files[0].takes)
+    fn takes(&self, key: &GameKey) -> FileTakes {
+        self.shelf().iter().find(|i| i.game.key == *key).map_or(FileTakes::default(), |i| i.files[0].takes)
     }
 
     /// A panic elsewhere while holding this cannot leave it half changed: every change is one transaction.

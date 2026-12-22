@@ -19,7 +19,7 @@ arcadeutils/filebytes.py:217:next	the source checking its own work; nothing it c
 arcadeutils/filebytes.py:218	the source checking its own work; nothing it can be given gets here
 arcadeutils/filebytes.py:336:next	every place past the end of the file has a change laid over it; a slice with a step can get here, one position cannot
 arcadeutils/filebytes.py:337	every place past the end of the file has a change laid over it; a slice with a step can get here, one position cannot
-arcadeutils/filebytes.py:357:jump	the lowest and highest change are always set together
+arcadeutils/filebytes.py:357:jump	the first test, that there is no highest change: the lowest and highest are always set together, and line 355 has just found a lowest
 naomi/eeprom.py:53:jump	needs an object of a type the port's functions do not take
 naomi/eeprom.py:92:jump	needs an object of a type the port's functions do not take
 naomi/eeprom.py:95:next	needs an object of a type the port's functions do not take
@@ -53,13 +53,13 @@ naomi/eeprom.py:468	needs an object of a type the port's functions do not take
 naomi/eeprom.py:492	needs an object of a type the port's functions do not take
 naomi/eeprom.py:520	needs an object of a type the port's functions do not take
 naomi/eeprom.py:533	needs an object of a type the port's functions do not take
-naomi/eeprom.py:365:next	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:365:next	needs an object of a type the port's functions do not take: bytes where one number belongs (`eeprom[50] = b""`) make the EEPROM shorter
 naomi/eeprom.py:410:next	the source checking its own work; nothing it can be given gets here
-naomi/eeprom.py:494:next	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:494:next	needs an object of a type the port's functions do not take: bytes where one number belongs (`eeprom[50] = b""`)
 naomi/eeprom.py:535:next	the source checking its own work; nothing it can be given gets here
-naomi/eeprom.py:366	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:366	needs an object of a type the port's functions do not take: bytes where one number belongs (`eeprom[50] = b""`) make the EEPROM shorter
 naomi/eeprom.py:411	the source checking its own work; nothing it can be given gets here
-naomi/eeprom.py:495	the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:495	needs an object of a type the port's functions do not take: bytes where one number belongs (`eeprom[50] = b""`)
 naomi/eeprom.py:536	the source checking its own work; nothing it can be given gets here
 naomi/generic_patch.py:38:next	needs an object of a type the port's functions do not take
 naomi/generic_patch.py:49:jump	needs an object of a type the port's functions do not take
@@ -94,10 +94,10 @@ naomi/rom_patch.py:208	needs an object of a type the port's functions do not tak
 naomi/rom_patch.py:282	needs an object of a type the port's functions do not take
 naomi/rom_patch.py:336	needs an object of a type the port's functions do not take
 naomi/rom_patch.py:374	needs an object of a type the port's functions do not take
-naomi/rom_patch.py:146:jump	the loop's second test: a marker is four bytes long, so the place after its first byte is still before the end
+naomi/rom_patch.py:146:jump	the test of `while start < end` after a place that was no settings block: four bytes were found before the end, so the place after the first of them is before it too
 naomi/rom_patch.py:429:jump	only the caught kind of error can happen inside this try
 naomi/rom_patch.py:458:jump	only the caught kind of error can happen inside this try
-naomi/rom_patch.py:475:jump	validate, just before, has already compared the first copy's serial
+naomi/rom_patch.py:475:jump	the first test, the serial at bytes 3 to 7: validate, just before, has already compared that one
 naomi/settings/editor.py:36:jump	part of the terminal window, which is not ported
 naomi/settings/editor.py:36:next	part of the terminal window, which is not ported
 naomi/settings/editor.py:174:jump	part of the terminal window, which is not ported
@@ -148,7 +148,7 @@ settings/settings.py:617:next	the source checking its own work; nothing it can b
 settings/settings.py:591	the source checking its own work; nothing it can be given gets here
 settings/settings.py:618	the source checking its own work; nothing it can be given gets here
 settings/settings.py:623:jump	lengths other than 1, 2 and 4 were refused just before
-settings/settings.py:826:next	half-byte contains byte, so the test before it already said yes
+settings/settings.py:826:next	the third test, for "half-byte": it contains "byte", so the first test already said yes
 settings/settings.py:836:jump	the word was found in this piece, and what stands before the space has to be a number
 settings/settings.py:839	the word was found in this piece, and what stands before the space has to be a number
 settings/settings.py:1054:jump	the directive was matched as before or after when it was read

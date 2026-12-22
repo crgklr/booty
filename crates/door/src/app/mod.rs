@@ -8,6 +8,7 @@ mod home;
 mod jump;
 mod lists;
 mod loading;
+mod options;
 mod owner;
 mod page;
 mod rest;

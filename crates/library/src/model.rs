@@ -2,9 +2,10 @@
 
 use crate::{
     matching::MatchedBy,
-    reader::{Damage, Takes},
+    reader::{Damage, FileTakes},
 };
 use booty_proto::{Options, System};
+use booty_rom::OwnSetting;
 use std::{fmt, path::PathBuf, time::Duration};
 
 /// Names a game for good, in the owner's data too. A file the catalog does not know goes by its filename.
@@ -150,6 +151,16 @@ pub struct Game {
     pub special: bool,
 }
 
+/// The options to offer for a game, and no others.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Takes {
+    pub unlock: bool,
+    pub free_play: bool,
+    pub mute_attract: bool,
+    /// The game's own settings that can be changed as things are, in the order of its definition file.
+    pub settings: Vec<OwnSetting>,
+}
+
 /// Everything about one installed game.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GamePage {
@@ -161,6 +172,10 @@ pub struct GamePage {
     pub needs: Needs,
     pub publisher: Option<String>,
     pub players: Option<u8>,
+    /// How it is played: `3 on 3 tag`. Show it instead of `players`.
+    pub play_style: Option<String>,
+    /// Hand-written, for a few games.
+    pub highlight: Option<Highlight>,
     pub modes: Option<String>,
     pub release_date: Option<String>,
     pub description: Option<String>,
@@ -177,6 +192,50 @@ pub struct GamePage {
     pub takes: Takes,
     /// Times it was sent and loaded.
     pub plays: u32,
+}
+
+/// What stands out about a game.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Highlight {
+    /// Who is in it, in capitals, in the rows the design breaks them into.
+    Roster(Vec<Vec<String>>),
+    /// One sentence.
+    Line(String),
+}
+
+/// Someone to thank on the About page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Credit {
+    pub name: String,
+    pub url: Option<String>,
+    /// In the order of [`Gave`].
+    pub gave: Vec<Gave>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Gave {
+    /// Descriptions.
+    Words,
+    /// Years, makers, controls, and what files are recognized by.
+    Facts,
+    Pictures,
+    Video,
+    /// Code that Booty is built on.
+    Tools,
+}
+
+impl Gave {
+    /// The words of `credit_gives` in the catalog.
+    pub(crate) fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "words" => Self::Words,
+            "facts" => Self::Facts,
+            "pictures" => Self::Pictures,
+            "video" => Self::Video,
+            "tools" => Self::Tools,
+            _ => return None,
+        })
+    }
 }
 
 /// What a game asks of the cabinet. All empty for a file the catalog does not know.
@@ -268,7 +327,9 @@ pub struct GameFile {
     pub size: u64,
     pub matched_by: MatchedBy,
     pub damage: Option<Damage>,
-    pub takes: Takes,
+    pub takes: FileTakes,
+    /// The four-character code in the file.
+    pub serial: Option<String>,
 }
 
 /// A system with at least one installed game.

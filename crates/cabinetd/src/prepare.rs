@@ -1,20 +1,24 @@
 //! Where a game becomes the bytes that are sent. The service knows only these traits; unlocks, patches and
 //! settings live behind them.
 
-use booty_proto::{Cabinet, FailedOption, Game, Problem, Region};
+use booty_proto::{Cabinet, FailedOption, Game, Problem};
 use booty_rom::{Extras, PrepareError, Wish, header};
 use std::{
     fs::{self, File},
-    io::{self, Read, Seek},
+    io::{self, Read, Seek, SeekFrom},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 pub trait Prepare: Send + Sync {
     /// A quick look before anything starts: the size of the file, or why it cannot be sent.
     fn look(&self, game: &Game) -> Result<u64, Problem>;
 
-    /// Apply everything `game` asks for, for this cabinet. Never changes the file. Checks `canceled` now and then, and when it says
-    /// yes may return any error.
-    fn prepare(&self, game: &Game, cabinet: &Cabinet, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem>;
+    /// Apply everything `game` asks for, for this cabinet. Never changes the file. Stops soon after `canceled` becomes
+    /// true, and may then return any error.
+    fn prepare(&self, game: &Game, cabinet: &Cabinet, canceled: &Arc<AtomicBool>) -> Result<Box<dyn Image>, Problem>;
 }
 
 /// A game ready to send.
@@ -51,23 +55,25 @@ impl Prepare for GameFiles {
         GameFiles::open(game).map(|(_, size)| size)
     }
 
-    fn prepare(&self, game: &Game, cabinet: &Cabinet, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
-        let (mut file, _) = GameFiles::open(game)?;
+    fn prepare(&self, game: &Game, cabinet: &Cabinet, canceled: &Arc<AtomicBool>) -> Result<Box<dyn Image>, Problem> {
+        let (file, _) = GameFiles::open(game)?;
+        let mut file = Watched { file, canceled: canceled.clone() };
         let label = booty_rom::identify(&mut file).map_err(|error| file_problem(&error))?;
         let options = &game.options;
         let wanted = Extras {
             unlock: options.unlock,
             free_play: options.free_play,
             mute: options.mute_attract,
-            region: region(cabinet.region),
+            // Both crates list the regions as the cabinet numbers them.
+            region: header::Region::ALL[cabinet.region as usize],
             settings: options.settings.clone(),
         };
         let plan = booty_rom::plan(&label, &wanted).map_err(|error| {
             log::warn!("{:?}: {error}", game.title);
             Problem::UnlockFailed
         })?;
-        if canceled() {
-            return Err(Problem::Other { detail: "canceled".into() });
+        for name in &plan.ignored {
+            log::warn!("{:?}: the choice for {name:?} is left out, the game does not take it", game.title);
         }
         let image = booty_rom::prepare(file, &plan.request).map_err(|error| {
             log::warn!("{:?}: {error}", game.title);
@@ -90,17 +96,29 @@ impl Prepare for GameFiles {
     }
 }
 
-fn region(region: Region) -> header::Region {
-    match region {
-        Region::Japan => header::Region::Japan,
-        Region::Usa => header::Region::Usa,
-        Region::Export => header::Region::Export,
-        Region::Korea => header::Region::Korea,
-        Region::Australia => header::Region::Australia,
+/// A file that can no longer be read once the send is canceled. Looking for a place for the settings can take long in a
+/// file made to waste time, and all of that is reading.
+struct Watched {
+    file: File,
+    canceled: Arc<AtomicBool>,
+}
+
+impl Read for Watched {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if self.canceled.load(Ordering::Relaxed) {
+            return Err(io::Error::other("canceled"));
+        }
+        self.file.read(out)
     }
 }
 
-impl Image for booty_rom::Image<File> {
+impl Seek for Watched {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.file.seek(to)
+    }
+}
+
+impl Image for booty_rom::Image<Watched> {
     fn size(&self) -> u64 {
         self.len()
     }
