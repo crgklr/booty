@@ -6,6 +6,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=exec
+# GStreamer looks for the video decoder once, when the door starts, so the decoder must be there by then.
+ExecStartPre=-/usr/bin/udevadm settle --timeout=5
 ExecStartPre=-/usr/bin/cp /usr/lib/booty/gstreamer.registry /run/booty-door/gstreamer.registry
 ExecStart=/opt/booty/bin/booty-door
 Restart=always

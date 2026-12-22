@@ -18,6 +18,7 @@ grep -a -o 'CHECK [Fa].*' $log | sort -u | sed 's/^/        /'
 grep -aq 'CHECK FAILED' $log && fail "the stand-ins could not do something, or could do too much" || ok "$(grep -ac 'CHECK ok' $log) permission checks"
 [ "$(pi 'sha256sum "/games/Games/A game.bin"' | cut -d' ' -f1)" = "$(sha256sum $work/game.bin | cut -d' ' -f1)" ] && ok "the Pi's kernel reads a game copied on a computer" || fail "game differs"
 pi 'cat /run/booty/card.json; findmnt -no SOURCE,FSTYPE,OPTIONS / /data /games; for m in / /data /games; do findmnt -no TARGET,SOURCE,FSTYPE,OPTIONS $m; done; df -h /data /games; busybox ip addr | grep "inet\|state"; busybox ip route; busybox netstat -lntu; free -m; grep mmc /proc/partitions' | sed 's/^/        /'
+[ "$(pi "grep -cE '^ *[0-9]+ (drm|input|video4linux|media|dma_heap|i2c|alsa)\$' /proc/devices")" = 7 ] && ok "every kind of device the door may use is known" || fail "some kinds of device are unknown: $(pi 'cat /proc/devices')"
 pi 'systemctl --failed --no-legend' >/tmp/failed
 [ -s /tmp/failed ] && { fail "services failed"; cat /tmp/failed; } || ok "no service failed"
 pi 'touch /etc/x /games/x' 2>/dev/null && fail "the system or BOOTY can be written" || ok "system and BOOTY are read-only"
