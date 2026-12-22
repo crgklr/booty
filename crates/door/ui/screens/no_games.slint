@@ -3,7 +3,7 @@ import { Stage, Kind } from "../stage.slint";
 import { Poster, Paragraph } from "../parts/words.slint";
 import { Booty, Button, BigButton, Block } from "../parts/block.slint";
 
-// Geese laughs at an empty cabinet. His two pictures hold one pixel for each of his own, 180 ms each, and are drawn twelve
+// Geese laughs at an empty cabinet. His two pictures hold one pixel for each of his own, 180 ms each, and are drawn eleven
 // times that size. Nothing is ever drawn on top of him.
 export component Geese inherits Rectangle {
     in property <[string]> lines;
@@ -28,10 +28,10 @@ export component Geese inherits Rectangle {
         Poster { x: Theme.margin; y: 672px; lines: [@tr("SOMETHING"), @tr("ISN’T RIGHT")]; room: 300px; gap: 16px; }
     }
     for picture[n] in [@image-url("../../assets/geese/1.png"), @image-url("../../assets/geese/2.png")]: Image {
-        x: 372px + 500px * root.away;
-        y: 92px;
-        width: 75 * 12px;
-        height: 123 * 12px;
+        x: 394px + 500px * root.away;
+        y: 60px;
+        width: 75 * 11px;
+        height: 123 * 11px;
         source: picture;
         image-rendering: pixelated;
         visible: (n == 1) == root.second;
