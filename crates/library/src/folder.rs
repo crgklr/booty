@@ -10,6 +10,7 @@ use crate::{
 };
 use sha1::{Digest, Sha1};
 use std::{
+    collections::HashMap,
     fs::{self, File, Metadata},
     io::{self, Read},
     path::{Path, PathBuf},
@@ -153,8 +154,30 @@ pub(crate) fn identify(catalog: &Catalog, file: &Found, facts: &FileFacts) -> (G
     }
     match found.game.filter(|id| catalog.games.contains_key(id)) {
         Some(id) => (GameKey::Catalog(id), found),
-        None => (GameKey::File(filename), Match { by: MatchedBy::Nothing, ..found }),
+        None => (GameKey::File(filename), Match { by: MatchedBy::Nothing, others: Vec::new(), ..found }),
     }
+}
+
+/// [`identify`] for the whole folder. When a file could be any of several versions and its best guess is already there as another file,
+/// it takes the next version instead, so both can be played.
+pub(crate) fn identify_all(catalog: &Catalog, known: &[(Found, FileFacts)]) -> Vec<(GameKey, MatchedBy)> {
+    let found: Vec<_> = known.iter().map(|(file, facts)| identify(catalog, file, facts)).collect();
+    let mut taken: HashMap<GameKey, usize> = HashMap::new();
+    for (n, (key, _)) in found.iter().enumerate().filter(|(_, (_, m))| m.others.is_empty()) {
+        taken.entry(key.clone()).or_insert(n);
+    }
+    let copy = |a: usize, b: usize| {
+        let (a, b) = (&known[a].1, &known[b].1);
+        a.size == b.size && (a.sha1.is_none() || b.sha1.is_none() || a.sha1 == b.sha1)
+    };
+    let choose = |(n, (guess, Match { by, others, .. })): (usize, (GameKey, Match))| {
+        let versions = std::iter::once(guess.clone()).chain(others.into_iter().map(GameKey::Catalog));
+        let free = |key: &GameKey| taken.get(key).is_none_or(|&other| other == n || copy(n, other));
+        let key = versions.into_iter().find(free).unwrap_or(guess);
+        taken.entry(key.clone()).or_insert(n);
+        (key, by)
+    };
+    found.into_iter().enumerate().map(choose).collect()
 }
 
 /// The title of a file nobody knows.

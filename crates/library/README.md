@@ -14,7 +14,10 @@ library.scan_in_background(reader, on_step, on_done)?;
 
 - The shelf is empty until the first scan. `ScanStep::Reading` counts new and changed files, `ScanStep::Ready` means the shelf is usable, and `ScanStep::Fingerprints` may follow. When the scan is done, ask for the shelf again: a fingerprint can change which version a file is.
 - Unchanged files (same path, size and modified time) are not opened again.
-- Order of clues: title inside, corrections, fingerprint when versions share a title, filename, and otherwise an unknown game under its filename.
+- Order of clues: titles inside (every region's, and the original game's in a conversion), corrections, fingerprint when versions share a title, serial, file size, filename, and otherwise an unknown game under its filename.
+- A title or serial that only one source gives loses to a filename the catalog knows.
+- When nothing tells two versions apart, the likelier one is taken. If a different second file has the same clues, it becomes the other version, so both can be played.
+- `ReadInside` must give all eight region titles and the serial. `ABC0` may be passed on; the catalog ignores it.
 - `ScanReport` lists unknown, damaged, doubled and skipped files. `Err(ScanError)` means the folder could not be read, and the shelf stays as it was.
 - A scan also checks which media files are there. Scan again after adding art.
 
@@ -41,7 +44,9 @@ library.scan_in_background(reader, on_step, on_done)?;
 - `Game::system` is `None` only for an unknown file that does not say what it is for. Such a game is in the full list and in no system.
 - `foot` is 96 wide by 200 high. A narrower spine keeps the height and takes the middle. When it is `None`, use `SystemShelf::foot` or `square` on the system's painting.
 - Crops are fractions of the picture's width and height.
-- `SystemShelf::art` is in the media folder. If the door carries its own copy of Craig's paintings, the crops fit that copy too.
+- Craig's paintings are not media files: the door carries them, named by `SystemShelf::slug`. The crops are fractions of the whole painting.
+- `GamePage::needs` says what a game asks of the cabinet: `controls` in words, `fit` as `Need`s, `memory_mb`, `runs_on`, `refused_by`, and `note`, a sentence to show. `Game::special` marks a game no normal cabinet can be fitted for; its `note` says why.
+- `GamePage::version` tells versions of one game apart (`Export`, `512 MB`), and `version_of` names the main one. Both are games of their own.
 - `Game::damaged` means every file of that game is damaged. `GamePage::files[0]` is the file to send.
 - `GamePage::has_unlock` says an unlock is known for the game. Whether it fits this file is for `crates/rom` to say.
 - A play left at `Sending` was cut off, or is still going.
@@ -49,6 +54,6 @@ library.scan_in_background(reader, on_step, on_done)?;
 
 ## Files
 
-- `catalog.sql` is the catalog's schema. `booty-next/tools/build_db.py` builds the catalog from it. Version 2.
+- `catalog.sql` is the catalog's schema. `booty-next/tools/build_db.py` builds the catalog from it. Version 3.
 - `migrations/N.sql` bring `owner.db` up one version at a time. Never edit one that has shipped.
 - `owner.db` is in WAL mode with full sync. Each good start keeps `owner.backup.db`. A damaged database is renamed to `owner.damaged-N.db`, never deleted, and the copy takes its place. If nothing can be saved, Booty runs from memory and `owner_health()` says `NotSaving`.

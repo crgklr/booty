@@ -3,8 +3,7 @@
 use crate::{
     catalog::{Catalog, CatalogError, CropEntry, CropUse, Entry, Media, MediaKind},
     folder::{self, Found, ScanError, ScanReport, ScanStep},
-    matching::Match,
-    model::{Clip, Colors, Filter, Game, GameFile, GameKey, GamePage, Image, Picture, SystemShelf},
+    model::{Clip, Colors, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf},
     names,
     owner::{Cabinet, Contents, FileFacts, Owner, OwnerError, OwnerHealth, Play, PlayId, PlayResult},
     reader::{Inside, ReadInside},
@@ -165,8 +164,7 @@ impl Library {
 
     fn put_on_shelf(&self, known: &Known) {
         let mut games: BTreeMap<GameKey, (Option<System>, Vec<GameFile>)> = BTreeMap::new();
-        for (file, facts) in known {
-            let (key, Match { by, .. }) = folder::identify(&self.catalog, file, facts);
+        for ((file, facts), (key, by)) in known.iter().zip(folder::identify_all(&self.catalog, known)) {
             let (system, damage) = match &facts.contents {
                 Contents::Sound(Inside { system, .. }) => (*system, None),
                 Contents::Damaged(damage) => (None, Some(damage.clone())),
@@ -211,6 +209,7 @@ impl Library {
             clip: entry.media.iter().filter(|m| m.kind == MediaKind::Gameplay).find_map(|m| self.clip(m)),
             favorite: false,
             damaged,
+            special: entry.special,
         };
         Installed { game, sort_title: entry.sort_title.clone(), files }
     }
@@ -244,6 +243,7 @@ impl Library {
             clip: None,
             favorite: false,
             damaged,
+            special: false,
         };
         Installed { game, sort_title, files }
     }
@@ -281,12 +281,10 @@ impl Library {
             let years = || games.iter().filter_map(|g| g.year);
             (!games.is_empty()).then(|| SystemShelf {
                 system: entry.system,
+                slug: entry.slug.clone(),
                 name: entry.name.clone(),
                 description: entry.description.clone(),
                 colors: entry.colors,
-                art: entry.art.as_ref().and_then(|(path, width, height)| {
-                    Some(Image { path: self.there(path)?, width: *width, height: *height })
-                }),
                 foot: entry.foot,
                 square: entry.square,
                 games: games.len(),
@@ -333,6 +331,9 @@ impl Library {
             files: installed.files.clone(),
             options,
             plays: owned.data.play_count(key)?,
+            version: None,
+            version_of: None,
+            needs: Needs::default(),
             publisher: None,
             players: None,
             modes: None,
@@ -348,6 +349,9 @@ impl Library {
         if let GameKey::Catalog(id) = key {
             let entry = &self.catalog.games[id];
             let images = |kind| entry.media.iter().filter(move |m| m.kind == kind).filter_map(|m| self.image(m));
+            page.version = entry.version.clone();
+            page.version_of = entry.version_of.map(GameKey::Catalog);
+            page.needs = entry.needs.clone();
             page.publisher = entry.publisher.clone();
             page.players = entry.players;
             page.modes = entry.modes.clone();

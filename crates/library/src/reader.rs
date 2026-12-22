@@ -12,8 +12,11 @@ pub trait ReadInside: Send + Sync {
 /// A file that is sound but says nothing is `Inside::default()`, not a problem: its filename may still be known.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Inside {
-    /// Titles in the order to trust them, as written in the file: the one at the front, then the original game's in a conversion.
+    /// Every title in the file, as written there and in this order: all eight regions' at the front, then the original game's in a conversion.
+    /// Lists give one region's title only, so leaving the others out can make a known game unknown.
     pub titles: Vec<String>,
+    /// The four-character code in the file. Placeholders such as `ABC0` may be passed on: the catalog does not list them.
+    pub serial: Option<String>,
     /// The system the file is made for, when it says so. Used only for games the catalog does not know.
     pub system: Option<System>,
 }

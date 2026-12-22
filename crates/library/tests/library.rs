@@ -29,7 +29,8 @@ impl ReadInside for Lines {
             return Err(std::io::Error::other("card").into());
         }
         let system = text.contains("NAOMI2").then_some(System::Naomi2);
-        Ok(Inside { titles: text.lines().map(str::to_string).collect(), system })
+        let serial = text.lines().find_map(|line| line.strip_prefix("SERIAL ")).map(str::to_string);
+        Ok(Inside { titles: text.lines().map(str::to_string).collect(), serial, system })
     }
 }
 
@@ -44,9 +45,9 @@ fn catalog(path: &Path) {
         Sha1::digest(TWO).iter().map(|b| format!("{b:02x}")).collect()
     };
     db.execute_batch(&format!(
-        "INSERT INTO systems VALUES(1,'naomi','NAOMI',1,'About NAOMI','media/systems/naomi.jpg',1536,1024,'#F26B3A','#141014','#141014','#FFFFFF'),
-                                   (2,'naomi2','NAOMI 2',2,NULL,NULL,1,1,'#4A2FC4','#FFFFFF','#FFD500','#141014'),
-                                   (3,'triforce','Triforce',3,NULL,NULL,1,1,'#1C66B8','#FFFFFF','#F2C230','#141014');
+        "INSERT INTO systems VALUES(1,'naomi','NAOMI',1,'About NAOMI','#F26B3A','#141014','#141014','#FFFFFF'),
+                                   (2,'naomi2','NAOMI 2',2,NULL,'#4A2FC4','#FFFFFF','#FFD500','#141014'),
+                                   (3,'triforce','Triforce',3,NULL,'#1C66B8','#FFFFFF','#F2C230','#141014');
          INSERT INTO system_crops SELECT id,'foot',0,0,0.5,1 FROM systems UNION ALL SELECT id,'square',0,0,1,1 FROM systems;
          INSERT INTO games(id,title,sort_title,system_id,year,genre,main_title,rest_of_title,field,text,accent,accent_text,screen,description) VALUES
            (1,'Alpha','alpha',1,1999,'Fighting','Alpha','','#010203','#FFFFFF','#FFFFFF','#000000','vertical','About Alpha'),
@@ -54,9 +55,14 @@ fn catalog(path: &Path) {
            (3,'Shared Title Pro','shared title pro',1,2002,'Puzzle','Shared','Title Pro','#010203','#FFFFFF','#FFFFFF','#000000',NULL,NULL),
            (4,'The Beta','beta',2,NULL,'Puzzle','The Beta','','#010203','#FFFFFF','#FFFFFF','#000000',NULL,NULL),
            (5,'1945','1945',1,2000,NULL,'1945','','#010203','#FFFFFF','#FFFFFF','#000000',NULL,NULL);
-         INSERT INTO inside_titles VALUES('alpha',1,'name',0),('sharedtitle',2,'name',0),('sharedtitle',3,'file',1),('beta',4,'name',0);
+         INSERT INTO inside_titles VALUES('alpha',1,'name',0,'name',NULL),('sharedtitle',2,'name',0,'name',NULL),('sharedtitle',3,'file',1,'confirmed',NULL),('beta',4,'name',0,'name',NULL);
+         UPDATE games SET controls='steering wheel and pedals', special=1, needs_note='Needs a boat.', memory_mb=256, refused_by='usa', version='Export', variant_of=5 WHERE id=1;
+         INSERT INTO game_needs VALUES(1,'wheel'),(1,'card reader');
+         INSERT INTO game_runs_on VALUES(1,2),(1,1);
+         INSERT INTO inside_titles VALUES('twins',4,'list',0,'two sources',NULL),('twins',5,'list',1,'two sources',NULL);
+         INSERT INTO serials VALUES('BET0',4,'one source',NULL);
          INSERT INTO inside_corrections VALUES('placeholder',NULL,'test');
-         INSERT INTO fingerprints VALUES('{sha1}',{},3,'pro.bin',NULL,NULL,NULL,NULL,'2026');
+         INSERT INTO fingerprints VALUES('{sha1}',{},3,'pro.bin',NULL,NULL,NULL,NULL,'2026','own file');
          INSERT INTO file_patches VALUES('{sha1}','p','unlock','fits');
          INSERT INTO known_files VALUES('Old1945.bin',5,NULL),('alpha.bin',1,NULL);
          INSERT INTO media(id,game_id,kind,path,source,source_id,width,height,seconds,position,is_primary) VALUES
@@ -140,7 +146,7 @@ fn only_installed_games_are_ever_returned() {
         [(System::Naomi, 2), (System::Naomi2, 1)]
     );
     assert_eq!((systems[0].years, systems[1].years), (Some((1999, 2000)), None));
-    assert_eq!(systems[0].art, None, "a missing painting is not an error");
+    assert_eq!((systems[0].slug.as_str(), systems[1].slug.as_str()), ("naomi", "naomi2"));
     assert_eq!(titles(&library.games(&Filter { system: Some(System::Naomi2), ..Default::default() })), ["The Beta"]);
     assert_eq!(titles(&library.games(&Filter { genre: Some("Puzzle".into()), ..Default::default() })), ["The Beta"]);
     assert_eq!(titles(&library.games(&Filter { letter: Some('1'), ..Default::default() })), ["1945"]);
@@ -170,6 +176,51 @@ fn a_page_has_everything_and_missing_media_is_none() {
     library.scan(&Lines::default(), |_| {}).unwrap();
     let page = library.page(&ALPHA).unwrap().unwrap();
     assert_eq!((page.game.clip, page.game.foot, page.gallery.len()), (None, None, 0));
+}
+
+#[test]
+fn a_page_says_what_the_game_needs() {
+    let booty = Booty::new(&[("a.bin", "ALPHA"), ("b.bin", "BETA"), ("c.bin", "NOBODY")]);
+    let (library, _) = booty.scanned();
+    let page = library.page(&ALPHA).unwrap().unwrap();
+    assert!(page.game.special);
+    assert_eq!((page.version.as_deref(), page.version_of), (Some("Export"), Some(GameKey::Catalog(5))));
+    let needs = Needs {
+        controls: Some("steering wheel and pedals".into()),
+        fit: vec![Need::Wheel, Need::CardReader],
+        note: Some("Needs a boat.".into()),
+        memory_mb: Some(256),
+        runs_on: vec![System::Naomi, System::Naomi2],
+        refused_by: Some(Region::Usa),
+    };
+    assert_eq!(page.needs, needs);
+    for key in [GameKey::Catalog(4), GameKey::File("c.bin".into())] {
+        let page = library.page(&key).unwrap().unwrap();
+        assert!(!page.game.special);
+        assert_eq!((page.version, page.needs), (None, Needs::default()));
+    }
+}
+
+#[test]
+fn a_serial_names_a_file_without_a_known_title() {
+    let booty = Booty::new(&[("x.bin", "NOBODY\nSERIAL BET0"), ("y.bin", "NOBODY\nSERIAL ABC0")]);
+    let (library, report) = booty.scanned();
+    let page = library.page(&GameKey::Catalog(4)).unwrap().unwrap();
+    assert_eq!(page.files[0].matched_by, MatchedBy::Serial);
+    assert_eq!(report.unknown, ["y.bin"]);
+}
+
+#[test]
+fn two_versions_that_look_alike_are_both_playable() {
+    let booty = Booty::new(&[("x.bin", "TWINS"), ("y.bin", "TWINS\nlonger")]);
+    let (library, report) = booty.scanned();
+    assert_eq!(titles(&library.games(&Filter::default())), ["1945", "The Beta"]);
+    assert!(report.twice.is_empty());
+    // the same file twice is one game
+    fs::remove_file(booty.at("games/y.bin")).unwrap();
+    booty.add("z.bin", "TWINS");
+    let report = library.scan(&Lines::default(), |_| {}).unwrap();
+    assert_eq!((library.games(&Filter::default()).len(), report.twice.len()), (1, 1));
 }
 
 #[test]

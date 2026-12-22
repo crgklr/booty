@@ -2,7 +2,7 @@
 
 use crate::{
     matching::{Evidence, Matcher},
-    model::{Color, Colors, Crop, Screen},
+    model::{Color, Colors, Crop, Need, Needs, Region, Screen},
 };
 use booty_proto::System;
 use rusqlite::{Connection, OpenFlags, Row, types::Type};
@@ -11,7 +11,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
@@ -31,11 +31,10 @@ pub(crate) struct Catalog {
 #[derive(Debug)]
 pub(crate) struct SystemEntry {
     pub system: System,
+    pub slug: String,
     pub name: String,
     pub description: Option<String>,
     pub colors: Colors,
-    /// Path, width, height.
-    pub art: Option<(PathBuf, u32, u32)>,
     pub foot: Crop,
     pub square: Crop,
 }
@@ -58,6 +57,10 @@ pub(crate) struct Entry {
     pub screen: Option<Screen>,
     pub colors: Colors,
     pub has_unlock: bool,
+    pub version: Option<String>,
+    pub version_of: Option<i64>,
+    pub special: bool,
+    pub needs: Needs,
     /// Main one first, within each kind.
     pub media: Vec<Media>,
     pub crops: Vec<CropEntry>,
@@ -109,9 +112,11 @@ impl Catalog {
             return Err(CatalogError::Version(version));
         }
         let mut games = games(&db)?;
+        needs(&db, &mut games)?;
         media(&db, &mut games)?;
         crops(&db, &mut games)?;
-        Ok(Self { systems: systems(&db)?, games, matcher: matcher(&db)? })
+        let matcher = matcher(&db, &games)?;
+        Ok(Self { systems: systems(&db)?, games, matcher })
     }
 
     pub fn system(&self, system: System) -> Option<&SystemEntry> {
@@ -121,23 +126,20 @@ impl Catalog {
 
 fn systems(db: &Connection) -> rusqlite::Result<Vec<SystemEntry>> {
     let mut query = db.prepare(
-        "SELECT s.slug, s.name, s.description, s.art_path, s.field, s.text, s.accent, s.accent_text,
-                f.x0, f.y0, f.x1, f.y1, q.x0, q.y0, q.x1, q.y1, s.art_width, s.art_height
+        "SELECT s.slug, s.name, s.description, s.field, s.text, s.accent, s.accent_text,
+                f.x0, f.y0, f.x1, f.y1, q.x0, q.y0, q.x1, q.y1
          FROM systems s JOIN system_crops f ON f.system_id=s.id AND f.used_for='foot'
                         JOIN system_crops q ON q.system_id=s.id AND q.used_for='square' ORDER BY s.position",
     )?;
     let rows = query.query_map([], |r| {
         Ok(SystemEntry {
             system: word(r, 0, system)?,
+            slug: r.get(0)?,
             name: r.get(1)?,
             description: r.get(2)?,
-            art: match r.get::<_, Option<String>>(3)? {
-                Some(path) => Some((inside_media(&path).map_err(|_| bad(3, "path"))?, r.get(16)?, r.get(17)?)),
-                None => None,
-            },
-            colors: colors(r, 4)?,
-            foot: crop(r, 8)?,
-            square: crop(r, 12)?,
+            colors: colors(r, 3)?,
+            foot: crop(r, 7)?,
+            square: crop(r, 11)?,
         })
     })?;
     rows.collect()
@@ -147,7 +149,8 @@ fn games(db: &Connection) -> rusqlite::Result<HashMap<i64, Entry>> {
     let mut query = db.prepare(
         "SELECT g.id, g.title, g.sort_title, g.main_title, g.rest_of_title, s.slug, g.genre, g.year, g.release_date, g.developer, g.publisher,
                 g.players_max, g.modes, g.description, g.screen, g.field, g.text, g.accent, g.accent_text,
-                EXISTS(SELECT 1 FROM fingerprints f JOIN file_patches p USING(sha1) WHERE f.game_id=g.id AND p.kind='unlock')
+                EXISTS(SELECT 1 FROM fingerprints f JOIN file_patches p USING(sha1) WHERE f.game_id=g.id AND p.kind='unlock'),
+                g.version, g.variant_of, g.special, g.controls, g.needs_note, g.memory_mb, g.refused_by
          FROM games g JOIN systems s ON s.id=g.system_id",
     )?;
     let rows = query.query_map([], |r| {
@@ -172,12 +175,48 @@ fn games(db: &Connection) -> rusqlite::Result<HashMap<i64, Entry>> {
             }),
             colors: colors(r, 15)?,
             has_unlock: r.get(19)?,
+            version: r.get(20)?,
+            version_of: r.get(21)?,
+            special: r.get(22)?,
+            needs: Needs {
+                controls: r.get(23)?,
+                note: r.get(24)?,
+                memory_mb: r.get(25)?,
+                refused_by: r.get::<_, Option<String>>(26)?.and_then(|region| match region.as_str() {
+                    "japan" => Some(Region::Japan),
+                    "usa" => Some(Region::Usa),
+                    _ => None,
+                }),
+                ..Needs::default()
+            },
             media: Vec::new(),
             crops: Vec::new(),
         };
         Ok((r.get(0)?, entry))
     })?;
     rows.collect()
+}
+
+fn needs(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<()> {
+    let mut query = db.prepare("SELECT game_id, need FROM game_needs ORDER BY game_id, rowid")?;
+    let mut rows = query.query([])?;
+    while let Some(r) = rows.next()? {
+        let need = word(r, 1, Need::parse)?;
+        if let Some(game) = games.get_mut(&r.get(0)?) {
+            game.needs.fit.push(need);
+        }
+    }
+    let mut query = db.prepare(
+        "SELECT r.game_id, s.slug FROM game_runs_on r JOIN systems s ON s.id=r.system_id ORDER BY r.game_id, s.position",
+    )?;
+    let mut rows = query.query([])?;
+    while let Some(r) = rows.next()? {
+        let system = word(r, 1, system)?;
+        if let Some(game) = games.get_mut(&r.get(0)?) {
+            game.needs.runs_on.push(system);
+        }
+    }
+    Ok(())
 }
 
 fn media(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<()> {
@@ -220,13 +259,18 @@ fn crops(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<(
     Ok(())
 }
 
-fn matcher(db: &Connection) -> rusqlite::Result<Matcher> {
-    let mut matcher = Matcher::default();
-    let mut query = db.prepare("SELECT inside, game_id, evidence='file' FROM inside_titles ORDER BY inside, rank")?;
+fn matcher(db: &Connection, games: &HashMap<i64, Entry>) -> rusqlite::Result<Matcher> {
+    let memory = games.iter().filter_map(|(id, game)| Some((*id, game.needs.memory_mb?)));
+    let mut matcher = Matcher { memory: memory.collect(), ..Matcher::default() };
+    let mut query = db.prepare("SELECT inside, game_id, certainty FROM inside_titles ORDER BY inside, rank")?;
     let mut rows = query.query([])?;
     while let Some(r) = rows.next()? {
-        let evidence = if r.get(2)? { Evidence::File } else { Evidence::Name };
-        matcher.inside.entry(r.get(0)?).or_default().push((r.get(1)?, evidence));
+        matcher.inside.entry(r.get(0)?).or_default().push((r.get(1)?, word(r, 2, evidence)?));
+    }
+    let mut query = db.prepare("SELECT serial, game_id, certainty FROM serials ORDER BY serial, game_id")?;
+    let mut rows = query.query([])?;
+    while let Some(r) = rows.next()? {
+        matcher.serials.entry(r.get(0)?).or_default().push((r.get(1)?, word(r, 2, evidence)?));
     }
     let mut query = db.prepare("SELECT inside, game_id FROM inside_corrections")?;
     let mut rows = query.query([])?;
@@ -236,9 +280,17 @@ fn matcher(db: &Connection) -> rusqlite::Result<Matcher> {
     let mut query = db.prepare("SELECT sha1, size, game_id FROM fingerprints")?;
     let mut rows = query.query([])?;
     while let Some(r) = rows.next()? {
-        let size = u64::try_from(r.get::<_, i64>(1)?).map_err(|_| bad(1, "size"))?;
-        matcher.fingerprints.insert(r.get(0)?, r.get(2)?);
-        matcher.sizes.entry(size).or_default().push(r.get(2)?);
+        let game = r.get(2)?;
+        matcher.fingerprints.insert(r.get(0)?, game);
+        match r.get::<_, Option<i64>>(1)? {
+            Some(size) => {
+                let size = u64::try_from(size).map_err(|_| bad(1, "size"))?;
+                matcher.sizes.entry(size).or_default().push(game);
+            }
+            None => {
+                matcher.unsized_games.insert(game);
+            }
+        }
     }
     let mut query = db.prepare("SELECT filename, game_id FROM known_files")?;
     let mut rows = query.query([])?;
@@ -270,6 +322,14 @@ fn system(slug: &str) -> Option<System> {
         "triforce" => System::Triforce,
         "chihiro" => System::Chihiro,
         "atomiswave" => System::Atomiswave,
+        _ => return None,
+    })
+}
+
+fn evidence(certainty: &str) -> Option<Evidence> {
+    Some(match certainty {
+        "confirmed" | "two sources" => Evidence::Sure,
+        "one source" | "inferred" | "name" => Evidence::Likely,
         _ => return None,
     })
 }

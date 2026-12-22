@@ -1,6 +1,6 @@
 //! How titles and filenames are compared. `tools/scan_roms.py` (`plain`) does the same when the catalog is made.
 
-const REGIONS: [&str; 7] = ["japan", "usa", "export", "korea", "asia", "europe", "world"];
+const REGIONS: [&str; 8] = ["japan", "usa", "export", "korea", "asia", "australia", "europe", "world"];
 
 /// ASCII letters and digits only, small, without the region at the end: `CAPCOM VS SNK 2  JAPAN` is `capcomvssnk2`.
 pub fn plain(title: &str) -> String {

@@ -8,8 +8,11 @@ use std::{
     path::Path,
 };
 
-const HEADER: usize = 0x50;
-const TITLE: std::ops::Range<usize> = 0x30..0x50;
+const HEADER: usize = 0x138;
+/// One title of 32 letters for each of eight regions.
+const TITLES: std::ops::Range<usize> = 0x30..0x130;
+const TITLE: usize = 32;
+const SERIAL: std::ops::Range<usize> = 0x134..0x138;
 /// Where Atomiswave conversions keep the original game's label.
 const ORIGINAL: u64 = 0xFF00;
 
@@ -19,17 +22,22 @@ impl ReadInside for PlainReader {
     fn read(&self, path: &Path) -> Result<Inside, ReadProblem> {
         let mut file = File::open(path)?;
         let front = header(&mut file, 0)?.ok_or(Damage::CutShort)?;
-        let mut inside = Inside::default();
-        if front.starts_with(b"NAOMI") {
-            inside.system = Some(System::Naomi);
-            inside.titles.push(text(&front[TITLE]));
+        let system = if front.starts_with(b"NAOMI") {
+            Some(System::Naomi)
         } else if front.starts_with(b"Naomi2") {
-            inside.system = Some(System::Naomi2);
-            inside.titles.push(text(&front[TITLE]));
+            Some(System::Naomi2)
+        } else {
+            None
+        };
+        let mut inside = Inside { system, ..Inside::default() };
+        if inside.system.is_some() {
+            inside.titles = front[TITLES].chunks(TITLE).map(text).filter(|t| !t.is_empty()).collect();
+            inside.titles.dedup();
+            inside.serial = Some(text(&front[SERIAL])).filter(|s| !s.is_empty());
         }
         if let Some(original) = header(&mut file, ORIGINAL)?.filter(|h| h.starts_with(b"SYSTEM_X_APP")) {
             inside.system = Some(System::Atomiswave);
-            inside.titles.push(text(&original[TITLE]));
+            inside.titles.push(text(&original[TITLES][..TITLE]));
         }
         Ok(inside)
     }

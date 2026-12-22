@@ -134,12 +134,19 @@ pub struct Game {
     pub favorite: bool,
     /// Every file of this game is damaged, so it cannot be sent.
     pub damaged: bool,
+    /// A normal cabinet cannot be fitted for this game. [`Needs::note`] says what is missing.
+    pub special: bool,
 }
 
 /// Everything about one installed game.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GamePage {
     pub game: Game,
+    /// What tells this version from the others of the same game: `Export`, `512 MB`.
+    pub version: Option<String>,
+    /// The main entry of the same game, which may not be installed.
+    pub version_of: Option<GameKey>,
+    pub needs: Needs,
     pub publisher: Option<String>,
     pub players: Option<u8>,
     pub modes: Option<String>,
@@ -160,6 +167,89 @@ pub struct GamePage {
     pub plays: u32,
 }
 
+/// What a game asks of the cabinet. All empty for a file the catalog does not know.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Needs {
+    /// In words: `steering wheel and pedals`. `None`: not known.
+    pub controls: Option<String>,
+    /// What to fit beyond a joystick and buttons.
+    pub fit: Vec<Need>,
+    /// A sentence to show, when there is something to say: `Needs the turntables and fader.`
+    pub note: Option<String>,
+    /// NetDIMM memory, where known.
+    pub memory_mb: Option<u16>,
+    /// Systems that can start it.
+    pub runs_on: Vec<System>,
+    /// A cabinet set to this region will not start it.
+    pub refused_by: Option<Region>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Need {
+    VerticalMonitor,
+    Wheel,
+    Gun,
+    MountedGun,
+    Keyboard,
+    AnalogStick,
+    TwinSticks,
+    Trackball,
+    TouchScreen,
+    MahjongPanel,
+    FishingRod,
+    FlightControls,
+    Handlebar,
+    Maracas,
+    Skateboard,
+    Cockpit,
+    Bat,
+    Turntable,
+    Tambourine,
+    /// A seat of its own for each player, joined to a main cabinet.
+    Terminal,
+    CardReader,
+    CardScanner,
+    MotionCabinet,
+}
+
+impl Need {
+    /// The words of `game_needs` in the catalog.
+    pub(crate) fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "vertical monitor" => Self::VerticalMonitor,
+            "wheel" => Self::Wheel,
+            "gun" => Self::Gun,
+            "mounted gun" => Self::MountedGun,
+            "keyboard" => Self::Keyboard,
+            "analog stick" => Self::AnalogStick,
+            "twin sticks" => Self::TwinSticks,
+            "trackball" => Self::Trackball,
+            "touch screen" => Self::TouchScreen,
+            "mahjong panel" => Self::MahjongPanel,
+            "fishing rod" => Self::FishingRod,
+            "flight controls" => Self::FlightControls,
+            "handlebar" => Self::Handlebar,
+            "maracas" => Self::Maracas,
+            "skateboard" => Self::Skateboard,
+            "cockpit" => Self::Cockpit,
+            "bat" => Self::Bat,
+            "turntable" => Self::Turntable,
+            "tambourine" => Self::Tambourine,
+            "terminal" => Self::Terminal,
+            "card reader" => Self::CardReader,
+            "card scanner" => Self::CardScanner,
+            "motion cabinet" => Self::MotionCabinet,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Region {
+    Japan,
+    Usa,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameFile {
     pub path: PathBuf,
@@ -172,12 +262,12 @@ pub struct GameFile {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SystemShelf {
     pub system: System,
+    /// Names Craig's painting of it among the door's own pictures: `naomi2`.
+    pub slug: String,
     pub name: String,
     pub description: Option<String>,
     pub colors: Colors,
-    /// Craig's painting of it.
-    pub art: Option<Image>,
-    /// Parts of that painting, for a game with no picture: 88 wide by 200 high, and square.
+    /// Parts of the painting, for a game with no picture: 88 wide by 200 high, and square.
     pub foot: Crop,
     pub square: Crop,
     pub games: usize,
