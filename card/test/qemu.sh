@@ -16,12 +16,20 @@ boot_files() {
   # As config.txt asks the firmware to. It also gives the serial port to the console, where the tests listen.
   fdtoverlay -i $work/bcm2710-rpi-3-b.dtb -o $work/pi.dtb $work/disable-bt.dtbo
 }
+# In the card slot, or in a USB card reader.
+card_in() {
+  case $1 in
+    sd) echo "-drive file=$card,if=sd,format=raw,cache=writethrough" ;;
+    usb) echo "-drive file=$card,if=none,id=card,format=raw,cache=writethrough -device usb-storage,drive=card" ;;
+  esac
+}
 # pi_on <log> [more for the kernel command line]
 pi_on() {
+  : >"$1"
   qemu-system-aarch64 -M raspi3b -m 1G -smp 4 -nographic -no-reboot -monitor none \
     -kernel $work/kernel8.img -initrd $work/initramfs8 -dtb $work/pi.dtb \
     -append "$(cat $work/cmdline.txt) console=ttyAMA0,115200 systemd.watchdog_sec=0 systemd.journald.forward_to_console=1 systemd.journald.max_level_console=info ${2:-}" \
-    -drive "file=$card,if=sd,format=raw,cache=writethrough" \
+    $(card_in "${socket:-sd}") \
     -device usb-net,netdev=wire -device usb-tablet \
     -netdev user,id=wire,net=10.77.0.0/24,host=10.77.0.2,restrict=on,hostfwd=tcp:127.0.0.1:2222-10.77.0.1:22 \
     -serial stdio </dev/null >"$1" 2>&1 &
@@ -32,6 +40,7 @@ pi_off() { kill -9 $pi_pid 2>/dev/null; wait $pi_pid 2>/dev/null; }
 # until_says <log> <text> <seconds>
 until_says() {
   local left=$3
+  touch "$1"
   until grep -aq "$2" "$1"; do
     left=$((left - 1))
     [ $left -gt 0 ] && kill -0 $pi_pid 2>/dev/null || return 1

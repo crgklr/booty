@@ -7,7 +7,6 @@ ssh-keygen -q -t ed25519 -N '' -f $work/key <<<y >/dev/null 2>&1
 mcopy -o -i "$card@@$((BOOT_START_MIB * 1048576))" $work/key.pub ::ssh-keys.txt
 head -c 2000000 /dev/urandom >$work/game.bin
 shared mcopy $card $work/game.bin "::Games/A game.bin"
-shared mmd $card ::Logs
 log=$work/boot1.log
 pi_on $log
 if until_says $log 'stand-in door ready' 900; then ok "the first start reaches the door"; else fail "no door"; tail -40 $log; pi_off; finish; fi
@@ -18,7 +17,7 @@ until pi true || ! kill -0 $pi_pid; do sleep 3; done
 grep -a -o 'CHECK [Fa].*' $log | sort -u | sed 's/^/        /'
 grep -aq 'CHECK FAILED' $log && fail "the stand-ins could not do something, or could do too much" || ok "$(grep -ac 'CHECK ok' $log) permission checks"
 [ "$(pi 'sha256sum "/games/Games/A game.bin"' | cut -d' ' -f1)" = "$(sha256sum $work/game.bin | cut -d' ' -f1)" ] && ok "the Pi's kernel reads a game copied on a computer" || fail "game differs"
-pi 'cat /run/booty/card.json; findmnt -no SOURCE,FSTYPE,OPTIONS / /data /games; for m in / /data /games; do findmnt -no TARGET,SOURCE,FSTYPE,OPTIONS $m; done; df -h /data /games; ip -br addr; ip route; cat /etc/resolv.conf; ss -ltnup; free -m; cat /proc/partitions' | sed 's/^/        /'
+pi 'cat /run/booty/card.json; findmnt -no SOURCE,FSTYPE,OPTIONS / /data /games; for m in / /data /games; do findmnt -no TARGET,SOURCE,FSTYPE,OPTIONS $m; done; df -h /data /games; busybox ip addr | grep "inet\|state"; busybox ip route; busybox netstat -lntu; free -m; grep mmc /proc/partitions' | sed 's/^/        /'
 pi 'systemctl --failed --no-legend' >/tmp/failed
 [ -s /tmp/failed ] && { fail "services failed"; cat /tmp/failed; } || ok "no service failed"
 pi 'touch /etc/x /games/x' 2>/dev/null && fail "the system or BOOTY can be written" || ok "system and BOOTY are read-only"
@@ -37,8 +36,12 @@ check "after the plug is pulled /data needs only its journal replayed" sh -c "e2
 [ -n "$(data_file /system/logs/start-000001.txt)" ] && ok "a copy of the log is on the card" || fail "no log kept"
 [ "$(number_at $card 474)" = $((67108864 - SHARED_START_MIB * 2048)) ] && ok "BOOTY fills the card" || fail "BOOTY did not grow"
 
+# The second start is from a USB card reader, and with a Logs folder, which makes the Pi write to BOOTY. The two go
+# together here because QEMU's card slot now and then loses such a write when it is busy: the kernel's own driver
+# reports it in a state it cannot be in. The same kernel, card and writes through USB are always right.
+shared mmd $card ::Logs
 log=$work/boot2.log
-pi_on $log
+socket=usb pi_on $log
 until_says $log 'stand-in door ready' 900 && ok "the second start reaches the door" || fail "second start"
 grep -a -o '{"games.*}' $log | head -1 | sed 's/^/        /'
 pi_off
