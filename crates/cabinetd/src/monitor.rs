@@ -44,6 +44,8 @@ impl Monitor {
     /// `report` gets the address and whether it answered. It returns false once nobody listens.
     pub fn run(&self, config: &Arc<Config>, report: impl Fn(String, bool) -> bool) {
         let mut last_reset: Option<Instant> = None;
+        // Without a cable every ping fails the same way, once a second: said once is enough.
+        let mut said = String::new();
         loop {
             let cabinet = {
                 let watch = self.lock();
@@ -54,9 +56,16 @@ impl Monitor {
             };
             if let Some(cabinet) = &cabinet {
                 let answered = match cabinet.address.parse().map(|address| config.ping.ping(address)) {
-                    Ok(Ok(answered)) => answered,
+                    Ok(Ok(answered)) => {
+                        said.clear();
+                        answered
+                    }
                     Ok(Err(error)) => {
-                        log::error!("cannot ping: {error}");
+                        let error = error.to_string();
+                        if error != said {
+                            log::error!("cannot ping: {error}");
+                            said = error;
+                        }
                         false
                     }
                     // The service checks addresses before it accepts them.
