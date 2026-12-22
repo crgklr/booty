@@ -10,7 +10,6 @@ export global Say {
     }
     pure public function players(n: int) -> string { @tr("{n} player" | "Up to {n} players" % n) }
     pure public function unlocked() -> string { @tr("All characters unlocked") }
-    pure public function version(version: string) -> string { @tr("Version: {}", version) }
     pure public function needs-controls(controls: string) -> string { @tr("Needs a {}.", controls) }
     pure public function needs-vertical() -> string { @tr("Made for a vertical monitor.") }
     pure public function needs-system(needs: string, has: string) -> string {
@@ -81,7 +80,6 @@ export global Say {
     }
 
     pure public function watching() -> string { @tr("Watching for it") }
-    pure public function no-answer() -> string { @tr("No answer from the cabinet") }
     pure public function connected(yes: bool) -> string { yes ? @tr("CONNECTED") : @tr("NOT CONNECTED") }
     pure public function looking() -> string { @tr("LOOKING FOR IT") }
     pure public function on-it(game: string) -> string { @tr("{} is on the cabinet.", game) }
@@ -104,8 +102,6 @@ export global Say {
     pure public function play-locked() -> string { @tr("PLAY IT LOCKED") }
     pure public function address-tried() -> string { @tr("This is the address Booty tried. Tap to change it.") }
 
-    // Options and settings.
-    pure public function difficulty() -> string { @tr("Difficulty") }
     pure public function free-play() -> string { @tr("Free play") }
     pure public function attract-sound() -> string { @tr("Attract sound") }
     pure public function off-on() -> [string] { [@tr("Off"), @tr("On")] }

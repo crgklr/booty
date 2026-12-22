@@ -234,7 +234,7 @@ impl App {
     fn show_meter(&mut self, view: &CabinetView<'_>, game: &Game, count: String, note: &str) {
         view.set_still(self.sent_first_frame(game, 1067, 800));
         view.set_count(count.into());
-        view.set_note(lines(self.ink.wrap(note, NOTE, 28.0)));
+        view.set_note(lines(self.ink.note_lines(note, NOTE, 28.0)));
         view.set_scene(CabinetScene::Loading);
         self.place_meter();
     }
@@ -269,7 +269,8 @@ impl App {
     }
 
     fn show_trouble(&mut self, view: &CabinetView<'_>, game: &Game, problem: &Problem, failures: u32) {
-        let (Some(door), Some(plan)) = (self.door(), trouble::plan(problem, failures)) else { return };
+        let Some(door) = self.door() else { return };
+        let plan = trouble::plan(problem, failures);
         self.loading.meter = None;
         let say = door.global::<Say>();
         let title = self.look_of(game).title;
@@ -294,6 +295,10 @@ impl App {
                 let (needs, has) = page::too_big(problem);
                 (say.invoke_big_title(), vec![say.invoke_big(title.clone(), needs, has)])
             }
+            Problem::WrongSystem { needs } => (
+                lines(self.ink.name_lines(&say.invoke_needs(system_name(*needs).into()))),
+                vec![self.wrong_system(*needs, &say).into()],
+            ),
             _ if cleared => (say.invoke_stopped_title(), vec![say.invoke_stopped(title.clone(), percent, times)]),
             _ => (say.invoke_stopped_title(), vec![say.invoke_not_started(title.clone())]),
         };
@@ -418,9 +423,7 @@ impl App {
         let game = self.cabinet_game().and_then(|g| self.stock.find_sent(&g));
         let plays = match self.cabinet_view() {
             View::Loading(_) | View::Unsure => true,
-            View::Failed { problem, failures, .. } => {
-                trouble::plan(&problem, failures).is_some_and(|p| p.layout == TroubleLayout::Card)
-            }
+            View::Failed { problem, failures, .. } => trouble::plan(&problem, failures).layout == TroubleLayout::Card,
             _ => false,
         };
         Some(

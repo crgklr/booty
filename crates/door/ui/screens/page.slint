@@ -4,7 +4,7 @@ import { Words, Named, Side } from "../parts/words.slint";
 import { Block, Button, BigButton, Choices, Heart } from "../parts/block.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
-export struct OptionRow { label: string, choices: [string], chosen: int, stepper: bool }
+export struct OptionRow { label: string, choices: [string], chosen: int }
 
 export global PageView {
     in property <Look> look;
@@ -30,8 +30,7 @@ export global PageView {
     callback like;
     callback turn;
     callback play;
-    // `by` is the choice, or -1 and 1 for a stepper.
-    callback choose(row: int, by: int);
+    callback choose(row: int, choice: int);
 }
 
 component FightCard inherits Rectangle {
@@ -64,7 +63,7 @@ component Options inherits Rectangle {
         width: 480px;
         height: 150px;
         Words { x: Theme.margin; y: 25px - 14px * Theme.cap; text: option.label; color: root.words; }
-        if !option.stepper: Choices {
+        Choices {
             y: 50px;
             height: 100px;
             options: option.choices;
@@ -75,20 +74,6 @@ component Options inherits Rectangle {
             alternate: false;
             size: 40px;
             choose(choice) => { PageView.choose(n, choice); }
-        }
-        if option.stepper: Rectangle {
-            y: 50px;
-            height: 100px;
-            for part[i] in ["−", option.choices[option.chosen], "+"]: Button {
-                x: i * 160px;
-                width: 160px;
-                height: 100px;
-                text: part;
-                enabled: i != 1;
-                fill: i == 1 ? root.words : Theme.tone(PageView.look.field, root.words, 0.30);
-                text-color: i != 1 ? root.words : root.words == Theme.white ? PageView.look.field : Theme.white;
-                tapped => { PageView.choose(n, i - 1); }
-            }
         }
     }
 }

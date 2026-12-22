@@ -62,7 +62,7 @@ pub fn connect(door: &Door) {
             }
         });
     });
-    view.on_choose(|row, by| with_app(|app| app.choose(row as usize, by == 1)));
+    view.on_choose(|row, choice| with_app(|app| app.choose(row as usize, choice == 1)));
     let view = door.global::<ReplaceView>();
     view.on_keep(|| with_app(App::back));
     view.on_play(|| {
@@ -131,7 +131,7 @@ impl App {
                 Choice::FreePlay => (say.invoke_free_play(), page.options.free_play),
                 Choice::AttractSound => (say.invoke_attract_sound(), !page.options.mute_attract),
             };
-            OptionRow { label, choices: say.invoke_off_on(), chosen: on.into(), stepper: false }
+            OptionRow { label, choices: say.invoke_off_on(), chosen: on.into() }
         });
         view.set_options(model(rows.collect()));
         self.place_card();
@@ -153,7 +153,7 @@ impl App {
         }
     }
 
-    fn wrong_system(&self, needs: System, say: &Say<'_>) -> String {
+    pub(super) fn wrong_system(&self, needs: System, say: &Say<'_>) -> String {
         let has = self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map_or("", |c| system_name(c.system));
         say.invoke_needs_system(system_name(needs).into(), has.into()).into()
     }

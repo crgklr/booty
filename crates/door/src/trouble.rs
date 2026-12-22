@@ -10,29 +10,26 @@ pub struct Plan {
     pub acts: [Act; 3],
 }
 
-/// `None` for problems other screens answer: a busy cabinet shows what it is busy with, and a game for another system
-/// says so on its own page.
-pub fn plan(problem: &Problem, failures: u32) -> Option<Plan> {
+pub fn plan(problem: &Problem, failures: u32) -> Plan {
     use TroubleLayout::{Card, Power, Waiting};
     let (layout, acts) = match problem {
-        Problem::Busy | Problem::WrongSystem { .. } => return None,
         Problem::FileDamaged | Problem::FileMissing => (Card, [Act::Pick, Act::Back, Act::ShutDown]),
-        Problem::TooBig { .. } => (Card, [Act::Pick, Act::Back, Act::None]),
+        Problem::TooBig { .. } | Problem::WrongSystem { .. } => (Card, [Act::Pick, Act::Back, Act::None]),
         Problem::UnlockFailed => (Card, [Act::AgainLocked, Act::Back, Act::Pick]),
         // Booty sends it by itself once the cabinet is back, so there is nothing to try again.
         Problem::NeedsPowerCycle => (Power, [Act::Stop, Act::None, Act::None]),
         Problem::CannotReach => (Waiting, [Act::Again, Act::Home, Act::Address]),
-        Problem::ConnectionLost | Problem::MemoryCheckFailed | Problem::Other { .. } => {
+        Problem::Busy | Problem::ConnectionLost | Problem::MemoryCheckFailed | Problem::Other { .. } => {
             (Waiting, [Act::Again, Act::Home, Act::None])
         }
     };
     // The second time in a row, Geese comes.
     if failures < 2 {
-        return Some(Plan { layout, acts });
+        return Plan { layout, acts };
     }
     let quiet = if acts[0] == Act::Pick { Act::Back } else { Act::Pick };
     let quiet = if acts[0] == Act::Stop { Act::None } else { quiet };
-    Some(Plan { layout: TroubleLayout::Geese, acts: [acts[0], quiet, Act::None] })
+    Plan { layout: TroubleLayout::Geese, acts: [acts[0], quiet, Act::None] }
 }
 
 #[cfg(test)]
@@ -52,9 +49,9 @@ mod tests {
             Problem::UnlockFailed,
         ];
         for problem in sending {
-            assert_ne!(plan(&problem, 1).unwrap().layout, TroubleLayout::Geese, "{problem:?}");
+            assert_ne!(plan(&problem, 1).layout, TroubleLayout::Geese, "{problem:?}");
             for failures in [2, 3, 40] {
-                assert_eq!(plan(&problem, failures).unwrap().layout, TroubleLayout::Geese, "{problem:?}");
+                assert_eq!(plan(&problem, failures).layout, TroubleLayout::Geese, "{problem:?}");
             }
         }
     }
@@ -68,11 +65,11 @@ mod tests {
             Problem::UnlockFailed,
             Problem::NeedsPowerCycle,
             Problem::CannotReach,
+            Problem::Busy,
+            Problem::WrongSystem { needs: System::Naomi2 },
         ];
         for problem in problems {
-            assert_ne!(plan(&problem, 1).unwrap().acts[0], Act::None, "{problem:?}");
+            assert_ne!(plan(&problem, 1).acts[0], Act::None, "{problem:?}");
         }
-        assert_eq!(plan(&Problem::Busy, 1), None);
-        assert_eq!(plan(&Problem::WrongSystem { needs: System::Naomi2 }, 1), None);
     }
 }

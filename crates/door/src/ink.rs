@@ -71,20 +71,24 @@ impl Ink {
 
     /// A name in capitals, on two lines of about the same length when it has the words for it.
     pub fn name_lines(&self, name: &str) -> Vec<String> {
-        let name = name.to_uppercase();
-        let words: Vec<&str> = name.split_whitespace().collect();
-        let halves = |at: usize| (words[..at].join(" "), words[at..].join(" "));
-        let longest = |at: usize| {
-            let (first, second) = halves(at);
-            self.of(&first, Face::Poster).width.max(self.of(&second, Face::Poster).width)
-        };
+        self.halves(&name.to_uppercase(), Face::Poster)
+    }
+
+    /// A short note: on one line where it fits, or else on two of about the same length.
+    pub fn note_lines(&self, note: &str, width: f32, size: f32) -> Vec<String> {
+        let lines = self.wrap(note, width, size);
+        if lines.len() == 2 { self.halves(note, Face::Body) } else { lines }
+    }
+
+    fn halves(&self, text: &str, face: Face) -> Vec<String> {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let halves = |at: usize| [words[..at].join(" "), words[at..].join(" ")];
+        let longest = |at: usize| halves(at).iter().map(|half| self.of(half, face).width).fold(0.0, f32::max);
         // "VS." belongs to the name before it, as on the games' own covers.
-        match (1..words.len()).filter(|&at| words[at] != "VS.").min_by(|&a, &b| longest(a).total_cmp(&longest(b))) {
-            Some(at) => {
-                let (first, second) = halves(at);
-                vec![first, second]
-            }
-            None => vec![name],
+        let breaks = (1..words.len()).filter(|&at| words[at] != "VS.");
+        match breaks.min_by(|&a, &b| longest(a).total_cmp(&longest(b))) {
+            Some(at) => halves(at).into(),
+            None => vec![text.to_owned()],
         }
     }
 }
@@ -177,6 +181,8 @@ mod tests {
         let lines = ink.wrap("They are on your shelf and ready to play.", 332.0, 28.0);
         assert_eq!(lines, ["They are on your shelf and", "ready to play."]);
         assert!(ink.wrap("  ", 332.0, 28.0).is_empty());
+        assert_eq!(ink.note_lines("50 seconds to go", 176.0, 28.0), ["50 seconds", "to go"]);
+        assert_eq!(ink.note_lines("Starting", 176.0, 28.0), ["Starting"]);
     }
 
     #[test]
