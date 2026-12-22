@@ -20,6 +20,7 @@ check "/data is sound" e2fsck -fn $work/data.ext4
 
 split_shared $image $work/shared.fat
 check "BOOTY is sound" fsck.vfat -n $work/shared.fat
+[ "$(blkid -p -o value -s LABEL $work/shared.fat)" = "BOOTY GAMES" ] && ok "it is named BOOTY GAMES" || fail "the games drive has another name"
 blkid -p $work/boot.fat $work/shared.fat $work/data.ext4 | sed 's/^/        /'
 mdir -a -i $work/shared.fat :: | sed 's/^/        /'
 

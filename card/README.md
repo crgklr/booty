@@ -30,7 +30,7 @@ from that image, and it is not in git. To keep it elsewhere, set `BOOTY_UPDATE_K
 1. Put a card of 16 GB or more in the computer and open Raspberry Pi Imager.
 2. Choose any Pi, then under the operating system **Use custom**, then `build/booty-<version>.img.xz`.
 3. Choose the card, **checking its size**, and write. If it asks about settings to apply, say no: Booty ignores them.
-4. Take the card out and put it back in. Copy games into `Games` on the BOOTY drive, eject, and move it to the Pi.
+4. Take the card out and put it back in. Copy games into `Games` on the BOOTY GAMES drive, eject, and move it to the Pi.
 
 ## Pictures and clips
 
@@ -39,7 +39,7 @@ Booty works without them, and they are not ours to pass on, so the image never h
 1. `./card.sh art` copies the files the catalog names from `~/Code/booty-next/media` (or a folder given after `art`) into
    `card/build/Art`, laid out as Booty looks for them: 1,851 files, 1.8 GB. It only reads the media folder, and checks each
    file against the catalog's checksum where there is one (the clips' still pictures have none).
-2. Open `card/build/Art`, and copy the three folders inside it into `Art` on the BOOTY drive: `igdb`, `posters` and
+2. Open `card/build/Art`, and copy the three folders inside it into `Art` on the BOOTY GAMES drive: `igdb`, `posters` and
    `screenscraper`. Eject.
 
 Writing erases the whole card, favorites included. No script here writes to a card.
@@ -48,12 +48,12 @@ Writing erases the whole card, favorites included. No script here writes to a ca
 
 | | |
 |---|---|
-| Windows 10 (1703) and later, 11 | Two drives: **BOOTY**, and **PI-SYSTEM** which starts the Pi. No "format this disk?" question |
+| Windows 10 (1703) and later, 11 | Two drives: **BOOTY GAMES**, and **PI-SYSTEM** which starts the Pi. No "format this disk?" question |
 | Older Windows | PI-SYSTEM only: it shows just the first section of a removable card |
 | Mac | Both, on the desktop and in the Finder's sidebar |
 | Linux | Both |
 
-BOOTY holds `Games`, `Art` and `READ ME.txt`. PI-SYSTEM holds the Pi's files and one named
+BOOTY GAMES holds `Games`, `Art` and `READ ME.txt`. PI-SYSTEM holds the Pi's files and one named
 `GAMES GO IN THE OTHER DRIVE.txt`. Games can be added straight after writing the card, before the Pi has ever
 started: BOOTY is already 12 GB then, and fills the card at the first start.
 
@@ -61,10 +61,10 @@ Files on the card a person may make or edit:
 
 | Where | What | Does |
 |---|---|---|
-| BOOTY | `Something.booty` | Updates Booty at the next start |
-| BOOTY | `Test.txt` | Makes each start a test while it is there: see below |
-| BOOTY | `Test.booty` | Runs instead of Booty while it is there: see below |
-| BOOTY | a folder named `Logs` | Is filled with the logs of the last ten starts, at each start while it exists |
+| BOOTY GAMES | `Something.booty` | Updates Booty at the next start |
+| BOOTY GAMES | `Test.txt` | Makes each start a test while it is there: see below |
+| BOOTY GAMES | `Test.booty` | Runs instead of Booty while it is there: see below |
+| BOOTY GAMES | a folder named `Logs` | Is filled with the logs of the last ten starts, at each start while it exists |
 | PI-SYSTEM | `screen.txt` | One `dtoverlay=` line for a small screen on the pins. Part of `config.txt` |
 | PI-SYSTEM | `ssh-keys.txt` | Public keys, one a line. Turns on login as `root` at 192.168.1.250. Without it nothing listens |
 
@@ -75,7 +75,7 @@ Files on the card a person may make or edit:
 | PI-SYSTEM | FAT32 | 128 MiB | 1 |
 | system | squashfs, read-only | up to 640 MiB | no |
 | `/data` | ext4 | 512 MiB | no |
-| BOOTY, `/games` | FAT32 | the rest, up to 512 GB | 2 |
+| BOOTY GAMES, `/games` | FAT32 | the rest, up to 512 GB | 2 |
 
 `layout.env` holds the numbers. They are passed to the kernel on its command line, and `system/start/init` names the
 two hidden sections (`booty-card name`) before anything else runs.
@@ -152,7 +152,7 @@ An update replaces Booty, not the system under it. A new system means writing th
 
 This is how to do what `crates/door/PI-TEST.md` asks for without a login.
 
-1. On the BOOTY drive, make a folder named `Logs`, and a text file named `Test.txt` with one setting a line:
+1. On the BOOTY GAMES drive, make a folder named `Logs`, and a text file named `Test.txt` with one setting a line:
 
        BOOTY_FPS=1
        BOOTY_VIDEO=pixels

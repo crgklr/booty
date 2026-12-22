@@ -5,7 +5,7 @@
 #   ./card.sh image --stand-ins  the same, with small stand-ins for the two programs
 #   ./card.sh update [version]   a .booty file that updates a card already in use
 #   ./card.sh update --test      Test.booty, the development build, for a test on the Pi
-#   ./card.sh art [media folder] card/build/Art, to copy onto the BOOTY drive
+#   ./card.sh art [media folder] card/build/Art, to copy onto the BOOTY GAMES drive
 #   ./card.sh test               everything that can be tested here; `test boot` and so on for one part
 #   ./card.sh clean              remove everything it made, except the signing key
 #

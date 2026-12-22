@@ -1,6 +1,6 @@
 #!/bin/sh
 # During a test, write what crates/door/PI-TEST.md asks for into the log, beside the door's own frame counter. The log
-# is kept every minute, for the Logs folder on the BOOTY drive.
+# is kept every minute, for the Logs folder on the BOOTY GAMES drive.
 set -u
 cp /usr/lib/booty/gstreamer.registry "$GST_REGISTRY"
 if gst-inspect-1.0 --exists v4l2h264dec; then echo "v4l2h264dec is there"; else echo "v4l2h264dec is missing"; fi

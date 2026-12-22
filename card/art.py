@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lay out the art and clips for the BOOTY drive: art.py <media folder> <new Art folder>
+"""Lay out the art and clips for the BOOTY GAMES drive: art.py <media folder> <new Art folder>
 
 Copies the files that the catalog (BOOTY_CATALOG) names, and only those, to where Booty looks for them. A file that is
 already there and right is left alone, so an interrupted run can be started again. The media folder is only read.
@@ -53,7 +53,7 @@ def main():
         size += target.stat().st_size
     print("\n".join(wrong), end="\n" if wrong else "")
     print(f"{len(files) - len(wrong)} of {len(files)} files, {size / 1e9:.2f} GB, in {art}")
-    print("Copy the folders inside it into Art on the BOOTY drive.")
+    print("Copy the folders inside it into Art on the BOOTY GAMES drive.")
     sys.exit(bool(wrong))
 
 

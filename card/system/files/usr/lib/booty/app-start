@@ -2,7 +2,7 @@
 # Choose which Booty to run. The one in the system is always there to go back to; newer ones live in
 # /data/system/app and are opened over /opt/booty.
 #
-# A new one arrives as <anything>.booty on the BOOTY drive. It is copied, its signature checked, and it is
+# A new one arrives as <anything>.booty on the BOOTY GAMES drive. It is copied, its signature checked, and it is
 # then on trial: app-check keeps it once it has run for 100 seconds. If it crashes, or three starts in a row
 # never get that far, the last good one comes back and that version is not tried again.
 #
