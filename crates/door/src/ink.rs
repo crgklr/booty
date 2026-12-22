@@ -55,11 +55,15 @@ impl Ink {
 
     /// Breaks a sentence into lines. A word longer than the line gets one of its own.
     pub fn wrap(&self, text: &str, width: f32, size: f32) -> Vec<String> {
+        self.wrap_in(Face::Body, text, width, size)
+    }
+
+    pub fn wrap_in(&self, face: Face, text: &str, width: f32, size: f32) -> Vec<String> {
         let mut lines: Vec<String> = Vec::new();
         for word in text.split_whitespace() {
             if let Some(line) = lines.last_mut() {
                 let longer = format!("{line} {word}");
-                if self.of(&longer, Face::Body).width * size <= width {
+                if self.of(&longer, face).width * size <= width {
                     *line = longer;
                     continue;
                 }

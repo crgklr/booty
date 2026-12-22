@@ -3,7 +3,8 @@
 //! [`Store`] owns the library on a thread of its own. Every change goes there, and a fresh [`Stock`] comes back.
 
 use booty_library::{
-    Filter, Game, GameKey, GamePage, Image, Library, OwnerError, Picture, ReadInside, ScanStep, System, SystemShelf,
+    Credit, Filter, Game, GameKey, GamePage, Image, Library, OwnerError, Picture, ReadInside, ScanStep, System,
+    SystemShelf,
 };
 use std::{
     sync::{Arc, mpsc},
@@ -19,6 +20,8 @@ pub struct Stock {
     pub favorites: Vec<usize>,
     /// Pictures for the logo on the splash screen, in an order whose brightness never jumps.
     pub splash: Vec<Picture>,
+    /// Who to thank, most important first.
+    pub credits: Vec<Credit>,
     pub settings: Vec<(&'static str, String)>,
     /// The game played last.
     pub recent: Option<usize>,
@@ -50,6 +53,7 @@ impl Stock {
             }
         }
         stock.splash = library.splash(SPLASH);
+        stock.credits = library.credits();
         Ok(stock)
     }
 
