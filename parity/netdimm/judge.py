@@ -179,9 +179,9 @@ def judge_inventory(results, matched):
                 count = len(compared)
             else:
                 count = sum(line_cases[file, n] for n in lister.mentions.get(name.rsplit(".", 1)[-1], ()))
-            ported = counterparts.get(key) or counterparts.get(f"{file}:{scope}.*")
+            ported = counterparts.get(key) or counterparts.get(f"{file}:{scope}.*") or ""
             stale -= {key, f"{file}:{scope}.*"}
-            state = "matching" if ported and count else "unreachable" if key in unreachable else "missing"
+            state = "different" if ported.startswith("deviation ") else "matching" if ported and count else "unreachable" if key in unreachable else "missing"
             rows.append((kind, f"{file}:{line}", name, ported or unreachable.get(key, "-"), str(count), state))
     return rows, stale
 
@@ -272,7 +272,9 @@ def main():
         print("NOT IN THE SOURCE:", *sorted(stale))
     print("UNREACHED BRANCHES WITHOUT A REASON:", *unexplained or ["none"])
     unreachable = sum(row[-1] == "unreachable" for row in rows)
-    print(f"seed {options.seed}: covered {covered}/{len(rows)} ({unreachable} unreachable, see unreachable.tsv), "
+    different = sum(row[-1] == "different" for row in rows)
+    print(f"seed {options.seed}: covered {covered}/{len(rows)} ({unreachable} unreachable, see unreachable.tsv; "
+          f"{different} left out, see deviations.md), "
           f"matching {total - len(misses) - len(listed)}/{total} ({tcp_count} over real connections, "
           f"{len(hung)} where the original hangs, {len(listed)} listed in deviations.md), "
           f"branches {reached}/{branches} ({len(unreached) - len(unexplained)} explained), {time.time() - started:.0f} s")
@@ -284,7 +286,7 @@ def main():
         with open(os.path.join(HERE, "scores.tsv"), "a") as file:
             file.write(f"{options.seed}\t{options.random}\t{covered}/{len(rows)}\t{total - len(misses) - len(listed)}/{total}\t"
                        f"{reached}/{branches}\t{options.note}\n")
-    bad = misses or unexplained or stale or covered + unreachable != len(rows)
+    bad = misses or unexplained or stale or covered + unreachable + different != len(rows)
     sys.exit(1 if bad else 0)
 
 

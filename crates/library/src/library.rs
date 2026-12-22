@@ -6,7 +6,7 @@ use crate::{
     model::{Clip, Colors, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf},
     names,
     owner::{Cabinet, Contents, FileFacts, Owner, OwnerError, OwnerHealth, Play, PlayId, PlayResult},
-    reader::{Inside, ReadInside},
+    reader::{ReadInside, Takes},
 };
 use booty_proto::{Options, System};
 use std::{
@@ -166,13 +166,13 @@ impl Library {
     fn put_on_shelf(&self, known: &Known) {
         let mut games: BTreeMap<GameKey, (Option<System>, Vec<GameFile>)> = BTreeMap::new();
         for ((file, facts), (key, by)) in known.iter().zip(folder::identify_all(&self.catalog, known)) {
-            let (system, damage) = match &facts.contents {
-                Contents::Sound(Inside { system, .. }) => (*system, None),
-                Contents::Damaged(damage) => (None, Some(damage.clone())),
+            let (system, damage, takes) = match &facts.contents {
+                Contents::Sound(inside) => (inside.system, None, inside.takes),
+                Contents::Damaged(damage) => (None, Some(damage.clone()), Takes::default()),
             };
             let (game_system, files) = games.entry(key).or_default();
             *game_system = game_system.or(system);
-            files.push(GameFile { path: file.path.clone(), size: file.size, matched_by: by, damage });
+            files.push(GameFile { path: file.path.clone(), size: file.size, matched_by: by, damage, takes });
         }
         let mut shelf: Vec<Installed> = games
             .into_iter()
@@ -347,7 +347,7 @@ impl Library {
             flyer: None,
             title_screen: None,
             gallery: Vec::new(),
-            has_unlock: false,
+            takes: self.takes(key),
         };
         if let GameKey::Catalog(id) = key {
             let entry = &self.catalog.games[id];
@@ -365,7 +365,6 @@ impl Library {
             page.flyer = images(MediaKind::Flyer).next();
             page.title_screen = images(MediaKind::Title).next();
             page.gallery = images(MediaKind::Screenshot).chain(images(MediaKind::Artwork)).collect();
-            page.has_unlock = self.has_unlock(key);
         }
         Ok(Some(page))
     }
@@ -432,8 +431,9 @@ impl Library {
     // ---- options, history, cabinets, settings
 
     /// The game's options. Until the owner changes it, unlock is on, or whatever the setting `auto_unlock` says.
-    /// It is never on for a game without an unlock: the service refuses to send what it cannot unlock.
+    /// Nothing is on that the file cannot be given: the service would refuse to send it.
     pub fn options(&self, key: &GameKey) -> Result<Options, OwnerError> {
+        let takes = self.takes(key);
         let owned = self.owner();
         let mut options = Options { unlock: owned.unlocks()?, ..Options::default() };
         for (name, value) in owned.data.options(key)? {
@@ -448,23 +448,25 @@ impl Library {
                 }
             }
         }
-        options.unlock &= self.has_unlock(key);
+        options.unlock &= takes.unlock;
+        options.free_play &= takes.free_play;
+        options.mute_attract &= takes.mute_attract;
         Ok(options)
     }
 
     pub fn set_options(&self, key: &GameKey, options: &Options) -> Result<(), OwnerError> {
+        let takes = self.takes(key);
         let mut owned = self.owner();
         let mut rows: BTreeMap<String, String> =
             options.settings.iter().map(|(name, value)| (format!("{SETTING}{name}"), value.clone())).collect();
         let switches = [
-            ("unlock", options.unlock, owned.unlocks()?),
-            ("free_play", options.free_play, false),
-            ("mute_attract", options.mute_attract, false),
+            ("unlock", takes.unlock, options.unlock, owned.unlocks()?),
+            ("free_play", takes.free_play, options.free_play, false),
+            ("mute_attract", takes.mute_attract, options.mute_attract, false),
         ];
-        // Says nothing about a game without an unlock, which may get one with a new catalog.
-        let kept = |name| name != "unlock" || self.has_unlock(key);
-        for (name, value, usual) in switches {
-            if value != usual && kept(name) {
+        for (name, can, value, usual) in switches {
+            // Says nothing about what the file cannot be given. Another file or a newer Booty may change that.
+            if can && value != usual {
                 rows.insert(name.into(), if value { ON } else { OFF }.into());
             }
         }
@@ -517,8 +519,9 @@ impl Library {
 
     // ---- inside
 
-    fn has_unlock(&self, key: &GameKey) -> bool {
-        matches!(key, GameKey::Catalog(id) if self.catalog.games.get(id).is_some_and(|game| game.has_unlock))
+    /// What the file to send can be given. Not to be called while holding [`Library::owner`].
+    fn takes(&self, key: &GameKey) -> Takes {
+        self.shelf().iter().find(|i| i.game.key == *key).map_or(Takes::default(), |i| i.files[0].takes)
     }
 
     /// A panic elsewhere while holding this cannot leave it half changed: every change is one transaction.

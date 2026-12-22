@@ -10,7 +10,7 @@ pub struct Trip {
     pub game: Game,
     /// The game that was on the cabinet when this one started.
     pub replaces: Option<Game>,
-    /// Sending began, and with it the end of the old game.
+    /// Some of it reached the cabinet, and that is the end of the old game.
     pub cleared: bool,
     pub percent: u8,
     /// The owner asked for it to stop.
@@ -84,7 +84,7 @@ impl Trips {
                 self.keep(game);
                 self.speed = Some(*bytes_per_second).filter(|&speed| speed > 0).or(self.speed);
                 let trip = self.last.as_mut()?;
-                trip.cleared = true;
+                trip.cleared |= *sent > 0;
                 trip.percent = percent(*sent, *total);
                 (!std::mem::replace(&mut self.under_way, true)).then_some(News::Began)
             }
@@ -136,7 +136,7 @@ impl Trips {
             }),
             Now::Checking { .. } => View::Loading(Stage::Checking),
             Now::Loaded { game, .. } => View::Playing(game.clone()),
-            Now::Failed { game, problem, failures } => {
+            Now::Failed { game, problem, failures, .. } => {
                 View::Failed { game: game.clone(), problem: problem.clone(), failures: *failures }
             }
             Now::Empty if canceled.is_some_and(|t| t.cleared) => View::Canceled,
@@ -199,7 +199,7 @@ mod tests {
             Now::NoCabinet,
             Now::Empty,
             Now::Unreachable { last: Some(game(1)) },
-            Now::Failed { game: game(1), problem: Problem::ConnectionLost, failures: 1 },
+            Now::Failed { game: game(1), problem: Problem::ConnectionLost, failures: 1, still_loaded: None },
         ] {
             assert_eq!(strip(Some(&state(now))), None);
         }

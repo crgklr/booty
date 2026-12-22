@@ -132,7 +132,8 @@ export component Page inherits Rectangle {
     like := Block {
         x: 200px;
         y: root.row-y;
-        width: 300px;
+        // A game with no options leaves their place to the heart.
+        width: PageView.options.length > 0 ? 300px : 600px;
         height: 200px;
         fill: root.middle;
         text-color: root.look.text-color;
@@ -158,17 +159,16 @@ export component Page inherits Rectangle {
             color: like.now-color;
         }
     }
-    Button {
+    if PageView.options.length > 0: Button {
         x: 500px;
         y: root.row-y;
         width: 300px;
         height: 200px;
         text: @tr("Options");
-        enabled: PageView.options.length > 0;
         fill: PageView.turned ? root.look.text-color : root.edge;
         text-color: PageView.turned
             ? (root.look.text-color == Theme.white ? root.look.field : Theme.white)
-            : PageView.options.length > 0 ? root.look.text-color : root.look.text-color.mix(root.edge, 0.35);
+            : root.look.text-color;
         tapped => { PageView.turn(); }
     }
     BigButton {

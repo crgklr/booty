@@ -2,6 +2,7 @@
  {
   "game": 234,
   "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -18,6 +19,7 @@
  {
   "game": 234,
   "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,
@@ -36,6 +38,7 @@
  {
   "game": 234,
   "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -54,6 +57,7 @@
  {
   "game": 234,
   "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -72,6 +76,7 @@
  {
   "game": 234,
   "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": true,
@@ -92,6 +97,7 @@
  {
   "game": 235,
   "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -108,6 +114,7 @@
  {
   "game": 235,
   "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -126,6 +133,7 @@
  {
   "game": 235,
   "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -144,6 +152,7 @@
  {
   "game": 235,
   "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -163,6 +172,7 @@
  {
   "game": 137,
   "title": "Dead or Alive 2 Millennium",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -179,6 +189,7 @@
  {
   "game": 137,
   "title": "Dead or Alive 2 Millennium",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -197,6 +208,7 @@
  {
   "game": 137,
   "title": "Dead or Alive 2 Millennium",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -215,6 +227,7 @@
  {
   "game": 137,
   "title": "Dead or Alive 2 Millennium",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -234,6 +247,7 @@
  {
   "game": 6,
   "title": "Melty Blood Act Cadenza Ver. B2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -250,6 +264,7 @@
  {
   "game": 6,
   "title": "Melty Blood Act Cadenza Ver. B2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -268,6 +283,7 @@
  {
   "game": 6,
   "title": "Melty Blood Act Cadenza Ver. B2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -286,6 +302,7 @@
  {
   "game": 6,
   "title": "Melty Blood Act Cadenza Ver. B2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -305,6 +322,7 @@
  {
   "game": 44,
   "title": "Melty Blood Actress Again",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -321,6 +339,7 @@
  {
   "game": 44,
   "title": "Melty Blood Actress Again",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -339,6 +358,7 @@
  {
   "game": 44,
   "title": "Melty Blood Actress Again",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -357,6 +377,7 @@
  {
   "game": 44,
   "title": "Melty Blood Actress Again",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -376,6 +397,7 @@
  {
   "game": 150,
   "title": "Project Justice",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -392,6 +414,7 @@
  {
   "game": 150,
   "title": "Project Justice",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -410,6 +433,7 @@
  {
   "game": 150,
   "title": "Project Justice",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -428,6 +452,7 @@
  {
   "game": 150,
   "title": "Project Justice",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -447,6 +472,7 @@
  {
   "game": 17,
   "title": "Samurai Shodown VI",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -463,6 +489,7 @@
  {
   "game": 135,
   "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -479,6 +506,7 @@
  {
   "game": 135,
   "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,
@@ -497,6 +525,7 @@
  {
   "game": 135,
   "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -515,6 +544,7 @@
  {
   "game": 135,
   "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -533,6 +563,7 @@
  {
   "game": 135,
   "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": true,
@@ -553,6 +584,7 @@
  {
   "game": 18,
   "title": "The King of Fighters XI",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -569,6 +601,7 @@
  {
   "game": 18,
   "title": "The King of Fighters XI",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,
@@ -587,6 +620,7 @@
  {
   "game": 114,
   "title": "Guilty Gear X Ver. 1.5",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -603,6 +637,7 @@
  {
   "game": 144,
   "title": "Guilty Gear XX Accent Core",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -619,6 +654,7 @@
  {
   "game": 144,
   "title": "Guilty Gear XX Accent Core",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -637,6 +673,7 @@
  {
   "game": 144,
   "title": "Guilty Gear XX Accent Core",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -655,6 +692,7 @@
  {
   "game": 144,
   "title": "Guilty Gear XX Accent Core",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -674,6 +712,7 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -690,6 +729,7 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,
@@ -714,6 +754,7 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -736,6 +777,7 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -754,6 +796,7 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": true,
@@ -785,6 +828,7 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,
@@ -820,8 +864,309 @@
   ]
  },
  {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "usa",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 4027147361,
+  "sha1": "f7a4375e6b7dc8917f29254848ec7b32122048ac",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "USA"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "usa",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 2667115682,
+  "sha1": "0eac170dd0ac1aa67d7408258b4f8cd01e90d1e7",
+  "applied": [
+   "MarvelVsCapcom2_no_attract.binpatch"
+  ],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "USA"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ],
+   [
+    "system",
+    "Coin Assignments",
+    "#27 (Free Play)"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "export",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 3419322913,
+  "sha1": "a205af0a56e39aa5961f6c5c409e57504f621635",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Export"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "export",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 2772380386,
+  "sha1": "8717d5748f501a2d4b998ca7f36133af13bda12b",
+  "applied": [
+   "MarvelVsCapcom2_no_attract.binpatch"
+  ],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Export"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ],
+   [
+    "system",
+    "Coin Assignments",
+    "#27 (Free Play)"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "korea",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 4001684765,
+  "sha1": "d39ca5f4b74079d194b7723dcccf19d0c8924807",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Korea"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "korea",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 2155171294,
+  "sha1": "8e25385de6a4fc9b209eed6ee7cea5d7b68209d5",
+  "applied": [
+   "MarvelVsCapcom2_no_attract.binpatch"
+  ],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Korea"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ],
+   [
+    "system",
+    "Coin Assignments",
+    "#27 (Free Play)"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "australia",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 841169797,
+  "sha1": "480861cf11825e1ef3c60b7b4063829d3a705cc5",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Australia"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "australia",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 1557310278,
+  "sha1": "6b8b1dcbb6debb0c42ee1b1a9b0b4c3ac8876121",
+  "applied": [
+   "MarvelVsCapcom2_no_attract.binpatch"
+  ],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Australia"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ],
+   [
+    "system",
+    "Coin Assignments",
+    "#27 (Free Play)"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "korea",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {
+    "Region": "Japan"
+   }
+  },
+  "size": 143274660,
+  "crc": 289780980,
+  "sha1": "af31134980917f53d63b848921fb4232dc33d193",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Region",
+    "Japan"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
   "game": 154,
   "title": "Street Fighter Zero 3 Upper",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -838,6 +1183,7 @@
  {
   "game": 154,
   "title": "Street Fighter Zero 3 Upper",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -856,6 +1202,7 @@
  {
   "game": 154,
   "title": "Street Fighter Zero 3 Upper",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -874,6 +1221,7 @@
  {
   "game": 154,
   "title": "Street Fighter Zero 3 Upper",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": true,
@@ -893,6 +1241,7 @@
  {
   "game": 19,
   "title": "The Rumble Fish",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -909,6 +1258,7 @@
  {
   "game": 19,
   "title": "The Rumble Fish",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,
@@ -927,6 +1277,7 @@
  {
   "game": 20,
   "title": "The Rumble Fish 2",
+  "region": "japan",
   "options": {
    "unlock": false,
    "free_play": false,
@@ -943,6 +1294,7 @@
  {
   "game": 20,
   "title": "The Rumble Fish 2",
+  "region": "japan",
   "options": {
    "unlock": true,
    "free_play": false,

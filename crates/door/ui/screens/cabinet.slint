@@ -17,7 +17,7 @@ export enum TroubleLayout {
     // The game's own page, with what is wrong on its card.
     card,
 }
-export enum Act { none, home, back, again, again-locked, pick, address, shut-down, stop, put-back }
+export enum Act { none, home, back, again, again-without, pick, address, shut-down, stop, put-back }
 export struct Action { act: Act, text: string, more: string }
 
 export global CabinetView {
@@ -28,6 +28,8 @@ export global CabinetView {
 
     // Loading. The meter's fill is the block that was PLAY: it slams across, then becomes the level.
     in property <int> percent;
+    // At work with nothing to count.
+    in property <bool> busy;
     // Large, such as "64%". Empty while there is nothing to count.
     in property <string> count;
     in property <[string]> note;
@@ -80,6 +82,19 @@ component Meter inherits Rectangle {
         y: root.top + root.number-tall + n * 34px;
         text: line;
         color: root.words;
+    }
+    property <int> beat;
+    Timer { interval: 180ms; running: CabinetView.busy; triggered => { root.beat = mod(root.beat + 1, 4); } }
+    if CabinetView.busy: Rectangle {
+        for n in 4: Rectangle {
+            x: Theme.margin + n * 42px;
+            y: 664px;
+            width: 36px;
+            height: 8px;
+            property <color> under: root.level > 16px ? root.look.accent : root.look.field;
+            property <color> lit: root.level > 16px ? root.look.accent-text : root.look.text-color;
+            background: n == root.beat ? self.lit : self.lit.mix(self.under, 0.25);
+        }
     }
 }
 

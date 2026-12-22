@@ -44,6 +44,8 @@ const STUCK_AFTER: Duration = Duration::from_secs(60);
 const MAX_USELESS_PACKETS: u32 = 100;
 /// The original keeps unfinished messages without limit.
 const MAX_PENDING: usize = 64 << 20;
+/// What it takes to remember a message or a part of one, besides its data. Rather too much than too little.
+const BOOKKEEPING: usize = 128;
 
 fn sum(data: u32, seed: u32) -> u32 {
     let sum = (data & 0xFF) + ((data >> 8) & 0xFF) + ((data >> 16) & 0xFF);
@@ -201,7 +203,7 @@ pub fn send_packet<N: Network>(dimm: &mut NetDimm<N>, data: &[u8]) -> Result<boo
         }
 
         let mut location = 0;
-        let mut wanted = 0;
+        let mut furthest = 0;
         let mut patience = Patience::new(dimm);
         loop {
             patience.check(dimm)?;
@@ -216,8 +218,9 @@ pub fn send_packet<N: Network>(dimm: &mut NetDimm<N>, data: &[u8]) -> Result<boo
             let current = ((status >> 12) & 0xFFF) as usize;
             // The program can ask to go back to something it missed.
             location = (status & 0xFFF) as usize;
-            if location != wanted {
-                wanted = location;
+            // Only getting further counts. One that keeps changing its mind gets nowhere.
+            if location > furthest {
+                furthest = location;
                 patience = Patience::new(dimm);
             }
             if current == 0 && location == 0 {
@@ -260,12 +263,14 @@ pub struct Messenger {
     /// Below zero: take whatever comes first.
     receive_sequence: i64,
     pending: HashMap<u16, Pending>,
+    /// Bytes that `pending` takes.
+    held: usize,
     verbose: Option<Print>,
 }
 
 impl Default for Messenger {
     fn default() -> Self {
-        Messenger { send_sequence: 1, receive_sequence: -1, pending: HashMap::new(), verbose: None }
+        Messenger { send_sequence: 1, receive_sequence: -1, pending: HashMap::new(), held: 0, verbose: None }
     }
 }
 
@@ -371,7 +376,7 @@ impl Messenger {
         };
 
         // `finished` only says yes to a number that is in `pending`.
-        let Some(pending) = u16::try_from(finished).ok().and_then(|sequence| self.pending.remove(&sequence)) else {
+        let Some(pending) = u16::try_from(finished).ok().and_then(|sequence| self.forget(sequence)) else {
             return Err(Error::Logic);
         };
         // Not wrapped on purpose. The loop above handles a counter that wraps and one that restarts the same way.
@@ -408,12 +413,18 @@ impl Messenger {
             true
         } else if self.finished(next.into()) {
             // The first was cut off, and the protocol has no way to ask for the rest.
-            self.pending.remove(&first);
+            self.forget(first);
             self.receive_sequence = next.into();
             true
         } else {
             false
         }
+    }
+
+    fn forget(&mut self, sequence: u16) -> Option<Pending> {
+        let pending = self.pending.remove(&sequence)?;
+        self.held -= BOOKKEEPING + pending.chunks.values().map(|data| BOOKKEEPING + data.len()).sum::<usize>();
+        Some(pending)
     }
 
     /// Store a packet. True when it held something new.
@@ -424,17 +435,18 @@ impl Messenger {
         let field = |at: usize| u16::from_le_bytes([header[at], header[at + 1]]);
         let (id, sequence, total, location) = (field(0), field(2), field(4), field(6));
 
-        let held: usize = self.pending.values().flat_map(|p| p.chunks.values()).map(Vec::len).sum();
-        if held > MAX_PENDING {
+        if self.held > MAX_PENDING {
             return Err(Error::TooMuchData);
         }
         let mut new = false;
         let pending = self.pending.entry(sequence).or_insert_with(|| {
             new = true;
+            self.held += BOOKKEEPING;
             Pending { id, total, chunks: BTreeMap::new(), last_heard: now }
         });
         pending.chunks.entry(location).or_insert_with(|| {
             new = true;
+            self.held += BOOKKEEPING + data.len();
             data.to_vec()
         });
         if new {
@@ -466,5 +478,41 @@ fn decompress(packed: &[u8]) -> Result<Vec<u8>> {
             Ok(_) if zlib.total_in() as usize > read || zlib.total_out() > written => {}
             _ => return Err(Error::Zlib),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn part(sequence: u16, location: u16, data: &[u8]) -> Vec<u8> {
+        let header = [1, sequence, 900, location];
+        header.into_iter().flat_map(u16::to_le_bytes).chain(data.iter().copied()).collect()
+    }
+
+    /// Endless parts of messages that are never finished, with and without data.
+    #[test]
+    fn unfinished_messages_have_a_limit() {
+        for size in [0, MAX_MESSAGE_DATA_LENGTH] {
+            let (mut messenger, data) = (Messenger::default(), vec![7; size]);
+            let most = MAX_PENDING / (size + BOOKKEEPING) + 1;
+            let refused = (0..=most as u32).find(|n| {
+                let packet = part(2 + (n >> 16) as u16, *n as u16, &data);
+                matches!(messenger.keep(&packet, Duration::ZERO), Err(Error::TooMuchData))
+            });
+            assert!(refused.is_some_and(|n| n as usize > most / 2), "{size}: {refused:?}");
+        }
+    }
+
+    #[test]
+    fn a_message_that_is_done_with_takes_no_room() {
+        let mut messenger = Messenger::default();
+        for (sequence, location) in [(1, 0), (1, 300), (2, 0), (1, 0)] {
+            messenger.keep(&part(sequence, location, b"abc"), Duration::ZERO).unwrap();
+        }
+        assert_eq!(messenger.held, 5 * BOOKKEEPING + 9);
+        messenger.forget(1);
+        messenger.forget(2);
+        assert_eq!((messenger.held, messenger.pending.len()), (0, 0));
     }
 }

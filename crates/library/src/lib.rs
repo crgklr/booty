@@ -25,5 +25,5 @@ pub use model::{
     SystemShelf,
 };
 pub use owner::{Cabinet, OwnerError, OwnerHealth, Play, PlayId, PlayResult};
-pub use reader::{Damage, Inside, ReadInside, ReadProblem};
+pub use reader::{Damage, Inside, ReadInside, ReadProblem, Takes};
 pub use rom_reader::RomReader;

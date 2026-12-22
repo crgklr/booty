@@ -9,7 +9,7 @@ use crate::{
     trouble,
 };
 use booty_library::{GameKey, PlayResult};
-use booty_proto::{Game, Now, Problem, Request};
+use booty_proto::{FailedOption, Game, Now, Problem, Request};
 
 /// The note under the meter's number is this wide.
 const NOTE: f32 = 176.0;
@@ -221,12 +221,16 @@ impl App {
             Stage::Starting => (String::new(), say.invoke_starting()),
             Stage::Preparing if game.options.unlock => (String::new(), say.invoke_unlocking()),
             Stage::Preparing => (String::new(), say.invoke_preparing()),
+            // It has not taken in anything yet: it may still be restarting.
+            Stage::Sending { percent: 0, seconds: None } => (String::new(), say.invoke_starting()),
             Stage::Sending { percent, seconds } => {
                 let left = seconds.map(|s| say.invoke_time_left(i32::try_from(s).unwrap_or(i32::MAX)));
                 (format!("{percent}%"), left.unwrap_or_default())
             }
             Stage::Checking => (String::new(), say.invoke_checking()),
         };
+        // With no number that climbs, something else has to show that Booty is at work.
+        view.set_busy(count.is_empty());
         self.show_meter(view, game, count, &note);
         self.wake();
     }
@@ -291,6 +295,15 @@ impl App {
                 (say.invoke_missing_title(), vec![say.invoke_missing(title.clone()), say.invoke_copy_again()])
             }
             Problem::UnlockFailed => (say.invoke_unlock_title(), vec![say.invoke_unlock(title.clone())]),
+            Problem::OptionFailed { option } => match option {
+                FailedOption::FreePlay => {
+                    (say.invoke_free_play_title(), vec![say.invoke_free_play_failed(title.clone())])
+                }
+                FailedOption::MuteAttract => (say.invoke_mute_title(), vec![say.invoke_mute_failed(title.clone())]),
+                FailedOption::Setting { name } => {
+                    (say.invoke_setting_title(), vec![say.invoke_setting_failed(name.into(), title.clone())])
+                }
+            },
             Problem::TooBig { .. } => {
                 let (needs, has) = page::too_big(problem);
                 (say.invoke_big_title(), vec![say.invoke_big(title.clone(), needs, has)])
@@ -302,13 +315,16 @@ impl App {
             _ if cleared => (say.invoke_stopped_title(), vec![say.invoke_stopped(title.clone(), percent, times)]),
             _ => (say.invoke_stopped_title(), vec![say.invoke_not_started(title.clone())]),
         };
-        if cleared && !matches!(problem, Problem::NeedsPowerCycle) {
-            text.push(say.invoke_cleared());
-        }
-        if plan.layout == TroubleLayout::Card
-            && let Some(Now::Loaded { game: there, .. }) = self.state.as_ref().map(|s| &s.now)
-        {
+        let still_there = match self.state.as_ref().map(|s| &s.now) {
+            // A send that was refused changes nothing.
+            Some(Now::Loaded { game, .. }) => Some(game),
+            Some(Now::Failed { still_loaded, .. }) => still_loaded.as_ref(),
+            _ => None,
+        };
+        if let Some(there) = still_there {
             text.insert(1, say.invoke_still_on(self.look_of(there).title));
+        } else if cleared && !matches!(problem, Problem::NeedsPowerCycle) {
+            text.push(say.invoke_cleared());
         }
         if plan.layout != TroubleLayout::Card {
             // One paragraph there; three on the card.
@@ -322,7 +338,7 @@ impl App {
                 Act::Home => (say.invoke_not_now(), SharedString::new()),
                 Act::Back => (say.invoke_back(), SharedString::new()),
                 Act::Again => (say.invoke_try_again(), SharedString::new()),
-                Act::AgainLocked => (say.invoke_play_locked(), SharedString::new()),
+                Act::AgainWithout => (say.invoke_play_without(*problem == Problem::UnlockFailed), SharedString::new()),
                 Act::Pick if act == plan.acts[0] => (say.invoke_pick_another_loud(), SharedString::new()),
                 Act::Pick => (say.invoke_pick_another(), SharedString::new()),
                 Act::Address => (address.clone().unwrap_or_default().into(), say.invoke_address_tried()),
@@ -361,21 +377,27 @@ impl App {
     fn cancel(&mut self) {
         match self.cabinet_view() {
             // Nothing has been sent yet, so there is nothing to ask about.
-            View::Loading(Stage::Starting | Stage::Preparing) => {
-                self.trips.cancel();
-                self.ask(Request::Cancel);
-                self.loading.forget();
-                self.back();
+            View::Loading(Stage::Starting | Stage::Preparing) => self.stop_send(),
+            // Nothing has reached the cabinet, whatever the service calls it.
+            View::Loading(Stage::Sending { .. }) if self.trips.last.as_ref().is_some_and(|t| !t.cleared) => {
+                self.stop_send();
             }
             View::Loading(_) if self.trips.last.as_ref().is_some_and(|t| !t.canceled) => self.open(Screen::Cancel),
             _ => {}
         }
     }
 
+    fn stop_send(&mut self) {
+        self.trips.cancel();
+        self.ask(Request::Cancel);
+        self.loading.forget();
+        self.back();
+    }
+
     fn act(&mut self, act: Act) {
         let (game, view) = (self.cabinet_game(), self.cabinet_view());
         let old = self.trips.last.as_ref().and_then(|t| t.replaces.clone());
-        let from = match view {
+        let from = match &view {
             View::Canceled if act == Act::PutBack => Rect::new(0.0, 600.0, 640.0, 200.0),
             View::Canceled if old.is_some() => Rect::new(640.0, 600.0, 640.0, 200.0),
             View::Canceled => Rect::new(0.0, 600.0, 1280.0, 200.0),
@@ -383,8 +405,9 @@ impl App {
         };
         match (act, game) {
             (Act::Again, Some(game)) => return self.send(game, from),
-            (Act::AgainLocked, Some(mut game)) => {
-                game.options.unlock = false;
+            (Act::AgainWithout, Some(game)) => {
+                let View::Failed { problem, .. } = view else { return };
+                let game = self.without(game, &problem);
                 return self.send(game, from);
             }
             (Act::PutBack, _) => {

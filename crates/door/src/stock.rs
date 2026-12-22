@@ -262,7 +262,7 @@ pub mod tests {
             gallery: Vec::new(),
             files: Vec::new(),
             options: Options::default(),
-            has_unlock: false,
+            takes: booty_library::Takes::default(),
             plays: 0,
         }
     }

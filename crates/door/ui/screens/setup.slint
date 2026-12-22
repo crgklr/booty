@@ -12,6 +12,9 @@ export global SetupView {
     in property <image> painting;
     in property <int> games;
     in property <[Slim]> spines;
+    in property <[string]> regions;
+    in property <int> region;
+    callback set-region(int);
     callback use;
     callback type-address;
     callback start;
@@ -68,6 +71,28 @@ export component Setup inherits Rectangle {
     if SetupView.step == SetupStep.found: Card {
         title: [@tr("FOUND IT")];
         text: @tr("A cabinet answered at {}.", SetupView.address);
+    }
+    if SetupView.step == SetupStep.found: Rectangle {
+        x: 900px;
+        y: 400px;
+        width: 380px;
+        height: 200px;
+        Words { x: Theme.margin; y: 18px; text: @tr("Region"); }
+        // Three, and two below them.
+        for region[n] in SetupView.regions: Button {
+            property <int> across: n < 3 ? 3 : 2;
+            property <int> place: n < 3 ? n : n - 3;
+            x: round(380 * self.place / self.across) * 1px;
+            y: n < 3 ? 56px : 128px;
+            width: round(380 * (self.place + 1) / self.across) * 1px - self.x;
+            height: 72px;
+            text: region;
+            size: 30px;
+            edge: 8px;
+            fill: n == SetupView.region ? Theme.ink : Theme.step(Theme.peach, Theme.ink, n);
+            text-color: n == SetupView.region ? Theme.white : Theme.ink;
+            tapped => { SetupView.set-region(n); }
+        }
     }
     if SetupView.step == SetupStep.found: BigButton {
         x: 0px;

@@ -8,7 +8,7 @@ use crate::{
     slam::Rect,
 };
 use booty_library::{GameKey, Need, Options};
-use booty_proto::{Now, Problem, Request};
+use booty_proto::{FailedOption, Now, Problem, Request};
 
 /// The room for words on the card.
 const ROOM: f32 = 432.0;
@@ -22,7 +22,7 @@ pub struct PageScreen {
     asked: Option<booty_proto::Game>,
 }
 
-/// An option that does something for the game it is shown with.
+/// What the file that will be sent can be given. No other option is shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Choice {
     Unlock,
@@ -31,16 +31,13 @@ enum Choice {
 }
 
 fn choices(page: &GamePage) -> Vec<Choice> {
-    // Free play and sound are settings of the NAOMI family's own system menu.
-    let has_menu = matches!(page.game.system, Some(System::Naomi | System::Naomi2));
-    let mut choices = Vec::new();
-    if page.has_unlock {
-        choices.push(Choice::Unlock);
-    }
-    if has_menu {
-        choices.extend([Choice::FreePlay, Choice::AttractSound]);
-    }
-    choices
+    let takes = page.takes;
+    let all = [
+        (takes.unlock, Choice::Unlock),
+        (takes.free_play, Choice::FreePlay),
+        (takes.mute_attract, Choice::AttractSound),
+    ];
+    all.into_iter().filter(|(taken, _)| *taken).map(|(_, choice)| choice).collect()
 }
 
 pub fn connect(door: &Door) {
@@ -111,7 +108,7 @@ impl App {
         let made = walls::maker_and_year(&say, &page.game);
         facts.extend(measure.wrap(&made, ROOM, 28.0));
         facts.extend(page.players.map(|n| say.invoke_players(n.into()).to_string()));
-        if page.has_unlock && page.options.unlock {
+        if page.takes.unlock && page.options.unlock {
             facts.push(say.invoke_unlocked().into());
         }
         let missing = self.missing(n);
@@ -148,9 +145,20 @@ impl App {
             (Some(note), _) if page.game.special => note.clone(),
             (_, Some(controls)) => say.invoke_needs_controls(controls.as_str().into()).into(),
             (Some(note), None) => note.clone(),
+            _ if self.is_refused_here(page) => say.invoke_refused_here().into(),
             _ if vertical => say.invoke_needs_vertical().into(),
             _ => String::new(),
         }
+    }
+
+    /// Some games do not start on a cabinet set to one region.
+    fn is_refused_here(&self, page: &GamePage) -> bool {
+        let region = self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map(|c| c.region);
+        matches!(
+            (page.needs.refused_by, region),
+            (Some(booty_library::Region::Japan), Some(booty_proto::Region::Japan))
+                | (Some(booty_library::Region::Usa), Some(booty_proto::Region::Usa))
+        )
     }
 
     pub(super) fn wrong_system(&self, needs: System, say: &Say<'_>) -> String {
@@ -202,6 +210,26 @@ impl App {
         self.refresh();
     }
 
+    /// Turns the option off that could not be applied, for this send and the next ones.
+    pub(super) fn without(&mut self, mut game: booty_proto::Game, problem: &Problem) -> booty_proto::Game {
+        let options = &mut game.options;
+        match problem {
+            Problem::OptionFailed { option: FailedOption::FreePlay } => options.free_play = false,
+            Problem::OptionFailed { option: FailedOption::MuteAttract } => options.mute_attract = false,
+            Problem::OptionFailed { option: FailedOption::Setting { name } } => {
+                options.settings.remove(name);
+            }
+            _ => options.unlock = false,
+        }
+        if let Some(n) = self.stock.find_sent(&game) {
+            let page = &mut self.stock.games[n];
+            page.options = game.options.clone();
+            let (key, options) = (page.game.key.clone(), page.options.clone());
+            self.change(move |library| library.set_options(&key, &options));
+        }
+        game
+    }
+
     pub(super) fn change(
         &self,
         change: impl FnOnce(&booty_library::Library) -> Result<(), booty_library::OwnerError> + Send + 'static,
@@ -218,9 +246,14 @@ impl App {
         let id = if let GameKey::Catalog(id) = page.game.key { Some(id) } else { None };
         // A file that does not say what it is for is taken to be for the cabinet it is sent to.
         let own = self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map_or(System::Naomi, |c| c.system);
-        let shown = choices(page);
-        let options =
-            Options { unlock: page.options.unlock && shown.contains(&Choice::Unlock), ..page.options.clone() };
+        // The service refuses a game with an option its file cannot take.
+        let takes = page.takes;
+        let options = Options {
+            unlock: page.options.unlock && takes.unlock,
+            free_play: page.options.free_play && takes.free_play,
+            mute_attract: page.options.mute_attract && takes.mute_attract,
+            ..page.options.clone()
+        };
         Some(booty_proto::Game {
             id,
             title: page.game.title.clone(),
@@ -355,11 +388,10 @@ mod tests {
     }
 
     #[test]
-    fn a_plain_cabinet_has_a_menu_of_its_own_and_other_systems_do_not() {
+    fn only_options_the_file_can_take_are_offered() {
         let mut page = crate::stock::tests::game(1, System::Naomi, "Other");
-        assert_eq!(choices(&page), [Choice::FreePlay, Choice::AttractSound]);
-        page.game.system = Some(System::Chihiro);
-        page.has_unlock = true;
-        assert_eq!(choices(&page), [Choice::Unlock]);
+        assert!(choices(&page).is_empty());
+        page.takes = booty_library::Takes { unlock: true, free_play: false, mute_attract: true };
+        assert_eq!(choices(&page), [Choice::Unlock, Choice::AttractSound]);
     }
 }

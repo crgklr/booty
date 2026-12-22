@@ -7,8 +7,8 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 use booty_rom::header::{Executable, Header, Region, Section};
 use booty_rom::rom_patch::SettingsPatcher;
 use booty_rom::{
-    Choice, EepromPlan, Error, Extras, Half, NoUnlock, Outcome, Patch, PrepareError, Request, identify, plan, prepare,
-    sha1,
+    Choice, EepromPlan, Error, Extras, Half, NoUnlock, Outcome, Patch, PrepareError, Request, Wish, identify, plan,
+    prepare, sha1,
 };
 
 /// A game with this serial and nothing else in it.
@@ -181,13 +181,16 @@ fn wanted(file: &mut Cursor<Vec<u8>>, extras: Extras) -> Result<Request, NoUnloc
 #[test]
 fn an_unlock_by_setting_needs_no_patch_and_wins_over_the_owner() {
     let locked = [("Character Unlock Level".to_owned(), "No Unlocks".to_owned())].into();
-    let request =
-        wanted(&mut game(b"BBG0", 0x2000), Extras { unlock: true, free_play: true, mute: false, settings: locked });
+    let request = wanted(
+        &mut game(b"BBG0", 0x2000),
+        Extras { unlock: true, free_play: true, region: Region::Korea, settings: locked, ..Extras::default() },
+    );
     let request = request.unwrap();
     assert!(request.patches.is_empty() && !request.force_free_play);
-    let Some(EepromPlan::Choices { choices, .. }) = request.eeprom else { panic!("no settings") };
-    assert_eq!(choices[1], Choice::new(Half::Game, "Character Unlock Level", "Full Unlock"));
-    assert_eq!(choices[2], Choice::free_play());
+    let Some(EepromPlan::Choices { choices, region: Region::Korea }) = request.eeprom else { panic!("no settings") };
+    assert_eq!(choices[0], Choice::new(Half::Game, "Region", "Korea"), "first, so that the owner's own wins");
+    assert_eq!(choices[2], Choice::new(Half::Game, "Character Unlock Level", "Full Unlock"));
+    assert_eq!(choices[3], Choice::free_play());
 }
 
 #[test]
@@ -197,4 +200,26 @@ fn a_game_without_a_known_unlock_is_refused_and_plain_wishes_are_plain() {
     assert_eq!(wanted(&mut file, Extras::default()).unwrap(), Request::default());
     let quiet = wanted(&mut file, Extras { mute: true, ..Extras::default() }).unwrap();
     assert_eq!(quiet, Request { force_silent_attract: true, ..Request::default() });
+}
+
+#[test]
+fn a_wish_that_cannot_be_met_is_named() {
+    let unmet = |serial, extras| {
+        let mut file = game(serial, 0x2000);
+        let plan = plan(&identify(&mut file).unwrap(), &extras).unwrap();
+        plan.unmet(&prepare(file, &plan.request).err().unwrap())
+    };
+    let set = |name: &str, value: &str| Extras {
+        free_play: true,
+        settings: [(name.to_owned(), value.to_owned())].into(),
+        ..Extras::default()
+    };
+    assert_eq!(unmet(b"ABC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
+    assert_eq!(unmet(b"ABC0", Extras { mute: true, ..Extras::default() }), Some(Wish::Mute));
+    assert_eq!(unmet(b"BBG0", set("Region", "Mars")), Some(Wish::Setting("Region".into())));
+    assert_eq!(unmet(b"BBG0", set("Color", "Red")), Some(Wish::Setting("Color".into())));
+    // Only a Korean game has a voice type to choose.
+    assert_eq!(unmet(b"BBG0", set("Voice Type", "On")), Some(Wish::Setting("Voice Type".into())));
+    // Crazy Taxi's protection cannot be taken out of this file, so nothing can be attached.
+    assert_eq!(unmet(b"BAC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
 }

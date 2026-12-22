@@ -17,6 +17,8 @@ export global SettingsView {
     in property <string> address;
     in property <bool> vertical;
     in property <bool> key-chip;
+    in property <[string]> regions;
+    in property <int> region;
     in property <image> painting;
     // What the service says about the cabinet, in large and small words.
     in property <string> connection;
@@ -25,6 +27,7 @@ export global SettingsView {
     callback change-address;
     callback set-vertical(bool);
     callback set-key-chip(bool);
+    callback set-region(int);
     callback check;
 
     // Power-on.
@@ -63,10 +66,10 @@ export global SettingsView {
 component Line inherits Block {
     in property <string> label;
     in property <string> value;
-    height: 100px;
+    height: 80px;
     width: 800px;
-    Words { x: Theme.margin; y: 50px - 18px * Theme.cap; text: root.label; face: Face.label; size: 36px; color: root.now-color; }
-    Words { x: 776px; y: 50px - 18px * Theme.cap; text: root.value; size: min(36px, 480px / max(0.1, Ink.width(root.value, Face.body))); side: Side.right; color: root.now-color; }
+    Words { x: Theme.margin; y: 40px - 18px * Theme.cap; text: root.label; face: Face.label; size: 36px; color: root.now-color; }
+    Words { x: 776px; y: 40px - 18px * Theme.cap; text: root.value; size: min(36px, 480px / max(0.1, Ink.width(root.value, Face.body))); side: Side.right; color: root.now-color; }
 }
 
 component CabinetPane inherits Rectangle {
@@ -75,32 +78,46 @@ component CabinetPane inherits Rectangle {
     Fitted { x: Theme.margin; y: 42px; text: SettingsView.name.to-uppercase(); room: 500px; largest: 100px; }
     Words { x: Theme.margin; y: 134px; text: SettingsView.system; }
     Line { y: 200px; label: @tr("Name"); value: SettingsView.name; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; tapped => { SettingsView.change-name(); } }
-    Line { y: 300px; label: @tr("Address"); value: SettingsView.address; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; tapped => { SettingsView.change-address(); } }
-    Line { y: 400px; label: @tr("Monitor"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Line { y: 280px; label: @tr("Address"); value: SettingsView.address; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; tapped => { SettingsView.change-address(); } }
+    Line { y: 360px; label: @tr("Monitor"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
     Choices {
         x: 400px;
-        y: 400px;
+        y: 360px;
         width: 400px;
-        height: 100px;
+        height: 80px;
         options: [@tr("Horizontal"), @tr("Vertical")];
         chosen: SettingsView.vertical ? 1 : 0;
         fill: root.fill;
         text-color: Theme.ink;
         choose(n) => { SettingsView.set-vertical(n == 1); }
     }
-    Line { y: 500px; label: @tr("Zero key chip"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; }
+    Line { y: 440px; label: @tr("Zero key chip"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; }
     Choices {
         x: 400px;
-        y: 500px;
+        y: 440px;
         width: 400px;
-        height: 100px;
+        height: 80px;
         options: [@tr("Yes"), @tr("No")];
         chosen: SettingsView.key-chip ? 0 : 1;
         fill: root.fill;
         text-color: Theme.ink;
         choose(n) => { SettingsView.set-key-chip(n == 0); }
     }
-    for n in 3: Rectangle { x: 0px; y: 298px + n * 100px; width: 800px; height: 4px; background: root.fill; }
+    Line { y: 520px; label: @tr("Region"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Choices {
+        x: 180px;
+        y: 520px;
+        width: 620px;
+        height: 80px;
+        options: SettingsView.regions;
+        chosen: SettingsView.region;
+        size: 30px;
+        edge: 6px;
+        fill: root.fill;
+        text-color: Theme.ink;
+        choose(n) => { SettingsView.set-region(n); }
+    }
+    for n in 4: Rectangle { x: 0px; y: 278px + n * 80px; width: 800px; height: 4px; background: root.fill; }
     BigButton { x: 0px; y: 600px; width: 580px; height: 200px; enabled: false; text: SettingsView.connection; more: SettingsView.on-it; most: 70px; fill: Theme.ink; }
     Button { x: 580px; y: 600px; width: 220px; height: 200px; text: @tr("Check again"); size: 36px; fill: Theme.yellow; text-color: Theme.ink; tapped => { SettingsView.check(); } }
 }

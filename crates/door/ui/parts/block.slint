@@ -108,6 +108,7 @@ export component Choices inherits Rectangle {
     in property <color> fill;
     in property <color> text-color;
     in property <length> size: 36px;
+    in property <length> edge: Theme.margin;
     // A game's options show the chosen one in the game's color. Settings show it in ink or white.
     in property <color> chosen-fill: root.text-color;
     in property <color> chosen-text: root.text-color == Theme.white ? Theme.ink : Theme.white;
@@ -119,6 +120,7 @@ export component Choices inherits Rectangle {
         height: root.height;
         text: option;
         size: root.size;
+        edge: root.edge;
         fill: n == root.chosen ? root.chosen-fill
             : root.alternate ? Theme.step(root.fill, root.text-color, n) : Theme.tone(root.fill, root.text-color, 0.30);
         text-color: n == root.chosen ? root.chosen-text : root.text-color;

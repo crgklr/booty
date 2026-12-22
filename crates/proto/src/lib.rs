@@ -51,6 +51,20 @@ pub struct Cabinet {
     pub key_chip: bool,
     /// Skip the NetDIMM's own memory check after a send.
     pub skip_memory_check: bool,
+    /// What the cabinet's BIOS is set to. Cabinets saved before Booty asked count as Japanese, as in the original tools.
+    #[serde(default)]
+    pub region: Region,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Region {
+    #[default]
+    Japan,
+    Usa,
+    Export,
+    Korea,
+    Australia,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -140,6 +154,10 @@ pub enum Now {
         game: Game,
         problem: Problem,
         failures: u32,
+        /// The game that was on the cabinet before and still is. `None` when it is gone, when there was none, and
+        /// when nobody can tell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        still_loaded: Option<Game>,
     },
 }
 
@@ -159,6 +177,10 @@ pub enum Problem {
     },
     /// The unlock was asked for and could not be applied. Nothing was sent.
     UnlockFailed,
+    /// The same for something else the owner asked for.
+    OptionFailed {
+        option: FailedOption,
+    },
     ConnectionLost,
     MemoryCheckFailed,
     /// The running game will not give way. Only turning the cabinet off and on helps.
@@ -166,6 +188,17 @@ pub enum Problem {
     /// Something unexpected. The text is for the log, never for the screen.
     Other {
         detail: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "option", rename_all = "snake_case")]
+pub enum FailedOption {
+    FreePlay,
+    MuteAttract,
+    /// One of the game's own settings.
+    Setting {
+        name: String,
     },
 }
 
@@ -205,9 +238,27 @@ mod tests {
             state: Box::new(State {
                 cabinet: None,
                 power_on: PowerOn::LastPlayed,
-                now: Now::Failed { game: game(), problem: Problem::TooBig { needs: 2, has: 1 }, failures: 2 },
+                now: Now::Failed {
+                    game: game(),
+                    problem: Problem::TooBig { needs: 2, has: 1 },
+                    failures: 2,
+                    still_loaded: None,
+                },
             }),
         };
         assert_eq!(serde_json::from_str::<Event>(&to_line(&event).unwrap()).unwrap(), event);
+        for option in [FailedOption::MuteAttract, FailedOption::Setting { name: "Region".into() }] {
+            let event = Event::Refused { problem: Problem::OptionFailed { option } };
+            assert_eq!(serde_json::from_str::<Event>(&to_line(&event).unwrap()).unwrap(), event);
+        }
+    }
+
+    #[test]
+    fn a_cabinet_from_before_regions_is_japanese() {
+        let old = r#"{"name":"Den","address":"10.77.0.2","system":"naomi","key_chip":true,"skip_memory_check":false}"#;
+        let cabinet: Cabinet = serde_json::from_str(old).unwrap();
+        assert_eq!(cabinet.region, Region::Japan);
+        let there = Cabinet { region: Region::Australia, ..cabinet };
+        assert_eq!(serde_json::from_str::<Cabinet>(&to_line(&there).unwrap()).unwrap(), there);
     }
 }

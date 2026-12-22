@@ -8,7 +8,9 @@ use booty_cabinetd::{
     prepare::{GameFiles, Image, Prepare},
 };
 use booty_netdimm::pretend::{Behavior, Cabinet};
-use booty_proto::{self as proto, Event, Game, Now, Options, PowerOn, Problem, Request, State, System, to_line};
+use booty_proto::{
+    self as proto, Event, FailedOption, Game, Now, Options, PowerOn, Problem, Region, Request, State, System, to_line,
+};
 use std::{
     fs,
     io::{self, BufRead, BufReader, Write},
@@ -46,11 +48,16 @@ impl Prepare for SlowUnlock {
         GameFiles.look(game)
     }
 
-    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+    fn prepare(
+        &self,
+        game: &Game,
+        cabinet: &proto::Cabinet,
+        canceled: &dyn Fn() -> bool,
+    ) -> Result<Box<dyn Image>, Problem> {
         while game.options.unlock && !canceled() {
             thread::sleep(ms(5));
         }
-        GameFiles.prepare(game, canceled)
+        GameFiles.prepare(game, cabinet, canceled)
     }
 }
 
@@ -84,6 +91,8 @@ impl Setup {
             reset_timer_every: ms(40),
             report_every: ms(5),
             retry_pause: ms(20),
+            comeback_limit: ms(500),
+            question_limit: ms(1500),
             check_every: ms(15),
             check_silence: Duration::from_secs(3),
             restart_limit: Duration::from_secs(3),
@@ -139,6 +148,7 @@ fn known_cabinet() -> proto::Cabinet {
         system: System::Naomi,
         key_chip: true,
         skip_memory_check: false,
+        region: Default::default(),
     }
 }
 
@@ -287,7 +297,7 @@ fn one_retry_then_failed() {
 
     setup.cabinet.change(|b| b.breaks = 2);
     door.send(&game);
-    let failed = Now::Failed { game: game.clone(), problem: Problem::ConnectionLost, failures: 2 };
+    let failed = Now::Failed { game: game.clone(), problem: Problem::ConnectionLost, failures: 2, still_loaded: None };
     assert_eq!(door.until(is_failed).last(), Some(&failed));
     assert_eq!(setup.cabinet.game(), None);
     // Asking again works, and dismissing shows that nothing is left.
@@ -306,7 +316,10 @@ fn a_failed_memory_check_is_sent_again_once() {
     setup.cabinet.change(|b| b.bad_checks = 2);
     door.send(&game);
     let seen = door.until(is_failed);
-    assert_eq!(seen.last(), Some(&Now::Failed { game, problem: Problem::MemoryCheckFailed, failures: 2 }));
+    assert_eq!(
+        seen.last(),
+        Some(&Now::Failed { game, problem: Problem::MemoryCheckFailed, failures: 2, still_loaded: None })
+    );
 }
 
 #[test]
@@ -358,7 +371,7 @@ fn a_stubborn_game_needs_a_power_cycle_and_then_goes_on_by_itself() {
     setup.cabinet.change(|b| b.stubborn = true);
     let new = setup.game("new", 60_000);
     door.send(&new);
-    let failed = Now::Failed { game: new.clone(), problem: Problem::NeedsPowerCycle, failures: 2 };
+    let failed = Now::Failed { game: new.clone(), problem: Problem::NeedsPowerCycle, failures: 2, still_loaded: None };
     assert_eq!(door.until(is_failed).last(), Some(&failed));
     assert!(setup.cabinet.game().unwrap().running, "the old game goes on");
     setup.cabinet.power(false);
@@ -544,7 +557,7 @@ fn a_cabinet_that_goes_silent_or_dark_in_a_send() {
     door.send(&game);
     door.until(|now| is_sending(now) && !matches!(now, Now::Sending { sent: 0, .. }));
     setup.cabinet.power(false);
-    let expected = Now::Failed { game, problem: Problem::CannotReach, failures: 2 };
+    let expected = Now::Failed { game, problem: Problem::CannotReach, failures: 2, still_loaded: None };
     assert_eq!(door.until(is_failed).last(), Some(&expected));
 }
 
@@ -571,7 +584,8 @@ fn an_unlock_that_does_not_fit_stops_the_send() {
     let unknown = Game { options: Options { unlock: true, ..Default::default() }, ..old.clone() };
     for game in [game, unknown] {
         door.send(&game);
-        let expected = Now::Failed { game, problem: Problem::UnlockFailed, failures: 1 };
+        let expected =
+            Now::Failed { game, problem: Problem::UnlockFailed, failures: 1, still_loaded: Some(old.clone()) };
         assert_eq!(door.until(is_failed).last(), Some(&expected));
     }
     assert_eq!(count(&setup, UPLOAD), uploads);
@@ -582,18 +596,109 @@ fn an_unlock_that_does_not_fit_stops_the_send() {
 fn what_cannot_be_prepared_says_why() {
     let setup = Setup::bare(Behavior::default());
     let game = setup.game("a", 50_000);
-    let prepare = |game: &Game| GameFiles.prepare(game, &|| false).err();
+    let prepare = |game: &Game| GameFiles.prepare(game, &known_cabinet(), &|| false).err();
     assert_eq!(prepare(&game), None);
     let wishes = [
-        Options { free_play: true, ..Default::default() },
-        Options { mute_attract: true, ..Default::default() },
-        Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() },
+        (Options { free_play: true, ..Default::default() }, FailedOption::FreePlay),
+        (Options { mute_attract: true, ..Default::default() }, FailedOption::MuteAttract),
+        (
+            Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() },
+            FailedOption::Setting { name: "Damage Level".into() },
+        ),
     ];
-    for options in wishes {
-        let problem = prepare(&Game { options, ..game.clone() });
-        assert!(matches!(problem, Some(Problem::Other { .. })), "{problem:?}");
+    for (options, option) in wishes {
+        assert_eq!(prepare(&Game { options, ..game.clone() }), Some(Problem::OptionFailed { option }));
     }
     assert_eq!(prepare(&Game { file: setup.folder.join("gone"), ..game.clone() }), Some(Problem::FileMissing));
     assert_eq!(prepare(&Game { file: setup.folder.clone(), ..game.clone() }), Some(Problem::FileDamaged));
     assert_eq!(prepare(&setup.game("empty", 0)), Some(Problem::FileDamaged));
+}
+
+/// A connection that closes fails at once, but a NetDIMM needs a while to restart.
+#[test]
+fn the_retry_waits_for_a_cabinet_that_restarts() {
+    let mut setup = Setup::bare(Behavior { speed: Some(20_000_000), ..Default::default() });
+    // The real ones.
+    setup.timing.comeback_limit = Timing::default().comeback_limit;
+    setup.timing.retry_pause = Timing::default().retry_pause;
+    setup.start();
+    let mut door = setup.door();
+    door.ask(Request::SetCabinet { cabinet: known_cabinet() });
+    door.until(|now| *now == Now::Empty);
+    let game = setup.game("a", 20_000_000);
+    door.send(&game);
+    door.until(|now| matches!(now, Now::Sending { sent, .. } if *sent > 0));
+    setup.cabinet.power(false);
+    let went = Instant::now();
+    door.until(|now| matches!(now, Now::Sending { sent: 0, .. }));
+    thread::sleep(Duration::from_secs(10).saturating_sub(went.elapsed()));
+    setup.cabinet.power(true);
+    let seen = door.until(|now| is_loaded(now) || is_failed(now));
+    assert!(went.elapsed() > Duration::from_secs(10));
+    assert!(is_loaded(seen.last().unwrap()), "{seen:?}");
+    assert_eq!(setup.cabinet.game().unwrap().size, 20_000_000);
+}
+
+#[test]
+fn canceling_while_waiting_for_the_cabinet_to_come_back() {
+    let mut setup = Setup::new(Behavior { speed: Some(20_000_000), ..Default::default() });
+    setup.timing.comeback_limit = LONG;
+    setup.start();
+    let mut door = setup.door();
+    door.until(|now| *now == Now::Empty);
+    door.send(&setup.game("a", 20_000_000));
+    door.until(|now| matches!(now, Now::Sending { sent, .. } if *sent > 0));
+    setup.cabinet.power(false);
+    door.until(|now| matches!(now, Now::Sending { sent: 0, .. }));
+    let asked = Instant::now();
+    door.ask(Request::Cancel);
+    door.until(|now| matches!(now, Now::Empty | Now::Unreachable { .. }));
+    assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+}
+
+/// Every piece comes in time, but there is no end to them.
+#[test]
+fn an_answer_that_drips_forever_is_given_up_and_blocks_nobody() {
+    let setup = Setup::bare(Behavior { drip: Some(ms(10)), ..Default::default() });
+    let mut door = setup.door();
+    let start = Instant::now();
+    door.ask(Request::SetCabinet { cabinet: known_cabinet() });
+    let asked = |setup: &Setup| count(setup, 0x05);
+    while asked(&setup) == 0 {
+        assert!(start.elapsed() < LONG);
+        thread::sleep(ms(5));
+    }
+    // It is dripping now, and the door is still served.
+    let request = Instant::now();
+    door.ask(Request::SetPowerOn { power_on: PowerOn::LastPlayed });
+    while door.state().power_on != PowerOn::LastPlayed {}
+    assert!(request.elapsed() < ms(1000), "{:?}", request.elapsed());
+    // It gives up and asks again.
+    while asked(&setup) < 2 {
+        assert!(start.elapsed() < LONG, "still waiting for the first answer");
+        thread::sleep(ms(5));
+    }
+    setup.cabinet.change(|b| b.drip = None);
+    door.until(|now| *now == Now::Empty);
+}
+
+#[test]
+fn cancel_ends_a_wait_for_a_dripping_answer() {
+    let mut setup = Setup::new(Behavior { check_time: LONG, ..Default::default() });
+    setup.timing.question_limit = LONG;
+    setup.start();
+    let mut door = setup.door();
+    door.until(|now| *now == Now::Empty);
+    door.send(&setup.game("a", 50_000));
+    door.until(|now| matches!(now, Now::Checking { .. }));
+    setup.cabinet.change(|b| b.drip = Some(ms(10)));
+    let before = count(&setup, 0x05);
+    while count(&setup, 0x05) <= before {
+        thread::sleep(ms(5));
+    }
+    let asked = Instant::now();
+    door.ask(Request::Cancel);
+    door.until(|now| *now == Now::Empty);
+    assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+    setup.cabinet.change(|b| b.drip = None);
 }

@@ -6,29 +6,58 @@
 //! made for.
 
 use std::collections::BTreeMap;
+use std::io::{self, Read, Seek};
 
+use crate::error::Error;
 use crate::header::Region;
-use crate::identify::Identity;
-use crate::prepare::{Choice, EepromPlan, Half, Patch, PrepareError, Request};
-use crate::settings::naomi::has_definition;
+use crate::identify::{Identity, identify};
+use crate::prepare::{Choice, EepromPlan, Half, Patch, PrepareError, Request, prepare};
+use crate::settings::naomi::{SettingsManager, has_definition};
 
 /// What the owner wants from a game.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Extras {
     pub unlock: bool,
     pub free_play: bool,
     pub mute: bool,
+    /// What the cabinet is set to. Settings start from what the game has for it.
+    pub region: Region,
     /// The game's own settings: names and labels of values, as in its definition file.
     pub settings: BTreeMap<String, String>,
+}
+
+/// Nothing, on a Japanese cabinet: what the source assumes when nobody says.
+impl Default for Extras {
+    fn default() -> Self {
+        Extras { unlock: false, free_play: false, mute: false, region: Region::Japan, settings: BTreeMap::new() }
+    }
+}
+
+/// One of the things in [`Extras`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wish {
+    Unlock,
+    FreePlay,
+    Mute,
+    Setting(String),
+}
+
+/// What a file can be given.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Takes {
+    pub unlock: bool,
+    pub free_play: bool,
+    pub mute: bool,
 }
 
 /// How to give a game what the owner wants.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
     pub request: Request,
-    /// The patches in the request that unlock something.
-    unlock_patches: Vec<String>,
-    unlock_setting: bool,
+    /// What each patch in the request is for.
+    patches: Vec<(String, Wish)>,
+    /// What each setting in the request is for.
+    settings: Vec<(String, Wish)>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -101,57 +130,107 @@ pub fn plan(file: &Identity, wanted: &Extras) -> Result<Plan, NoUnlock> {
     let mut request = Request::default();
     let mut choices: Vec<Choice> =
         wanted.settings.iter().map(|(name, value)| Choice::new(Half::Game, name, value)).collect();
+    let mut settings: Vec<_> = wanted.settings.keys().map(|name| (name.clone(), Wish::Setting(name.clone()))).collect();
+    let mut names = Vec::new();
+    let mut add = |request: &mut Request, found: Vec<Patch>, wish: Wish| {
+        names.extend(found.iter().map(|patch| (patch.name.clone(), wish.clone())));
+        request.patches.extend(found);
+    };
 
-    let (mut unlock_patches, mut unlock_setting) = (Vec::new(), false);
     if wanted.unlock {
-        request.patches = patches(file, Kind::Unlock);
-        unlock_patches = request.patches.iter().map(|patch| patch.name.clone()).collect();
-        // Last, so that it wins over the owner's own choice of the same setting.
-        if let Some((_, name, value)) = UNLOCK_SETTINGS.iter().find(|(game, ..)| serial == Some(**game)) {
-            choices.push(Choice::new(Half::Game, *name, *value));
-            unlock_setting = true;
-        }
-        if unlock_patches.is_empty() && !unlock_setting {
+        let found = patches(file, Kind::Unlock);
+        let setting = UNLOCK_SETTINGS.iter().find(|(game, ..)| serial == Some(**game));
+        if found.is_empty() && setting.is_none() {
             return Err(NoUnlock);
+        }
+        add(&mut request, found, Wish::Unlock);
+        // Last, so that it wins over the owner's own choice of the same setting.
+        if let Some((_, name, value)) = setting {
+            choices.push(Choice::new(Half::Game, *name, *value));
+            settings.push(((*name).to_owned(), Wish::Unlock));
         }
     }
     if wanted.free_play {
         if serial.is_some_and(has_definition) {
-            choices.push(Choice::free_play());
+            let choice = Choice::free_play();
+            settings.push((choice.setting.clone(), Wish::FreePlay));
+            choices.push(choice);
         } else {
             let found = patches(file, Kind::FreePlay);
             request.force_free_play = found.is_empty();
-            request.patches.extend(found);
+            add(&mut request, found, Wish::FreePlay);
         }
     }
     if wanted.mute {
         let found = patches(file, Kind::Mute);
         request.force_silent_attract = found.is_empty();
-        request.patches.extend(found);
+        add(&mut request, found, Wish::Mute);
     }
     if !choices.is_empty() {
-        // Japan is what the source takes when nobody says which region the cabinet is.
-        request.eeprom = Some(EepromPlan::Choices { region: Region::Japan, choices });
+        // The owner's own choice comes later and wins.
+        choices.splice(0..0, serial.and_then(|serial| own_region(serial, wanted.region)));
+        request.eeprom = Some(EepromPlan::Choices { region: wanted.region, choices });
     }
-    Ok(Plan { request, unlock_patches, unlock_setting })
+    Ok(Plan { request, patches: names, settings })
+}
+
+/// Some games keep the cabinet's region among their own settings. When a game makes them itself it writes the region
+/// it runs in, and so must whoever writes them for it.
+fn own_region(serial: [u8; 4], region: Region) -> Option<Choice> {
+    let label = match region {
+        Region::Japan => "Japan",
+        Region::Usa => "USA",
+        Region::Export => "Export",
+        Region::Korea => "Korea",
+        Region::Australia => "Australia",
+    };
+    // Settings that cannot be read are an error as soon as they are attached.
+    let settings = SettingsManager::built_in().from_serial(&serial).ok()?.game.settings;
+    let own = settings.iter().find(|setting| setting.name == "Region")?;
+    own.values.iter().any(|(_, value)| value == label).then(|| Choice::new(Half::Game, "Region", label))
 }
 
 impl Plan {
-    /// Whether this error means that the unlock could not be applied.
-    pub fn lost_unlock(&self, error: &PrepareError) -> bool {
+    /// Which wish could not be met, going by the error from [`crate::prepare`]. `None` when it is about the file.
+    pub fn unmet(&self, error: &PrepareError) -> Option<Wish> {
+        // When no setting can be attached, a lost unlock matters most.
+        let any_setting = || {
+            let unlock = self.settings.iter().find(|(_, wish)| *wish == Wish::Unlock);
+            unlock.or(self.settings.first()).map(|(_, wish)| wish.clone())
+        };
+        let find = |list: &[(String, Wish)], wanted: &String| {
+            list.iter().find(|(name, _)| name == wanted).map(|(_, wish)| wish.clone())
+        };
         match error {
-            PrepareError::Patch { name, .. } => self.unlock_patches.contains(name),
-            PrepareError::Settings(_) => self.unlock_setting,
+            PrepareError::File(_) => None,
+            PrepareError::FreePlay(_) => Some(Wish::FreePlay),
+            PrepareError::Silence(_) => Some(Wish::Mute),
+            // A patch that is not in the plan was put there so that settings can be attached.
+            PrepareError::Patch { name, .. } => find(&self.patches, name).or_else(any_setting),
             PrepareError::UnknownSetting(name)
             | PrepareError::FixedSetting(name)
-            | PrepareError::UnknownValue { setting: name, .. } => {
-                self.unlock_setting && UNLOCK_SETTINGS.iter().any(|(_, setting, _)| setting == name)
-            }
-            PrepareError::File(_) | PrepareError::FreePlay(_) | PrepareError::Silence(_) | PrepareError::Sram(_) => {
-                false
-            }
+            | PrepareError::UnknownValue { setting: name, .. } => find(&self.settings, name),
+            PrepareError::Settings(_) | PrepareError::Sram(_) => any_setting(),
         }
     }
+}
+
+/// Tries each wish on a file, and says which it can be given. Reads only what the changes need.
+pub fn takes(file: &mut (impl Read + Seek)) -> io::Result<Takes> {
+    let label = identify(file)?;
+    let mut can = |wanted: Extras| {
+        let Ok(plan) = plan(&label, &wanted) else { return Ok(false) };
+        match prepare(&mut *file, &plan.request) {
+            Ok(_) => Ok(true),
+            Err(PrepareError::File(Error::Io(error))) => Err(error),
+            Err(_) => Ok(false),
+        }
+    };
+    Ok(Takes {
+        unlock: can(Extras { unlock: true, ..Extras::default() })?,
+        free_play: can(Extras { free_play: true, ..Extras::default() })?,
+        mute: can(Extras { mute: true, ..Extras::default() })?,
+    })
 }
 
 fn patches(file: &Identity, kind: Kind) -> Vec<Patch> {

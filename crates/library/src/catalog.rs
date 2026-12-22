@@ -62,7 +62,6 @@ pub(crate) struct Entry {
     pub description: Option<String>,
     pub screen: Option<Screen>,
     pub colors: Colors,
-    pub has_unlock: bool,
     pub version: Option<String>,
     pub version_of: Option<i64>,
     pub special: bool,
@@ -173,7 +172,6 @@ fn games(db: &Connection) -> rusqlite::Result<HashMap<i64, Entry>> {
     let mut query = db.prepare(
         "SELECT g.id, g.title, g.sort_title, g.main_title, g.rest_of_title, s.slug, g.genre, g.year, g.release_date, g.developer, g.publisher,
                 g.players_max, g.modes, g.description, g.screen, g.field, g.text, g.accent, g.accent_text,
-                EXISTS(SELECT 1 FROM fingerprints f JOIN file_patches p USING(sha1) WHERE f.game_id=g.id AND p.kind='unlock'),
                 g.version, g.variant_of, g.special, g.controls, g.needs_note, g.memory_mb, g.refused_by
          FROM games g JOIN systems s ON s.id=g.system_id",
     )?;
@@ -198,15 +196,14 @@ fn games(db: &Connection) -> rusqlite::Result<HashMap<i64, Entry>> {
                 _ => None,
             }),
             colors: colors(r, 15)?,
-            has_unlock: r.get(19)?,
-            version: r.get(20)?,
-            version_of: r.get(21)?,
-            special: r.get(22)?,
+            version: r.get(19)?,
+            version_of: r.get(20)?,
+            special: r.get(21)?,
             needs: Needs {
-                controls: r.get(23)?,
-                note: r.get(24)?,
-                memory_mb: r.get(25)?,
-                refused_by: r.get::<_, Option<String>>(26)?.and_then(|region| match region.as_str() {
+                controls: r.get(22)?,
+                note: r.get(23)?,
+                memory_mb: r.get(24)?,
+                refused_by: r.get::<_, Option<String>>(25)?.and_then(|region| match region.as_str() {
                     "japan" => Some(Region::Japan),
                     "usa" => Some(Region::Usa),
                     _ => None,

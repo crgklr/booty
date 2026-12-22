@@ -1,1 +1,2 @@
 1	2000	293/299	3532/3535	234/242	slow receiver over a real connection; judge waits longer for the original
+1	2000	292/299	3533/3536	234/242	limits hold for a program that goes back and forth and for parts without data; second log callback no longer counted as covered

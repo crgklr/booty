@@ -115,6 +115,10 @@ pub struct Cabinet {
     pub monitor: Option<String>,
 }
 
+/// Raise this when the same file would be read differently than before, for example because `crates/rom` learned a new
+/// patch. Every file is then read again.
+const READING: u32 = 1;
+
 /// What is remembered about a file, good while its size and modified time stay the same.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FileFacts {
@@ -403,8 +407,8 @@ impl Owner {
         let mut rows = query.query([])?;
         let mut files = HashMap::new();
         while let Some(r) = rows.next()? {
-            let (Ok(size), Ok(contents)) =
-                (u64::try_from(r.get::<_, i64>(1)?), serde_json::from_str(&r.get::<_, String>(3)?))
+            let (Ok(size), Ok((READING, contents))) =
+                (u64::try_from(r.get::<_, i64>(1)?), serde_json::from_str::<(u32, _)>(&r.get::<_, String>(3)?))
             else {
                 continue; // written by another version: the file is simply read again
             };
@@ -430,7 +434,7 @@ impl Owner {
 }
 
 fn remember(change: &Transaction, path: &str, file: &FileFacts) -> Result<(), OwnerError> {
-    let facts = serde_json::to_string(&file.contents).map_err(io::Error::from)?;
+    let facts = serde_json::to_string(&(READING, &file.contents)).map_err(io::Error::from)?;
     let size = i64::try_from(file.size).unwrap_or(i64::MAX);
     change.prepare_cached("INSERT OR REPLACE INTO file_cache VALUES(?1, ?2, ?3, ?4, ?5)")?.execute(params![
         path,

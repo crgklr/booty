@@ -1,6 +1,9 @@
 //! What the screens get. All of it is owned, so it can go to any thread.
 
-use crate::{matching::MatchedBy, reader::Damage};
+use crate::{
+    matching::MatchedBy,
+    reader::{Damage, Takes},
+};
 use booty_proto::{Options, System};
 use std::{fmt, path::PathBuf, time::Duration};
 
@@ -170,8 +173,8 @@ pub struct GamePage {
     /// The file to send is the first. More than one when the folder holds the game twice.
     pub files: Vec<GameFile>,
     pub options: Options,
-    /// An unlock is known for this game. Whether it fits this very file is for `crates/rom` to say.
-    pub has_unlock: bool,
+    /// What to offer. The service refuses to send this game with anything else.
+    pub takes: Takes,
     /// Times it was sent and loaded.
     pub plays: u32,
 }
@@ -265,6 +268,7 @@ pub struct GameFile {
     pub size: u64,
     pub matched_by: MatchedBy,
     pub damage: Option<Damage>,
+    pub takes: Takes,
 }
 
 /// A system with at least one installed game.

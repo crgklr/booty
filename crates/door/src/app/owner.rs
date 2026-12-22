@@ -6,7 +6,7 @@ use crate::{
     keys::{Address, Name},
     light,
 };
-use booty_proto::{Cabinet, Now, PowerOn, Request};
+use booty_proto::{Cabinet, Now, PowerOn, Region, Request};
 use std::process::Command;
 
 /// Choices in seconds. Zero is never.
@@ -44,6 +44,13 @@ pub fn connect(door: &Door) {
         with_app(|app| app.set("monitor", if on { "vertical" } else { "horizontal" }.into()));
     });
     view.on_set_key_chip(|on| with_app(|app| app.save_cabinet(|c| c.key_chip = on)));
+    view.on_set_region(|n| {
+        with_app(|app| {
+            if let Some(&region) = REGIONS.get(n as usize) {
+                app.save_cabinet(|c| c.region = region);
+            }
+        });
+    });
     view.on_check(|| {
         with_app(|app| {
             app.owner.checking = true;
@@ -99,6 +106,13 @@ pub fn connect(door: &Door) {
     });
 }
 
+/// In the order `Say.regions` names them.
+pub(super) const REGIONS: [Region; 5] = [Region::Japan, Region::Usa, Region::Export, Region::Korea, Region::Australia];
+
+pub(super) fn region_place(region: Region) -> i32 {
+    REGIONS.iter().position(|r| *r == region).unwrap_or(0) as i32
+}
+
 impl App {
     /// Keeps a setting and shows it at once.
     fn set(&mut self, name: &'static str, value: String) {
@@ -135,6 +149,7 @@ impl App {
             // Without a chip Booty keeps the game's timer from running out, which does no harm where there is one.
             key_chip: false,
             skip_memory_check: false,
+            region: self.setup.region,
         })
     }
 
@@ -173,6 +188,9 @@ impl App {
         view.set_address(cabinet.as_ref().map(|c| c.address.as_str()).unwrap_or_default().into());
         view.set_system(cabinet.as_ref().map(|c| system_name(c.system)).unwrap_or_default().into());
         view.set_key_chip(cabinet.as_ref().is_some_and(|c| c.key_chip));
+        let region = cabinet.as_ref().map(|c| c.region).unwrap_or_default();
+        view.set_regions(say.invoke_regions());
+        view.set_region(region_place(region));
         view.set_vertical(self.stock.setting("monitor") == Some("vertical"));
         let system = cabinet.as_ref().map(|c| c.system);
         let painting = match system {

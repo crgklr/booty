@@ -42,6 +42,8 @@ pub struct Behavior {
     pub silent: bool,
     /// Sends its answers one byte at a time.
     pub trickle: bool,
+    /// Answers a download with one byte at a time, each in a packet of its own, this far apart, and never the last.
+    pub drip: Option<Duration>,
     /// Waits this long before it first reads from a connection.
     pub slow_start: Duration,
     /// Drops the connection after this much of a game, this many times.
@@ -68,6 +70,7 @@ impl Default for Behavior {
             record: false,
             silent: false,
             trickle: false,
+            drip: None,
             slow_start: Duration::ZERO,
             break_after: 0,
             breaks: 0,
@@ -502,6 +505,12 @@ fn serve_requests(stream: &mut TcpStream, number: usize, state: &Shared) -> io::
             let spoil = state.behavior.spoil.and_then(|(at, spoil)| Some((at.checked_sub(first)? as usize, spoil)));
             (answers, state.behavior.trickle, spoil)
         };
+        while request.kind == 0x05
+            && let Some(pause) = lock(state).behavior.drip
+        {
+            stream.write_all(&Packet { kind: 0x04, flags: 0x80, data: vec![0; 11] }.to_wire())?;
+            thread::sleep(pause);
+        }
         for (index, mut answer) in answers.into_iter().enumerate() {
             let spoil = spoil.filter(|(at, _)| *at == index).map(|(_, spoil)| spoil);
             match spoil {

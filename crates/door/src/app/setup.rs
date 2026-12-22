@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{SetupStep, SetupView, Slim};
-use booty_proto::{Now, Request};
+use booty_proto::{Now, Region, Request};
 
 /// Between one search and the next.
 const LOOK_AGAIN: Duration = Duration::from_secs(3);
@@ -13,6 +13,8 @@ pub struct SetupScreen {
     searching: bool,
     searched: Option<Instant>,
     address: Option<String>,
+    /// What the new cabinet is set to.
+    pub region: Region,
 }
 
 pub fn connect(door: &Door) {
@@ -22,6 +24,12 @@ pub fn connect(door: &Door) {
             if let Some(address) = app.setup.address.clone() {
                 app.use_address(address);
             }
+        });
+    });
+    view.on_set_region(|n| {
+        with_app(|app| {
+            app.setup.region = owner::REGIONS.get(n as usize).copied().unwrap_or_default();
+            app.show_setup();
         });
     });
     view.on_type_address(|| with_app(App::type_address));
@@ -85,6 +93,8 @@ impl App {
             None => SetupStep::Looking,
         });
         view.set_address(self.setup.address.clone().unwrap_or_default().into());
+        view.set_regions(door.global::<Say>().invoke_regions());
+        view.set_region(owner::region_place(self.setup.region));
         let painting = Self::painting(Some(System::Naomi), 900, 600);
         view.set_painting(self.pictures.get(&painting).unwrap_or_default());
         view.set_games(self.stock.games.len() as i32);

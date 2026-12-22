@@ -17,7 +17,7 @@ compile_error!("the `dev` feature must never be in a release build");
 use crate::cabinet::{Heard, Service};
 use anyhow::{Context, anyhow};
 use booty_library::{GameKey, Inside, Library, Places, ReadInside, ReadProblem, RomReader};
-use booty_proto::{Cabinet, Game, Now, PowerOn, Problem, Request, State, System};
+use booty_proto::{Cabinet, FailedOption, Game, Now, PowerOn, Problem, Request, State, System};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -133,6 +133,8 @@ fn problem(name: &str) -> anyhow::Result<Problem> {
         "connection_lost" => Problem::ConnectionLost,
         "memory_check_failed" => Problem::MemoryCheckFailed,
         "needs_power_cycle" => Problem::NeedsPowerCycle,
+        "free_play_failed" => Problem::OptionFailed { option: FailedOption::FreePlay },
+        "mute_failed" => Problem::OptionFailed { option: FailedOption::MuteAttract },
         "other" => Problem::Other { detail: "made up".into() },
         _ => return Err(anyhow!("there is no problem called {name}")),
     })
@@ -159,6 +161,7 @@ pub fn cabinet(heard: impl Fn(Heard) + Send + 'static) -> anyhow::Result<Option<
         system: System::Naomi,
         key_chip: true,
         skip_memory_check: false,
+        region: Default::default(),
     };
     let state =
         State { cabinet: (script.what != "none").then_some(cabinet), power_on: PowerOn::Nothing, now: Now::Empty };
@@ -207,7 +210,7 @@ impl<H: Fn(Heard)> Pretend<H> {
                     self.tell(sending(wanted.clone(), percent));
                 }
                 let problem = script.problem.clone().unwrap_or(Problem::ConnectionLost);
-                self.tell(Now::Failed { game: wanted, problem, failures: script.failures });
+                self.tell(Now::Failed { game: wanted, problem, failures: script.failures, still_loaded: None });
             }
             _ => self.tell(Now::Empty),
         }
@@ -275,7 +278,7 @@ impl<H: Fn(Heard)> Pretend<H> {
         }
         if let Some(problem) = trouble {
             self.failures += 1;
-            return self.tell(Now::Failed { game, problem, failures: self.failures });
+            return self.tell(Now::Failed { game, problem, failures: self.failures, still_loaded: None });
         }
         self.tell(Now::Checking { game: game.clone() });
         thread::sleep(Duration::from_secs(2));

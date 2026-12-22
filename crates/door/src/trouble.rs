@@ -15,7 +15,7 @@ pub fn plan(problem: &Problem, failures: u32) -> Plan {
     let (layout, acts) = match problem {
         Problem::FileDamaged | Problem::FileMissing => (Card, [Act::Pick, Act::Back, Act::ShutDown]),
         Problem::TooBig { .. } | Problem::WrongSystem { .. } => (Card, [Act::Pick, Act::Back, Act::None]),
-        Problem::UnlockFailed => (Card, [Act::AgainLocked, Act::Back, Act::Pick]),
+        Problem::UnlockFailed | Problem::OptionFailed { .. } => (Card, [Act::AgainWithout, Act::Back, Act::Pick]),
         // Booty sends it by itself once the cabinet is back, so there is nothing to try again.
         Problem::NeedsPowerCycle => (Power, [Act::Stop, Act::None, Act::None]),
         Problem::CannotReach => (Waiting, [Act::Again, Act::Home, Act::Address]),
@@ -35,7 +35,7 @@ pub fn plan(problem: &Problem, failures: u32) -> Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use booty_proto::System;
+    use booty_proto::{FailedOption, System};
 
     #[test]
     fn geese_comes_at_the_second_failure_and_stays() {
@@ -47,6 +47,7 @@ mod tests {
             Problem::Other { detail: String::new() },
             Problem::FileDamaged,
             Problem::UnlockFailed,
+            Problem::OptionFailed { option: FailedOption::FreePlay },
         ];
         for problem in sending {
             assert_ne!(plan(&problem, 1).layout, TroubleLayout::Geese, "{problem:?}");
@@ -63,6 +64,7 @@ mod tests {
             Problem::FileDamaged,
             Problem::TooBig { needs: 2, has: 1 },
             Problem::UnlockFailed,
+            Problem::OptionFailed { option: FailedOption::FreePlay },
             Problem::NeedsPowerCycle,
             Problem::CannotReach,
             Problem::Busy,
