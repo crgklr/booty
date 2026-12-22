@@ -28,6 +28,7 @@ library.scan_in_background(reader, on_step, on_done)?;
 | Systems on Home (only those with games) | `systems()` |
 | Games by system, genre, letter, favorites | `games(&Filter)` |
 | The list of kinds, with counts | `genres(system)` |
+| Pictures for the logo at the start | `splash(most)`: installed games only, in order |
 | Letter buttons that each fit one screen | `letter_groups(&games, 16)` |
 | One game's page | `page(&key)`; `None` if it is not installed |
 | Favorites | `favorites()`, `set_favorite(&key, on)`, `move_favorite(&key, before)` |
@@ -43,6 +44,9 @@ library.scan_in_background(reader, on_step, on_done)?;
 - `GameKey` names a game for good: `Catalog(id)`, or `File(filename)` for a game the catalog does not know. `booty_proto::Game::id` is the first kind.
 - `Game::system` is `None` only for an unknown file that does not say what it is for. Such a game is in the full list and in no system.
 - `foot` is 96 wide by 200 high. A narrower spine keeps the height and takes the middle. When it is `None`, use `SystemShelf::foot` or `square` on the system's painting.
+- `Clip::start` and `Clip::end` leave out the fades. The picture on screen at `start` is a keyframe and is exactly `Clip::poster`. Seek there with `ACCURATE`; nothing is decoded and thrown away. Not with `KEY_UNIT | SNAP_BEFORE`, which snaps to the sound as well and shows the picture before. `SNAP_AFTER` is right for every clip we have, but in one without sound it would skip to the next keyframe, seconds later. An unmeasured clip runs from zero to its end with no poster.
+- `Game::still` is the game being played, for where no clip runs; the design's own pick where it made one. While a clip loads, show `Clip::poster` instead.
+- The splash's order goes from dark to light and back, so it can repeat and still never jump. Before the first scan it is empty. Crops are already the shape of the space in the B (610 by 554) for the ones the rule chose; the door fits the design's own.
 - Crops are fractions of the picture's width and height.
 - Craig's paintings are not media files: the door carries them, named by `SystemShelf::slug`. The crops are fractions of the whole painting.
 - `GamePage::needs` says what a game asks of the cabinet: `controls` in words, `fit` as `Need`s, `memory_mb`, `runs_on`, `refused_by`, and `note`, a sentence to show. `Game::special` marks a game no normal cabinet can be fitted for; its `note` says why.
@@ -54,6 +58,6 @@ library.scan_in_background(reader, on_step, on_done)?;
 
 ## Files
 
-- `catalog.sql` is the catalog's schema. `booty-next/tools/build_db.py` builds the catalog from it. Version 3.
+- `catalog.sql` is the catalog's schema. `booty-next/tools/build_db.py` builds the catalog from it. Version 3; `clips` and `splash` were added to it without a new number, because older programs simply do not read them.
 - `migrations/N.sql` bring `owner.db` up one version at a time. Never edit one that has shipped.
 - `owner.db` is in WAL mode with full sync. Each good start keeps `owner.backup.db`. A damaged database is renamed to `owner.damaged-N.db`, never deleted, and the copy takes its place. If nothing can be saved, Booty runs from memory and `owner_health()` says `NotSaving`.

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Compare the original and the Rust version: parity/netdimm/run [--seed N] [--random N] [--write --note TEXT]
+# Needs parity/netdimm/setup once before.
+set -eu
+top=$(cd "$(dirname "$0")/../.." && pwd)
+exec "$top/dev.sh" sh -c 'cargo build -q -p booty-netdimm --example parity && exec python3 -B parity/netdimm/judge.py "$@"' judge "$@"

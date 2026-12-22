@@ -1,0 +1,17 @@
+#!/bin/sh
+# Put the original code and what it needs into .cache/parity (not in git). Run once, on the host.
+set -eu
+top=$(cd "$(dirname "$0")/../.." && pwd)
+vendor=${BOOTY_VENDOR:-$HOME/Code/booty-notes/vendor-backup}
+cache=$top/.cache/parity
+mkdir -p "$cache/wheels"
+rm -rf "$cache/original" "$cache/packages"
+git clone -q "$vendor/dragonminded-netboot-7283a49.bundle" "$cache/original"
+git -C "$cache/original" checkout -q 7283a49
+# DES for the original, and the branch counter for the judge. Never `netboot` from PyPI: that is another program.
+python3 -m pip download -q --no-deps --only-binary :all: --python-version 3.13 \
+  --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 -d "$cache/wheels" pycryptodome==3.23.0 coverage==7.10.7
+for wheel in "$vendor"/arcadeutils-0.1.11-py3-none-any.whl "$cache"/wheels/*.whl; do
+  python3 -m zipfile -e "$wheel" "$cache/packages"
+done
+echo "original: $(git -C "$cache/original" rev-parse --short HEAD)"

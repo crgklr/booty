@@ -42,6 +42,13 @@ CREATE UNIQUE INDEX one_primary ON media(game_id, kind) WHERE is_primary=1;
 CREATE TABLE crops(game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE, used_for TEXT NOT NULL CHECK(used_for IN('foot','square','cover')), media_id INTEGER NOT NULL REFERENCES media(id),
   x0 REAL NOT NULL, y0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL, chosen_by TEXT NOT NULL CHECK(chosen_by IN('hand','rule')), PRIMARY KEY(game_id, used_for),
   CHECK(0<=x0 AND x0<x1 AND x1<=1 AND 0<=y0 AND y0<y1 AND y1<=1));
+-- The part of a gameplay clip to play, and its still: the frame on screen at start_ms, so nothing changes when the video begins. That frame is a keyframe:
+-- jumping to it is cheap. end_ms is the last full picture before the closing fade.
+CREATE TABLE clips(media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, chosen_by TEXT NOT NULL CHECK(chosen_by IN('hand','rule')),
+  poster_path TEXT NOT NULL, poster_width INTEGER NOT NULL, poster_height INTEGER NOT NULL, CHECK(0<=start_ms AND start_ms<end_ms));
+-- Pictures that flip inside the logo at the start, in order of rank. Every game has at least one, and any selection of them keeps the brightness from jumping.
+CREATE TABLE splash(rank INTEGER PRIMARY KEY, game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE, media_id INTEGER NOT NULL REFERENCES media(id),
+  x0 REAL NOT NULL, y0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL, chosen_by TEXT NOT NULL CHECK(chosen_by IN('hand','rule')), CHECK(0<=x0 AND x0<x1 AND x1<=1 AND 0<=y0 AND y0<y1 AND y1<=1));
 -- How a file is recognized (spec section 7). inside: the title in the file, as letters and digits only (see scan_roms.plain).
 -- 'file' was read from a real file, 'list' is from published lists, 'name' is only one of the game's names. rank orders games sharing a title.
 -- certainty: a title that only one source gives, that is inferred, or that is just a name never beats a known filename.

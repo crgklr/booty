@@ -1,7 +1,7 @@
 //! The one thing the door holds: catalog, owner's data and shelf together.
 
 use crate::{
-    catalog::{Catalog, CatalogError, CropEntry, CropUse, Entry, Media, MediaKind},
+    catalog::{Catalog, CatalogError, ClipPart, CropEntry, CropUse, Entry, Media, MediaKind, SplashEntry},
     folder::{self, Found, ScanError, ScanReport, ScanStep},
     model::{Clip, Colors, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf},
     names,
@@ -10,11 +10,12 @@ use crate::{
 };
 use booty_proto::{Options, System};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     env, io,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock},
     thread::{self, JoinHandle},
+    time::Duration,
 };
 
 /// Where everything is. See "Places" in ARCHITECTURE.md.
@@ -206,6 +207,7 @@ impl Library {
             foot: picture(CropUse::Foot),
             square: picture(CropUse::Square),
             cover: picture(CropUse::Cover),
+            still: entry.media.iter().filter(|m| m.kind == MediaKind::Screenshot).find_map(|m| self.image(m)),
             clip: entry.media.iter().filter(|m| m.kind == MediaKind::Gameplay).find_map(|m| self.clip(m)),
             favorite: false,
             damaged,
@@ -240,6 +242,7 @@ impl Library {
             foot: None,
             square: None,
             cover: None,
+            still: None,
             clip: None,
             favorite: false,
             damaged,
@@ -374,6 +377,23 @@ impl Library {
         let keys: Vec<GameKey> = games.iter().map(|g| g.key.clone()).collect();
         let picked = self.owner().data.pick(&keys)?;
         Ok(picked.and_then(|key| games.into_iter().find(|g| g.key == key)))
+    }
+
+    /// Up to `most` pictures of installed games for the logo at the start, in the order to flip through them: the design's
+    /// own first, and the brightness never jumps. Each picture once, though two versions of a game may share it.
+    pub fn splash(&self, most: usize) -> Vec<Picture> {
+        let installed: HashSet<i64> = self
+            .shelf()
+            .iter()
+            .filter_map(|i| if let GameKey::Catalog(id) = i.game.key { Some(id) } else { None })
+            .collect();
+        let mut seen = HashSet::new();
+        let entries = self.catalog.splash.iter().filter(|s| installed.contains(&s.game) && seen.insert(&s.path));
+        let picture = |s: &SplashEntry| {
+            let image = Image { path: self.there(&s.path)?, width: s.width, height: s.height };
+            Some(Picture { image, crop: s.crop })
+        };
+        entries.filter_map(picture).take(most).collect()
     }
 
     // ---- favorites
@@ -517,7 +537,15 @@ impl Library {
 
     fn clip(&self, media: &Media) -> Option<Clip> {
         let path = self.there(&media.path)?;
-        Some(Clip { path, width: media.width, height: media.height, seconds: media.seconds.unwrap_or(0.0) })
+        let seconds = media.seconds.unwrap_or(0.0);
+        let (start, end, poster) = match &media.part {
+            Some(ClipPart { start, end, poster: (poster, width, height) }) => {
+                let image = |path| Image { path, width: *width, height: *height };
+                (*start, *end, self.there(poster).map(image))
+            }
+            None => (Duration::ZERO, Duration::try_from_secs_f32(seconds).unwrap_or_default(), None),
+        };
+        Some(Clip { path, width: media.width, height: media.height, seconds, start, end, poster })
     }
 }
 
