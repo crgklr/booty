@@ -52,7 +52,7 @@ library.scan_in_background(reader, on_step, on_done)?;
 - `GamePage::needs` says what a game asks of the cabinet: `controls` in words, `fit` as `Need`s, `memory_mb`, `runs_on`, `refused_by`, and `note`, a sentence to show. `Game::special` marks a game no normal cabinet can be fitted for; its `note` says why.
 - `GamePage::version` tells versions of one game apart (`Export`, `512 MB`), and `version_of` names the main one. Both are games of their own.
 - `Game::damaged` means every file of that game is damaged. `GamePage::files[0]` is the file to send.
-- `GamePage::has_unlock` says an unlock is known for the game. Whether it fits this file is for `crates/rom` to say.
+- `GamePage::takes` says which options the file to send can be given: `unlock`, `free_play`, `mute_attract`. Offer no other: the service refuses to send a game with one. `crates/rom` tries each on the file itself during the scan, and `options()` never has one on that the file cannot be given.
 - A play left at `Sending` was cut off, or is still going.
 - Settings in use now: `theme`, `language`, `auto_unlock` (`1` or `0`).
 

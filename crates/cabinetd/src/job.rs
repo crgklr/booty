@@ -149,7 +149,7 @@ impl Job {
     }
 
     fn outcome(&self, report: &dyn Fn(JobEvent)) -> Outcome {
-        let mut image = match self.config.prepare.prepare(&self.game, &|| self.is_canceled()) {
+        let mut image = match self.config.prepare.prepare(&self.game, &self.cabinet, &|| self.is_canceled()) {
             _ if self.is_canceled() => return Outcome::Canceled { touched: false },
             Ok(image) => image,
             Err(problem) => return Outcome::Failed { problem, tries: 1 },

@@ -1,8 +1,8 @@
 //! Where a game becomes the bytes that are sent. The service knows only these traits; unlocks, patches and
 //! settings live behind them.
 
-use booty_proto::{Game, Problem};
-use booty_rom::{Extras, PrepareError};
+use booty_proto::{Cabinet, FailedOption, Game, Problem, Region};
+use booty_rom::{Extras, PrepareError, Wish, header};
 use std::{
     fs::{self, File},
     io::{self, Read, Seek},
@@ -12,9 +12,9 @@ pub trait Prepare: Send + Sync {
     /// A quick look before anything starts: the size of the file, or why it cannot be sent.
     fn look(&self, game: &Game) -> Result<u64, Problem>;
 
-    /// Apply everything `game` asks for. Never changes the file. Checks `canceled` now and then, and when it says
+    /// Apply everything `game` asks for, for this cabinet. Never changes the file. Checks `canceled` now and then, and when it says
     /// yes may return any error.
-    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem>;
+    fn prepare(&self, game: &Game, cabinet: &Cabinet, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem>;
 }
 
 /// A game ready to send.
@@ -51,7 +51,7 @@ impl Prepare for GameFiles {
         GameFiles::open(game).map(|(_, size)| size)
     }
 
-    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+    fn prepare(&self, game: &Game, cabinet: &Cabinet, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
         let (mut file, _) = GameFiles::open(game)?;
         let label = booty_rom::identify(&mut file).map_err(|error| file_problem(&error))?;
         let options = &game.options;
@@ -59,6 +59,7 @@ impl Prepare for GameFiles {
             unlock: options.unlock,
             free_play: options.free_play,
             mute: options.mute_attract,
+            region: region(cabinet.region),
             settings: options.settings.clone(),
         };
         let plan = booty_rom::plan(&label, &wanted).map_err(|error| {
@@ -73,14 +74,29 @@ impl Prepare for GameFiles {
             match &error {
                 PrepareError::File(booty_rom::Error::Io(error)) => file_problem(error),
                 PrepareError::File(_) => Problem::FileDamaged,
-                _ if plan.lost_unlock(&error) => Problem::UnlockFailed,
-                _ => Problem::Other { detail: error.to_string() },
+                _ => match plan.unmet(&error) {
+                    Some(Wish::Unlock) => Problem::UnlockFailed,
+                    Some(Wish::FreePlay) => Problem::OptionFailed { option: FailedOption::FreePlay },
+                    Some(Wish::Mute) => Problem::OptionFailed { option: FailedOption::MuteAttract },
+                    Some(Wish::Setting(name)) => Problem::OptionFailed { option: FailedOption::Setting { name } },
+                    None => Problem::Other { detail: error.to_string() },
+                },
             }
         })?;
         for (patch, outcome) in image.patches() {
             log::info!("{:?}: {patch}: {outcome:?}", game.title);
         }
         Ok(Box::new(image))
+    }
+}
+
+fn region(region: Region) -> header::Region {
+    match region {
+        Region::Japan => header::Region::Japan,
+        Region::Usa => header::Region::Usa,
+        Region::Export => header::Region::Export,
+        Region::Korea => header::Region::Korea,
+        Region::Australia => header::Region::Australia,
     }
 }
 

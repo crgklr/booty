@@ -8,7 +8,9 @@ use booty_cabinetd::{
     prepare::{GameFiles, Image, Prepare},
 };
 use booty_netdimm::pretend::{Behavior, Cabinet};
-use booty_proto::{self as proto, Event, Game, Now, Options, PowerOn, Problem, Request, State, System, to_line};
+use booty_proto::{
+    self as proto, Event, FailedOption, Game, Now, Options, PowerOn, Problem, Region, Request, State, System, to_line,
+};
 use std::{
     fs,
     io::{self, BufRead, BufReader, Write},
@@ -46,11 +48,16 @@ impl Prepare for SlowUnlock {
         GameFiles.look(game)
     }
 
-    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+    fn prepare(
+        &self,
+        game: &Game,
+        cabinet: &proto::Cabinet,
+        canceled: &dyn Fn() -> bool,
+    ) -> Result<Box<dyn Image>, Problem> {
         while game.options.unlock && !canceled() {
             thread::sleep(ms(5));
         }
-        GameFiles.prepare(game, canceled)
+        GameFiles.prepare(game, cabinet, canceled)
     }
 }
 
@@ -139,6 +146,7 @@ fn known_cabinet() -> proto::Cabinet {
         system: System::Naomi,
         key_chip: true,
         skip_memory_check: false,
+        region: Default::default(),
     }
 }
 
@@ -287,7 +295,7 @@ fn one_retry_then_failed() {
 
     setup.cabinet.change(|b| b.breaks = 2);
     door.send(&game);
-    let failed = Now::Failed { game: game.clone(), problem: Problem::ConnectionLost, failures: 2 };
+    let failed = Now::Failed { game: game.clone(), problem: Problem::ConnectionLost, failures: 2, still_loaded: None };
     assert_eq!(door.until(is_failed).last(), Some(&failed));
     assert_eq!(setup.cabinet.game(), None);
     // Asking again works, and dismissing shows that nothing is left.
@@ -306,7 +314,10 @@ fn a_failed_memory_check_is_sent_again_once() {
     setup.cabinet.change(|b| b.bad_checks = 2);
     door.send(&game);
     let seen = door.until(is_failed);
-    assert_eq!(seen.last(), Some(&Now::Failed { game, problem: Problem::MemoryCheckFailed, failures: 2 }));
+    assert_eq!(
+        seen.last(),
+        Some(&Now::Failed { game, problem: Problem::MemoryCheckFailed, failures: 2, still_loaded: None })
+    );
 }
 
 #[test]
@@ -358,7 +369,7 @@ fn a_stubborn_game_needs_a_power_cycle_and_then_goes_on_by_itself() {
     setup.cabinet.change(|b| b.stubborn = true);
     let new = setup.game("new", 60_000);
     door.send(&new);
-    let failed = Now::Failed { game: new.clone(), problem: Problem::NeedsPowerCycle, failures: 2 };
+    let failed = Now::Failed { game: new.clone(), problem: Problem::NeedsPowerCycle, failures: 2, still_loaded: None };
     assert_eq!(door.until(is_failed).last(), Some(&failed));
     assert!(setup.cabinet.game().unwrap().running, "the old game goes on");
     setup.cabinet.power(false);
@@ -544,7 +555,7 @@ fn a_cabinet_that_goes_silent_or_dark_in_a_send() {
     door.send(&game);
     door.until(|now| is_sending(now) && !matches!(now, Now::Sending { sent: 0, .. }));
     setup.cabinet.power(false);
-    let expected = Now::Failed { game, problem: Problem::CannotReach, failures: 2 };
+    let expected = Now::Failed { game, problem: Problem::CannotReach, failures: 2, still_loaded: None };
     assert_eq!(door.until(is_failed).last(), Some(&expected));
 }
 
@@ -571,7 +582,8 @@ fn an_unlock_that_does_not_fit_stops_the_send() {
     let unknown = Game { options: Options { unlock: true, ..Default::default() }, ..old.clone() };
     for game in [game, unknown] {
         door.send(&game);
-        let expected = Now::Failed { game, problem: Problem::UnlockFailed, failures: 1 };
+        let expected =
+            Now::Failed { game, problem: Problem::UnlockFailed, failures: 1, still_loaded: Some(old.clone()) };
         assert_eq!(door.until(is_failed).last(), Some(&expected));
     }
     assert_eq!(count(&setup, UPLOAD), uploads);
@@ -582,16 +594,18 @@ fn an_unlock_that_does_not_fit_stops_the_send() {
 fn what_cannot_be_prepared_says_why() {
     let setup = Setup::bare(Behavior::default());
     let game = setup.game("a", 50_000);
-    let prepare = |game: &Game| GameFiles.prepare(game, &|| false).err();
+    let prepare = |game: &Game| GameFiles.prepare(game, &known_cabinet(), &|| false).err();
     assert_eq!(prepare(&game), None);
     let wishes = [
-        Options { free_play: true, ..Default::default() },
-        Options { mute_attract: true, ..Default::default() },
-        Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() },
+        (Options { free_play: true, ..Default::default() }, FailedOption::FreePlay),
+        (Options { mute_attract: true, ..Default::default() }, FailedOption::MuteAttract),
+        (
+            Options { settings: [("Damage Level".into(), "4 (High)".into())].into(), ..Default::default() },
+            FailedOption::Setting { name: "Damage Level".into() },
+        ),
     ];
-    for options in wishes {
-        let problem = prepare(&Game { options, ..game.clone() });
-        assert!(matches!(problem, Some(Problem::Other { .. })), "{problem:?}");
+    for (options, option) in wishes {
+        assert_eq!(prepare(&Game { options, ..game.clone() }), Some(Problem::OptionFailed { option }));
     }
     assert_eq!(prepare(&Game { file: setup.folder.join("gone"), ..game.clone() }), Some(Problem::FileMissing));
     assert_eq!(prepare(&Game { file: setup.folder.clone(), ..game.clone() }), Some(Problem::FileDamaged));

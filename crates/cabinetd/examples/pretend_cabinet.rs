@@ -59,12 +59,17 @@ impl Prepare for SlowFiles {
         GameFiles.look(game)
     }
 
-    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+    fn prepare(
+        &self,
+        game: &Game,
+        cabinet: &booty_proto::Cabinet,
+        canceled: &dyn Fn() -> bool,
+    ) -> Result<Box<dyn Image>, Problem> {
         let start = Instant::now();
         while start.elapsed() < self.0 && !canceled() {
             thread::sleep(Duration::from_millis(20));
         }
-        GameFiles.prepare(game, canceled)
+        GameFiles.prepare(game, cabinet, canceled)
     }
 }
 
@@ -187,6 +192,7 @@ fn main() -> anyhow::Result<()> {
                 system: System::Naomi2,
                 key_chip: true,
                 skip_memory_check: false,
+                region: Default::default(),
             };
             UnixStream::connect(&socket)?.write_all(to_line(&Request::SetCabinet { cabinet })?.as_bytes())?;
         }

@@ -91,7 +91,7 @@ mod tests {
             Now::NoCabinet,
             Now::Empty,
             Now::Unreachable { last: Some(game()) },
-            Now::Failed { game: game(), problem: Problem::ConnectionLost, failures: 1 },
+            Now::Failed { game: game(), problem: Problem::ConnectionLost, failures: 1, still_loaded: None },
         ] {
             assert_eq!(strip(Some(&state(now))), None);
         }

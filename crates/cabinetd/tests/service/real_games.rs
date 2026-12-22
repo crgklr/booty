@@ -13,6 +13,7 @@ use std::{env, sync::Mutex};
 struct BySource {
     game: i64,
     title: String,
+    region: Region,
     options: Options,
     size: u64,
     crc: u32,
@@ -81,7 +82,9 @@ fn marvel_vs_capcom_2_arrives_unlocked_even_after_a_broken_connection_and_at_pow
     // Any cabinet in the catalog's own terms will do; this one is a NAOMI.
     assert_eq!((game.system, game.options.unlock), (System::Naomi, true), "unlocked without anyone asking");
     let expected = by_source();
-    let expected = |options: &Options| expected.iter().find(|row| row.game == 146 && row.options == *options).unwrap();
+    let expected = |options: &Options| {
+        expected.iter().find(|row| row.game == 146 && row.region == Region::Japan && row.options == *options).unwrap()
+    };
 
     let behavior = Behavior { keep_data: true, break_after: 70_000_000, breaks: 1, ..Default::default() };
     let mut setup = Setup::new(behavior);
@@ -124,7 +127,8 @@ fn every_choice_for_every_game_gives_what_the_original_tools_build() {
                 loop {
                     let Some(row) = next.lock().unwrap().next() else { return };
                     let game = Game { options: row.options.clone(), ..request(&library, row.game) };
-                    let mut image = GameFiles.prepare(&game, &|| false).unwrap();
+                    let cabinet = proto::Cabinet { region: row.region, ..known_cabinet() };
+                    let mut image = GameFiles.prepare(&game, &cabinet, &|| false).unwrap();
                     assert_eq!(image.size(), row.size, "{} {:?}", row.title, row.options);
                     let mut out = Hashed(Sha1::new());
                     io::copy(&mut image.open().unwrap(), &mut out).unwrap();
@@ -135,4 +139,24 @@ fn every_choice_for_every_game_gives_what_the_original_tools_build() {
             });
         }
     });
+}
+
+#[test]
+fn the_library_offers_exactly_what_the_service_accepts() {
+    let Some((_folder, library)) = library() else { return };
+    for game in library.games(&Filter::default()) {
+        let takes = library.page(&game.key).unwrap().unwrap().takes;
+        let GameKey::Catalog(id) = game.key else { panic!("{} is not known", game.title) };
+        println!("{}: {takes:?}", game.title);
+        for wish in 0..8 {
+            let (unlock, free_play, mute_attract) = (wish & 1 != 0, wish & 2 != 0, wish & 4 != 0);
+            let offered =
+                (takes.unlock || !unlock) && (takes.free_play || !free_play) && (takes.mute_attract || !mute_attract);
+            let options = Options { unlock, free_play, mute_attract, ..Options::default() };
+            let answer = GameFiles.prepare(&Game { options, ..request(&library, id) }, &known_cabinet(), &|| false);
+            assert_eq!(answer.is_ok(), offered, "{} {wish}", game.title);
+            let refusal = matches!(answer.err(), None | Some(Problem::UnlockFailed | Problem::OptionFailed { .. }));
+            assert!(refusal, "{} {wish}", game.title);
+        }
+    }
 }

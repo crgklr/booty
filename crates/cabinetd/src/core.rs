@@ -174,6 +174,7 @@ impl<W: World> Core<W> {
                 game: game.clone(),
                 problem: problem.clone(),
                 failures: self.failures.as_ref().map_or(0, |(_, count)| *count),
+                still_loaded: self.surely_loaded(),
             },
         }
     }
@@ -181,6 +182,14 @@ impl<W: World> Core<W> {
     /// The game last known to be on the cabinet, unless a send has begun to replace it.
     fn recorded(&self) -> Option<Game> {
         self.record.loaded.as_ref().filter(|_| !self.record.interrupted).map(|loaded| loaded.game.clone())
+    }
+
+    /// [`Core::recorded`], if the cabinet has been on all the time and was not touched. Not when it cannot be
+    /// reached: then nobody knows how it is.
+    fn surely_loaded(&self) -> Option<Game> {
+        let is_sure = self.record_holds && self.up == Some(true) && self.look_at.is_none() && self.looking.is_none();
+        let is_cut_off = matches!(self.phase, Phase::Failed { problem: Problem::CannotReach, .. });
+        self.recorded().filter(|_| is_sure && !is_cut_off)
     }
 
     pub fn cabinet(&self) -> Option<&Cabinet> {

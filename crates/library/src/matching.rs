@@ -215,7 +215,8 @@ mod tests {
 
     fn with_serial(titles: &[&str], serial: &str, filename: &str) -> (Option<i64>, MatchedBy) {
         let titles = titles.iter().map(|t| t.to_string()).collect();
-        let found = matcher().find(&Inside { titles, serial: Some(serial.into()), system: None }, filename, 1, None);
+        let found =
+            matcher().find(&Inside { titles, serial: Some(serial.into()), ..Inside::default() }, filename, 1, None);
         (found.game, found.by)
     }
 
