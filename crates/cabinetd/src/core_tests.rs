@@ -348,7 +348,7 @@ fn a_game_that_will_not_give_way_is_followed_after_a_power_cycle() {
 }
 
 #[test]
-fn in_use_ends_by_time_or_by_request_and_survives_a_restart() {
+fn in_use_ends_by_time_and_survives_a_restart() {
     let (mut core, world) = empty();
     load(&mut core, "a", 9, 0);
     let in_use = |core: &Core<Fake>, now| matches!(core.now(at(now)), Now::Loaded { may_be_in_use: true, .. });
@@ -361,8 +361,11 @@ fn in_use_ends_by_time_or_by_request_and_survives_a_restart() {
     assert!(in_use(&again, 1739) && !in_use(&again, 1740));
     core.tick(at(1803));
     assert_eq!(world.last().loaded.unwrap().in_use_left, 0);
-    assert_eq!(again.request(1, Request::FinishedPlaying, at(5)), []);
-    assert!(!in_use(&again, 5));
+    assert_eq!(again.next_tick(at(1739)), at(60));
+    assert_eq!(again.tick(at(1740)), []);
+    assert!(!in_use(&again, 1740));
+    // Nothing is left to wait for.
+    assert_eq!(again.next_tick(at(1740)), at(1800));
 }
 
 #[test]
@@ -491,8 +494,10 @@ fn no_answer_to_questions() {
     assert_eq!(title(&core.now(at(0))), "a");
     // After a power cycle or a broken send it is not. Ask again, ever more rarely.
     for record in [record.clone(), Record { interrupted: true, ..record }] {
+        // Nobody has played for a while, so only the questions are waited for.
+        let record = Record { loaded: loaded("a", true).map(|l| Loaded { in_use_left: 0, ..l }), ..record };
         let (mut core, _) = start(record, false);
-        core.request(1, Request::FinishedPlaying, at(0));
+        core.tick(at(0));
         core.ping(true, at(0));
         let mut now = 0;
         for wait in [1, 2, 4, 8, 16, 32, 64, 64, 64] {

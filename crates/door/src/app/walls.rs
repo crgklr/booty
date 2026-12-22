@@ -151,6 +151,7 @@ impl App {
             let game = &self.stock.games[n].game;
             view.set_main(game.main_title.to_uppercase().into());
             view.set_facts(maker_and_year(&door.global::<Say>(), game));
+            view.set_needs(self.lacking(n));
             view.set_look(self.look(n));
             view.set_still(self.first_frame(n, 800, 600));
             let system = self.stock.game(n).and_then(|g| g.system);

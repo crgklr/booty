@@ -18,8 +18,6 @@ pub enum Request {
     Send { game: Game },
     /// Stop the send in progress. The cabinet is then left with no game.
     Cancel,
-    /// The players are done, so replacing the game needs no question.
-    FinishedPlaying,
     /// Look for a cabinet on the cabinet network.
     Find,
     /// Choose what loads when the cabinet is switched on.
