@@ -47,6 +47,7 @@ Two programs run on the Pi: `booty-cabinetd` and `booty-door`. If the door stops
 - Tests that need Craig's game files read `BOOTY_TEST_ROMS`, and say they were skipped when it is not set.
 - Look at screen changes: run in Xvfb inside the build box, take a picture, compare with `reference/screens`. Never open windows on Craig's desktop.
 - A change to `proto` or to another crate's public interface is agreed with the coordinator first.
+- Ported code follows `PARITY.md`: the original is the judge, and the score decides.
 
 ## Thanks
 
