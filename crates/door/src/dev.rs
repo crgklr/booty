@@ -191,6 +191,7 @@ fn read_jump(text: &str) -> anyhow::Result<Jump> {
     }
     let parts: Vec<&str> = text.split(':').collect();
     match parts[..] {
+        ["home"] => Ok(Jump::Home(System::Naomi)),
         ["home", slug] => Ok(Jump::Home(system(slug)?)),
         ["shelf", "all", id] => Ok(Jump::Shelf(Set::All, id.parse()?)),
         ["shelf", slug, id] => Ok(Jump::Shelf(Set::System(system(slug)?), id.parse()?)),

@@ -129,6 +129,14 @@ impl Pictures {
         None
     }
 
+    /// The picture wanted, or the spare one when there is none or its file is no good.
+    pub fn get_or(&mut self, wanted: Option<Cut>, spare: Cut) -> Option<slint::Image> {
+        match wanted.filter(|cut| !matches!(self.kept.get(cut), Some(Kept { image: None, .. }))) {
+            Some(cut) => self.get(&cut),
+            None => self.get(&spare),
+        }
+    }
+
     /// Whether a picture is ready, or never will be.
     pub fn decided(&self, cut: &Cut) -> bool {
         self.kept.contains_key(cut)
@@ -253,6 +261,21 @@ mod tests {
         arrived.recv().unwrap();
         pictures.collect();
         assert!(pictures.decided(&missing) && pictures.get(&missing).is_none());
+    }
+
+    #[test]
+    fn a_damaged_picture_gives_way_to_the_spare_one() {
+        let mut pictures = Pictures::new(|| ()).unwrap();
+        let bad = Cut::new(Source::File("/nowhere.jpg".into()), Part::WHOLE, 96, 200);
+        let spare = Cut::new(Source::Arcade, Part::WHOLE, 96, 200);
+        for _ in 0..500 {
+            if pictures.get_or(Some(bad.clone()), spare.clone()).is_some() {
+                return;
+            }
+            thread::sleep(std::time::Duration::from_millis(10));
+            pictures.collect();
+        }
+        panic!("the spare picture never came");
     }
 
     #[test]

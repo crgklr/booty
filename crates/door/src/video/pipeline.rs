@@ -122,12 +122,16 @@ impl Worker {
             MessageView::Error(e) => {
                 let clip = playing.playlist.clips[playing.at].display();
                 log::warn!("{clip}: {} ({})", e.error(), e.debug().unwrap_or_default());
-                let (playlist, at) = (playing.playlist.clone(), playing.at);
+                let (mut playlist, at) = (playing.playlist.clone(), playing.at);
                 let was_hardware = !self.software && hardware_decoder().is_some();
                 self.clear();
                 if was_hardware {
                     self.software = true;
                     self.begin(playlist, at);
+                } else {
+                    // The rest of the list goes on without it.
+                    playlist.clips.remove(at);
+                    self.begin(playlist, 0);
                 }
             }
             _ => {}

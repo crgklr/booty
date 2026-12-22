@@ -102,7 +102,7 @@ export component Door inherits Window {
         lit-book: root.lit-book;
         lit: root.lit;
         title: root.shelf-system == ""
-            ? @tr("ALL {n} GAME" | "ALL {n} GAMES" % root.shelf-games)
+            ? @tr("{n} GAME" | "ALL {n} GAMES" % root.shelf-games)
             : @tr("{n} {} GAME" | "{n} {} GAMES" % root.shelf-games, root.shelf-system);
         back-x: root.back-x;
         passing: root.shelf-passing;

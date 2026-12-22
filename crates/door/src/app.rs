@@ -55,6 +55,7 @@ pub fn run() -> anyhow::Result<()> {
     APP.set(Some(app));
     connect(&door);
     draw(&door)?;
+    prepare_video()?;
     listen()?;
     load(library)?;
     let result = door.run();
@@ -74,11 +75,27 @@ fn library() -> anyhow::Result<Box<dyn Library>> {
 
 fn load(mut library: Box<dyn Library>) -> std::io::Result<()> {
     thread::Builder::new().name("library".into()).spawn(move || {
-        let catalog = library.load().unwrap_or_else(|e| {
+        let mut catalog = library.load().unwrap_or_else(|e| {
             log::error!("the library cannot be read: {e:#}");
             Catalog::default()
         });
+        catalog.forget_missing_art();
         later(move |app| app.loaded(catalog));
+    })?;
+    Ok(())
+}
+
+/// Reads GStreamer's list of plugins, which takes seconds the first time, while the splash is already running.
+fn prepare_video() -> std::io::Result<()> {
+    if std::env::var("BOOTY_VIDEO").is_ok_and(|v| v == "none") {
+        return Ok(());
+    }
+    thread::Builder::new().name("video start".into()).spawn(|| match video::prepare() {
+        Ok(()) => later(|app| {
+            app.video_ready = true;
+            app.redraw();
+        }),
+        Err(e) => log::error!("no video: {e:#}"),
     })?;
     Ok(())
 }
@@ -121,18 +138,8 @@ fn draw(door: &Door) -> anyhow::Result<()> {
         .set_rendering_notifier(move |state, api| {
             let Some(door) = weak.upgrade() else { return };
             match state {
-                RenderingState::RenderingSetup => {
-                    let shared = if std::env::var("BOOTY_VIDEO").is_ok_and(|v| v == "pixels") {
-                        None
-                    } else {
-                        video::Shared::from_screen(api)
-                            .inspect_err(|e| log::warn!("clips will be copied through memory: {e:#}"))
-                            .ok()
-                    };
-                    log::info!("clips reach the screen as {}", if shared.is_some() { "textures" } else { "pixels" });
-                    with_app(|app| app.start_player(shared));
-                }
                 RenderingState::BeforeRendering => {
+                    with_app(|app| app.start_player(api));
                     if let Some(meter) = &mut meter {
                         meter.before();
                     }
@@ -163,6 +170,8 @@ struct App {
     catalog: Option<Catalog>,
     state: Option<State>,
     pictures: Pictures,
+    /// GStreamer is ready and the player has not started yet.
+    video_ready: bool,
     player: Option<video::Player>,
     /// What the player was last told to play.
     playing: Vec<PathBuf>,
@@ -230,6 +239,7 @@ impl App {
             splash: SplashShow::default(),
             home: Home::new(0),
             system_places,
+            video_ready: false,
             reel: Reel::default(),
             shelf: None,
             faces,
@@ -275,20 +285,29 @@ impl App {
         self.show_shelf();
     }
 
-    fn start_player(&mut self, shared: Option<video::Shared>) {
-        if std::env::var("BOOTY_VIDEO").is_ok_and(|v| v == "none") {
+    /// Starts the player once GStreamer is ready. It needs the screen's graphics context, so only drawing can do it.
+    fn start_player(&mut self, api: &slint::GraphicsAPI) {
+        if !std::mem::take(&mut self.video_ready) {
             return;
         }
-        let redraw = || {
-            later(|app| {
-                if let Some(door) = app.door() {
-                    door.window().request_redraw();
-                }
-            });
+        let shared = if std::env::var("BOOTY_VIDEO").is_ok_and(|v| v == "pixels") {
+            None
+        } else {
+            video::Shared::from_screen(api)
+                .inspect_err(|e| log::warn!("clips will be copied through memory: {e:#}"))
+                .ok()
         };
-        self.player = video::Player::new(shared, redraw).inspect_err(|e| log::error!("no video: {e:#}")).ok();
+        log::info!("clips reach the screen as {}", if shared.is_some() { "textures" } else { "pixels" });
+        self.player =
+            video::Player::new(shared, || later(App::redraw)).inspect_err(|e| log::error!("no video: {e:#}")).ok();
         self.playing.clear();
         self.choose_clip();
+    }
+
+    fn redraw(&mut self) {
+        if let Some(door) = self.door() {
+            door.window().request_redraw();
+        }
     }
 
     /// Puts the newest video frame on screen. True if there was one.
@@ -545,7 +564,10 @@ impl App {
                 cabinet::Strip::Checking(game) => (CabinetNote::Checking, game, 0),
             };
             let known = self.catalog.as_ref().and_then(|c| c.find(game.id).map(|n| c.games[n].clone()));
-            let picture = known.as_ref().and_then(|g| self.pictures.get(&Cut::of(g.square.as_ref()?, 88, 88)));
+            let picture = known.as_ref().and_then(|g| {
+                let bare = Cut::new(Source::Painting(g.system), system_look(g.system).detail, 88, 88);
+                self.pictures.get_or(g.square.as_ref().map(|p| Cut::of(p, 88, 88)), bare)
+            });
             let title = known.as_ref().map_or_else(|| game.title.to_uppercase(), full_title);
             CabinetStrip {
                 shown: true,
@@ -701,14 +723,13 @@ impl App {
         let Some((n, game)) = game.and_then(|n| Some((n, self.game(n)?.clone()))) else {
             return BookFace { game: -1, ..Default::default() };
         };
-        let foot = match &game.foot {
-            Some(picture) => self.pictures.get(&Cut::of(picture, 96, 200)),
-            None => None,
-        };
-        // A game with no art stands on a detail of its own system.
+        // A game with no art stands on a detail of its own system, and shows the whole system when open.
         let bare = Cut::new(Source::Painting(game.system), system_look(game.system).detail, 96, 200);
-        let foot = foot.or_else(|| self.pictures.get(&bare));
-        let still = game.still.as_ref().filter(|_| large).and_then(|p| self.pictures.get(&Cut::of(p, 800, 600)));
+        let foot = self.pictures.get_or(game.foot.as_ref().map(|p| Cut::of(p, 96, 200)), bare);
+        let still = large.then(|| {
+            let bare = Cut::new(Source::Painting(game.system), Part::WHOLE, 800, 600);
+            self.pictures.get_or(game.still.as_ref().map(|p| Cut::of(p, 800, 600)), bare)
+        });
         BookFace {
             game: n as i32,
             main_caps: game.main.to_uppercase().into(),
@@ -722,7 +743,7 @@ impl App {
             accent: color(game.colors.accent),
             accent_text: color(game.colors.accent_text),
             foot: foot.unwrap_or_default(),
-            still: still.unwrap_or_default(),
+            still: still.flatten().unwrap_or_default(),
         }
     }
 

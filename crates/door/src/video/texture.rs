@@ -19,12 +19,11 @@ pub struct Shared {
 }
 
 impl Shared {
-    /// Call while the screen's context is current: from Slint's rendering notifier, at setup.
+    /// Call while the screen's context is current: from Slint's rendering notifier.
     pub fn from_screen(api: &slint::GraphicsAPI) -> anyhow::Result<Self> {
         let slint::GraphicsAPI::NativeOpenGL { get_proc_address } = api else {
             return Err(anyhow!("the screen is not drawn with OpenGL"));
         };
-        gst::init()?;
         let address = get_proc_address(c"eglGetCurrentDisplay");
         ensure!(!address.is_null(), "the screen does not use EGL");
         // SAFETY: the EGL specification fixes this function's signature, and the pointer is not null.

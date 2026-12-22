@@ -53,7 +53,7 @@ pub struct Colors {
     pub accent_text: u32,
 }
 
-/// Part of a picture file. The file may be missing.
+/// Part of a picture file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Picture {
     pub path: PathBuf,
@@ -82,6 +82,18 @@ pub enum Set {
 }
 
 impl Catalog {
+    /// Lets go of art that is not on the card, so a screen lays itself out for what it really has. Reads the disk.
+    pub fn forget_missing_art(&mut self) {
+        let here = |p: &Picture| p.path.is_file();
+        self.splash.retain(here);
+        for game in &mut self.games {
+            for picture in [&mut game.foot, &mut game.square, &mut game.still] {
+                picture.take_if(|p| !here(p));
+            }
+            game.clip.take_if(|clip| !clip.is_file());
+        }
+    }
+
     /// Positions in `games` of the ones in a set, in shelf order.
     pub fn members(&self, set: Set) -> Vec<usize> {
         let wanted = |g: &Game| match set {

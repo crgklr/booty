@@ -18,6 +18,11 @@ use std::{
 };
 pub use texture::Shared;
 
+/// Call once, before anything else here, away from the drawing thread: the first time ever it takes seconds.
+pub fn prepare() -> anyhow::Result<()> {
+    Ok(gstreamer::init()?)
+}
+
 /// What to play and how large it will be shown, in pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playlist {
@@ -47,7 +52,6 @@ impl Player {
     /// `new_frame` is called on a video thread whenever [`Player::take`] has something new.
     /// `shared` is the screen's graphics context, when it can be shared.
     pub fn new(shared: Option<Shared>, new_frame: impl Fn() + Send + Sync + 'static) -> anyhow::Result<Self> {
-        gstreamer::init()?;
         let slot = Slot::default();
         let orders = Worker::start(shared, slot.clone(), Arc::new(new_frame))?;
         Ok(Self { orders, slot, shown: None })
