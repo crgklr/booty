@@ -1,0 +1,338 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Words, Down, Side } from "../parts/words.slint";
+import { Block } from "../parts/block.slint";
+import { Gameplay } from "../parts/gameplay.slint";
+
+export struct SystemFace {
+    name: string,
+    fill: color,
+    text-color: color,
+    games: int,
+    // Zero when there are none worth naming.
+    first-year: int,
+    last-year: int,
+    painting: image,
+    // Where the painting's most telling part starts, for a system wide enough to show some of it.
+    telling: length,
+    // A detail of the painting, for a system narrow enough to be a spine.
+    detail: image,
+}
+
+export struct SystemPlace {
+    x: length,
+    width: length,
+    open: float,
+}
+
+export enum CabinetNote { on-the-cabinet, loading, checking }
+
+export struct CabinetStrip {
+    shown: bool,
+    title: string,
+    picture: image,
+    fill: color,
+    text-color: color,
+    note: CabinetNote,
+    percent: int,
+}
+
+component Shortcut inherits Block {
+    in property <string> big;
+    in property <string> label;
+    width: 160px;
+    height: 160px;
+    if root.big != "": Words {
+        x: 80px;
+        y: 36px;
+        text: root.big;
+        face: Face.poster;
+        size: 54px / Theme.cap;
+        side: Side.center;
+        color: root.now-color;
+    }
+    Words {
+        x: 80px;
+        y: 112px;
+        text: root.label;
+        face: Face.label;
+        side: Side.center;
+        color: root.now-color;
+    }
+}
+
+component Sliders inherits Rectangle {
+    in property <color> ink;
+    width: 64px;
+    height: 56px;
+    for knob[n] in [14px, 40px, 22px]: Rectangle {
+        y: n * 20px;
+        height: 16px;
+        Rectangle { y: 5px; height: 6px; background: root.ink; }
+        Rectangle { x: knob; width: 10px; background: root.ink; }
+    }
+}
+
+// A system: Craig's painting whole when pulled out, part of it when not.
+component SystemBlock inherits Block {
+    in property <SystemFace> face;
+    in property <SystemPlace> place;
+    // Width when closed. Wide enough to read upright, or a spine.
+    in property <length> closed-width;
+    in property <bool> alone;
+    in property <int> game;
+    in property <image> still;
+    in property <bool> has-gameplay;
+
+    property <bool> spine: root.closed-width < 200px && !root.alone;
+    property <length> foot: root.height - 512px;
+    // 4:3, the full height of the foot.
+    property <length> clip-width: root.has-gameplay ? round(root.foot * 4 / 3 / 1px) * 1px : 0px;
+    property <length> open-width: root.alone ? 1120px : 768px;
+    // The spine turns away to the left over the first third of the way.
+    property <length> turned: root.spine ? root.closed-width * min(1, root.place.open * 3) : 0px;
+    property <length> name-room: root.open-width - root.clip-width;
+
+    fill: root.face.fill;
+    text-color: root.face.text-color;
+
+    Rectangle {
+        x: root.spine ? root.closed-width - root.turned : 0px;
+        width: root.open-width;
+        height: root.height;
+        visible: !root.spine || root.place.open > 0;
+
+        Rectangle {
+            height: 512px;
+            y: 0px;
+            clip: root.alone;
+            Image {
+                x: root.spine ? 0px : -root.face.telling * (1 - root.place.open);
+                width: root.open-width;
+                height: self.width * 2 / 3;
+                source: root.face.painting;
+            }
+        }
+        // Pulled out: its name, and a game being played.
+        Rectangle {
+            y: 512px + (root.spine ? 0px : root.foot * (1 - max(0, root.place.open * 2 - 1)));
+            height: root.foot;
+            background: root.background;
+            visible: root.spine || root.place.open > 0.5;
+            property <length> size: min(100px / Theme.cap, (root.name-room - 2 * Theme.margin) / max(0.1, Ink.width(root.face.name, Face.poster)));
+            property <length> name-y: (self.height - self.size * Theme.cap - 24px - Theme.body-size * Theme.cap) / 2;
+            property <length> facts-y: self.name-y + self.size * Theme.cap + 24px;
+            Words {
+                x: Theme.margin;
+                y: parent.name-y;
+                text: root.face.name;
+                face: Face.poster;
+                size: parent.size;
+                color: root.now-color;
+            }
+            Words {
+                x: Theme.margin;
+                y: parent.facts-y;
+                text: root.face.first-year == 0
+                    ? @tr("{n} game" | "{n} games" % root.face.games)
+                    : @tr("{n} game, {}–{}" | "{n} games, {}–{}" % root.face.games, root.face.first-year, root.face.last-year);
+                color: root.now-color;
+            }
+            Words {
+                x: root.name-room - Theme.margin;
+                y: parent.facts-y;
+                text: @tr("More");
+                side: Side.right;
+                color: root.now-color;
+            }
+            if root.has-gameplay: Gameplay {
+                x: root.name-room;
+                y: 0px;
+                width: root.clip-width;
+                height: parent.height;
+                game: root.game;
+                still: root.still;
+            }
+        }
+        // Closed but wide: its name and count, upright.
+        if !root.spine && !root.alone && root.place.open < 0.5: Rectangle {
+            y: 512px + root.foot * min(1, root.place.open * 2);
+            x: 0px;
+            width: root.closed-width;
+            height: root.foot;
+            property <length> size: (root.closed-width - 2 * Theme.margin) / max(0.1, Ink.width(root.face.name, Face.poster));
+            property <length> name-y: (self.height - self.size * Theme.cap - 24px - Theme.body-size * Theme.cap) / 2;
+            Words {
+                x: Theme.margin;
+                y: parent.name-y;
+                text: root.face.name;
+                face: Face.poster;
+                size: parent.size;
+                color: root.now-color;
+            }
+            Words {
+                x: Theme.margin;
+                y: parent.name-y + parent.size * Theme.cap + 24px;
+                text: @tr("{n} game" | "{n} games" % root.face.games);
+                color: root.now-color;
+            }
+        }
+    }
+    if root.spine && root.place.open < 0.34: Rectangle {
+        x: -root.turned;
+        width: root.closed-width;
+        Down {
+            x: parent.width / 2 + 36px * Theme.cap;
+            y: Theme.margin;
+            text: root.face.name;
+            face: Face.poster;
+            size: 72px;
+            color: root.now-color;
+        }
+        Down {
+            x: parent.width / 2 + 20px * Theme.cap;
+            y: parent.height - 200px - Theme.margin;
+            text: root.face.games;
+            face: Face.label;
+            size: 40px;
+            side: Side.right;
+            color: root.now-color;
+        }
+        Image {
+            y: parent.height - 200px;
+            height: 200px;
+            width: 100%;
+            source: root.face.detail;
+            image-fit: cover;
+        }
+    }
+}
+
+component Strip inherits Block {
+    in property <CabinetStrip> strip;
+    fill: root.strip.fill;
+    text-color: root.strip.text-color;
+    if root.strip.note == CabinetNote.loading: Rectangle {
+        x: 88px;
+        width: (parent.width - 88px) * root.strip.percent / 100;
+        background: root.strip.text-color.with-alpha(0.22);
+    }
+    Image {
+        x: 0px;
+        width: 88px;
+        height: 88px;
+        source: root.strip.picture;
+    }
+    Words {
+        x: 112px;
+        y: 44px - 26px * Theme.cap;
+        text: root.strip.title;
+        face: Face.poster;
+        size: min(52px, (root.width - 460px) / max(0.1, Ink.width(root.strip.title, Face.poster)));
+        color: root.now-color;
+    }
+    Words {
+        x: parent.width - Theme.margin;
+        y: 44px - 14px * Theme.cap;
+        text: root.strip.note == CabinetNote.on-the-cabinet ? @tr("On the cabinet")
+            : root.strip.note == CabinetNote.checking ? @tr("Checking")
+            : @tr("Loading {}%", root.strip.percent);
+        side: Side.right;
+        color: root.now-color;
+    }
+}
+
+export component Home inherits Rectangle {
+    in property <[SystemFace]> systems;
+    in property <[SystemPlace]> places;
+    in property <length> closed-width;
+    in property <int> pulled;
+    in property <int> games;
+    in property <int> favorites;
+    in property <CabinetStrip> strip;
+    // The game playing in the pulled-out system's block.
+    in property <int> game;
+    in property <image> still;
+    in property <bool> has-gameplay;
+    // 1 before Home slides in, 0 in place.
+    in property <float> arriving;
+
+    callback system-tapped(int);
+    callback all-tapped;
+    callback random-tapped;
+    callback strip-tapped;
+
+    width: 1280px;
+    height: 800px;
+
+    Rectangle {
+        x: 0px;
+        // A little ahead of the systems.
+        y: 160px + 640px * pow(root.arriving, 1.34);
+        width: 160px;
+        height: 640px;
+        Shortcut {
+            y: 0px;
+            fill: Theme.peach;
+            text-color: Theme.ink;
+            big: root.games;
+            label: @tr("All games");
+            tapped => { root.all-tapped(); }
+        }
+        Shortcut {
+            y: 160px;
+            fill: Theme.pink;
+            big: root.favorites;
+            label: @tr("Favorite" | "Favorites" % root.favorites);
+        }
+        Shortcut {
+            y: 320px;
+            fill: Theme.white;
+            text-color: Theme.ink;
+            big: "?";
+            label: @tr("Random");
+            tapped => { root.random-tapped(); }
+        }
+        settings := Shortcut {
+            y: 480px;
+            fill: Theme.charcoal;
+            label: @tr("Settings");
+            Sliders { x: 48px; y: 36px; ink: settings.now-color; }
+        }
+    }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 160px;
+        height: 160px;
+        background: Theme.ink;
+        Image { x: 20px; y: 23.4px; width: 120px; height: 113.1px; source: @image-url("../../assets/booty.png"); }
+    }
+    Rectangle {
+        x: 160px + 1120px * root.arriving;
+        width: 1120px;
+        clip: true;
+        background: Theme.ink;
+        for face[n] in root.systems: SystemBlock {
+            x: root.places[n].x - 160px;
+            y: 0px;
+            width: root.places[n].width;
+            height: root.strip.shown ? 712px : 800px;
+            face: face;
+            place: root.places[n];
+            closed-width: root.closed-width;
+            alone: root.systems.length == 1;
+            game: root.pulled == n ? root.game : -1;
+            still: root.still;
+            has-gameplay: root.has-gameplay && root.pulled == n;
+            tapped => { root.system-tapped(n); }
+        }
+        if root.strip.shown: Strip {
+            x: 0px;
+            y: 712px;
+            width: 1120px;
+            height: 88px;
+            strip: root.strip;
+            tapped => { root.strip-tapped(); }
+        }
+    }
+}

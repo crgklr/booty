@@ -1,0 +1,266 @@
+# Where each piece of the source lives in the port, under crates/rom/src. The judge checks that the names exist.
+arcadeutils/binary.py BinaryDiffException	error.rs Error::Diff
+arcadeutils/binary.py BinaryDiff	binary_diff.rs Patchable
+arcadeutils/binary.py BinaryDiff.CHUNK_SIZE	binary_diff.rs CHUNK_SIZE
+arcadeutils/binary.py BinaryDiff._hex	binary_diff.rs hex
+arcadeutils/binary.py BinaryDiff.diff	binary_diff.rs diff
+arcadeutils/binary.py BinaryDiff.diff._hexrun	binary_diff.rs diff
+arcadeutils/binary.py BinaryDiff.diff._output	binary_diff.rs diff
+arcadeutils/binary.py BinaryDiff.diff._combine	binary_diff.rs diff
+arcadeutils/binary.py BinaryDiff.size	binary_diff.rs size
+arcadeutils/binary.py BinaryDiff._convert	binary_diff.rs differences
+arcadeutils/binary.py BinaryDiff._gather_differences	binary_diff.rs differences
+arcadeutils/binary.py BinaryDiff.patch	binary_diff.rs patch
+arcadeutils/binary.py BinaryDiff.can_patch	binary_diff.rs cannot_patch
+arcadeutils/binary.py BinaryDiff.description	binary_diff.rs description
+arcadeutils/binary.py BinaryDiff.needed_amount	binary_diff.rs needed_amount
+arcadeutils/binary.py ByteUtil	byte_util.rs byteswap
+arcadeutils/binary.py ByteUtil.byteswap	byte_util.rs byteswap
+arcadeutils/binary.py ByteUtil.wordswap	byte_util.rs wordswap
+arcadeutils/binary.py ByteUtil.combine16bithalves	byte_util.rs combine_16bit_halves
+arcadeutils/binary.py ByteUtil.split16bithalves	byte_util.rs split_16bit_halves
+arcadeutils/binary.py ByteUtil.combine8bithalves	byte_util.rs combine_8bit_halves
+arcadeutils/binary.py ByteUtil.split8bithalves	byte_util.rs split_8bit_halves
+arcadeutils/filebytes.py FileBytes	file_bytes.rs FileBytes
+arcadeutils/filebytes.py FileBytes.IO_SIZE	file_bytes.rs BLOCK
+arcadeutils/filebytes.py FileBytes.__init__	file_bytes.rs new
+arcadeutils/filebytes.py FileBytes.handle	file_bytes.rs with_handle
+arcadeutils/filebytes.py FileBytes.search	file_bytes.rs search
+arcadeutils/filebytes.py FileBytes.search.addchunk	file_bytes.rs search
+arcadeutils/filebytes.py FileBytes.__len__	file_bytes.rs len
+arcadeutils/filebytes.py FileBytes.__add__	file_bytes.rs plus
+arcadeutils/filebytes.py FileBytes.clone	file_bytes.rs clone
+arcadeutils/filebytes.py FileBytes.append	file_bytes.rs append
+arcadeutils/filebytes.py FileBytes.truncate	file_bytes.rs truncate
+arcadeutils/filebytes.py FileBytes.__gather	file_bytes.rs write_runs
+arcadeutils/filebytes.py FileBytes.__write_changes	file_bytes.rs write_runs
+arcadeutils/filebytes.py FileBytes.write_changes	file_bytes.rs write_to, write_back
+arcadeutils/filebytes.py FileBytes.__slice	file_bytes.rs bounds
+arcadeutils/filebytes.py FileBytes.__getitem__	file_bytes.rs at, slice
+arcadeutils/filebytes.py FileBytes.__setitem__	file_bytes.rs set_at, set_slice
+naomi/rom.py NaomiRomException	error.rs Error::Rom
+naomi/rom.py NaomiRomSection	header.rs Section
+naomi/rom.py NaomiRomSection.__init__	header.rs Section
+naomi/rom.py NaomiRomSection.__repr__	header.rs Section
+naomi/rom.py NaomiExecutable	header.rs Executable
+naomi/rom.py NaomiExecutable.__init__	header.rs Executable
+naomi/rom.py NaomiExecutable.__repr__	header.rs Executable
+naomi/rom.py NaomiRomRegionEnum	header.rs Region
+naomi/rom.py NaomiRomRegionEnum.REGION_JAPAN	header.rs Region, Japan
+naomi/rom.py NaomiRomRegionEnum.REGION_USA	header.rs Region, Usa
+naomi/rom.py NaomiRomRegionEnum.REGION_EXPORT	header.rs Region, Export
+naomi/rom.py NaomiRomRegionEnum.REGION_KOREA	header.rs Region, Korea
+naomi/rom.py NaomiRomRegionEnum.REGION_AUSTRALIA	header.rs Region, Australia
+naomi/rom.py NaomiRomVersionEnum	header.rs Version
+naomi/rom.py NaomiRomVersionEnum.VERSION_NAOMI_1	header.rs Version, Naomi1
+naomi/rom.py NaomiRomVersionEnum.VERSION_NAOMI_2	header.rs Version, Naomi2
+naomi/rom.py NaomiEEPROMDefaults	header.rs EepromDefaults
+naomi/rom.py NaomiEEPROMDefaults.__init__	header.rs EepromDefaults
+naomi/rom.py NaomiEEPROMDefaults.__repr__	header.rs EepromDefaults
+naomi/rom.py NaomiRom	header.rs Header
+naomi/rom.py NaomiRom.HEADER_LENGTH	header.rs LENGTH
+naomi/rom.py NaomiRom.__init__	header.rs new, of
+naomi/rom.py NaomiRom.default	header.rs default
+naomi/rom.py NaomiRom.valid	header.rs valid
+naomi/rom.py NaomiRom._raise_on_invalid	header.rs check
+naomi/rom.py NaomiRom._inject	header.rs put_text, put_u32
+naomi/rom.py NaomiRom._inject_str	header.rs put_text
+naomi/rom.py NaomiRom._inject_uint32	header.rs put_u32
+naomi/rom.py NaomiRom._inject_uint16	header.rs set_date
+naomi/rom.py NaomiRom._inject_uint8	header.rs set_date, set_regions
+naomi/rom.py NaomiRom._sanitize_str	header.rs text
+naomi/rom.py NaomiRom._sanitize_uint32	header.rs u32
+naomi/rom.py NaomiRom._sanitize_uint16	header.rs date
+naomi/rom.py NaomiRom._sanitize_uint8	header.rs date, choices
+naomi/rom.py NaomiRom.sequencetexts	header.rs sequence_texts
+naomi/rom.py NaomiRom.sequencetexts (set)	header.rs set_sequence_texts
+naomi/rom.py NaomiRom.defaults.get_text	header.rs defaults
+naomi/rom.py NaomiRom.servicetype	header.rs service_type
+naomi/rom.py NaomiRom.servicetype (set)	header.rs set_service_type
+naomi/rom.py NaomiRom._get_sections	header.rs executable
+naomi/rom.py NaomiRom._put_sections	header.rs put_executable
+naomi/rom.py NaomiRom.version	header.rs version
+naomi/rom.py NaomiRom.version (set)	header.rs set_version
+naomi/rom.py NaomiRom.publisher	header.rs publisher
+naomi/rom.py NaomiRom.publisher (set)	header.rs set_publisher
+naomi/rom.py NaomiRom.names	header.rs names
+naomi/rom.py NaomiRom.names (set)	header.rs set_names
+naomi/rom.py NaomiRom.defaults	header.rs defaults
+naomi/rom.py NaomiRom.defaults (set)	header.rs set_defaults
+naomi/rom.py NaomiRom.date	header.rs date
+naomi/rom.py NaomiRom.date (set)	header.rs set_date
+naomi/rom.py NaomiRom.serial	header.rs serial
+naomi/rom.py NaomiRom.serial (set)	header.rs set_serial
+naomi/rom.py NaomiRom.regions	header.rs regions
+naomi/rom.py NaomiRom.regions (set)	header.rs set_regions
+naomi/rom.py NaomiRom.players	header.rs players
+naomi/rom.py NaomiRom.players (set)	header.rs set_players
+naomi/rom.py NaomiRom.frequencies	header.rs frequencies
+naomi/rom.py NaomiRom.frequencies (set)	header.rs set_frequencies
+naomi/rom.py NaomiRom.orientations	header.rs orientations
+naomi/rom.py NaomiRom.orientations (set)	header.rs set_orientations
+naomi/rom.py NaomiRom.main_executable	header.rs main_executable
+naomi/rom.py NaomiRom.main_executable (set)	header.rs set_main_executable
+naomi/rom.py NaomiRom.test_executable	header.rs test_executable
+naomi/rom.py NaomiRom.test_executable (set)	header.rs set_test_executable
+naomi/eeprom.py NaomiEEPRomException	error.rs Error::Eeprom
+naomi/eeprom.py BytesLike	eeprom.rs Eeprom
+naomi/eeprom.py ArrayBridge	eeprom.rs Part
+naomi/eeprom.py ArrayBridge.__init__	eeprom.rs Part
+naomi/eeprom.py ArrayBridge.valid	eeprom.rs valid
+naomi/eeprom.py ArrayBridge.data	eeprom.rs data
+naomi/eeprom.py ArrayBridge.data (set)	eeprom.rs set_data
+naomi/eeprom.py ArrayBridge.__getitem__	eeprom.rs get, slice
+naomi/eeprom.py ArrayBridge.__setitem__	eeprom.rs set, set_slice
+naomi/eeprom.py NaomiEEPRom	eeprom.rs Eeprom
+naomi/eeprom.py NaomiEEPRom.default	eeprom.rs default_for
+naomi/eeprom.py NaomiEEPRom.__init__	eeprom.rs new, load
+naomi/eeprom.py NaomiEEPRom.__cap_32	eeprom.rs crc
+naomi/eeprom.py NaomiEEPRom.__crc_inner	eeprom.rs crc
+naomi/eeprom.py NaomiEEPRom.crc	eeprom.rs crc
+naomi/eeprom.py NaomiEEPRom.validate	eeprom.rs validate
+naomi/eeprom.py NaomiEEPRom.__validate_system	eeprom.rs system_valid
+naomi/eeprom.py NaomiEEPRom.__validate_game	eeprom.rs game_valid
+naomi/eeprom.py NaomiEEPRom.__fix_crc	eeprom.rs fix_crc
+naomi/eeprom.py NaomiEEPRom.data	eeprom.rs data
+naomi/eeprom.py NaomiEEPRom.serial	eeprom.rs serial
+naomi/eeprom.py NaomiEEPRom.system	eeprom.rs system
+naomi/eeprom.py NaomiEEPRom.system (set)	eeprom.rs set_system
+naomi/eeprom.py NaomiEEPRom.length	eeprom.rs length
+naomi/eeprom.py NaomiEEPRom.length (set)	eeprom.rs set_length
+naomi/eeprom.py NaomiEEPRom.game	eeprom.rs game
+naomi/eeprom.py NaomiEEPRom.game (set)	eeprom.rs set_game
+naomi/eeprom.py NaomiEEPRom.__getitem__	eeprom.rs get, slice
+naomi/eeprom.py NaomiEEPRom.__setitem__	eeprom.rs set, set_slice
+naomi/rom_patch.py get_default_trojan	rom_patch.rs DEFAULT_TROJAN
+naomi/rom_patch.py add_or_update_section	rom_patch.rs add_or_update_section
+naomi/rom_patch.py __is_config	rom_patch.rs config_at
+naomi/rom_patch.py __extract_config	rom_patch.rs config_at
+naomi/rom_patch.py get_config	rom_patch.rs get_config
+naomi/rom_patch.py change	rom_patch.rs change
+naomi/rom_patch.py patch_bytesequence	rom_patch.rs patch_bytesequence
+naomi/rom_patch.py add_or_update_trojan	rom_patch.rs add_or_update_trojan
+naomi/rom_patch.py NaomiSettingsPatcherException	error.rs Error::Patcher
+naomi/rom_patch.py NaomiSettingsDate	rom_patch.rs Config, date
+naomi/rom_patch.py NaomiSettingsDate.__init__	rom_patch.rs Config, date
+naomi/rom_patch.py NaomiSettingsInfo	rom_patch.rs SettingsInfo
+naomi/rom_patch.py NaomiSettingsInfo.__init__	rom_patch.rs SettingsInfo
+naomi/rom_patch.py BytesLike	rom_patch.rs RomData
+naomi/rom_patch.py NaomiSettingsPatcher	rom_patch.rs SettingsPatcher
+naomi/rom_patch.py NaomiSettingsPatcher.SRAM_LOCATION	rom_patch.rs SRAM_LOCATION
+naomi/rom_patch.py NaomiSettingsPatcher.SRAM_SIZE	rom_patch.rs SRAM_SIZE
+naomi/rom_patch.py NaomiSettingsPatcher.EEPROM_SIZE	rom_patch.rs EEPROM_SIZE
+naomi/rom_patch.py NaomiSettingsPatcher.MAX_TROJAN_SIZE	rom_patch.rs MAX_TROJAN_SIZE
+naomi/rom_patch.py NaomiSettingsPatcher.__init__	rom_patch.rs new
+naomi/rom_patch.py NaomiSettingsPatcher.data	rom_patch.rs data
+naomi/rom_patch.py NaomiSettingsPatcher.serial	rom_patch.rs serial
+naomi/rom_patch.py NaomiSettingsPatcher.rom	rom_patch.rs rom
+naomi/rom_patch.py NaomiSettingsPatcher.has_eeprom	rom_patch.rs has_eeprom
+naomi/rom_patch.py NaomiSettingsPatcher.eeprom_info	rom_patch.rs eeprom_info
+naomi/rom_patch.py NaomiSettingsPatcher.get_eeprom	rom_patch.rs get_eeprom
+naomi/rom_patch.py NaomiSettingsPatcher.put_eeprom	rom_patch.rs put_eeprom
+naomi/rom_patch.py NaomiSettingsPatcher.has_sram	rom_patch.rs has_sram
+naomi/rom_patch.py NaomiSettingsPatcher.get_sram	rom_patch.rs get_sram
+naomi/rom_patch.py NaomiSettingsPatcher.put_sram	rom_patch.rs put_sram
+naomi/generic_patch.py _patch_rom	generic_patch.rs patch
+naomi/generic_patch.py force_freeplay	generic_patch.rs force_freeplay
+naomi/generic_patch.py force_no_attract_sound	generic_patch.rs force_no_attract_sound
+naomi/settings/settings.py NaomiSettingTypeEnum	settings/naomi.rs SettingKind
+naomi/settings/settings.py NaomiSettingTypeEnum.UNKNOWN	settings/naomi.rs SettingKind
+naomi/settings/settings.py NaomiSettingTypeEnum.SYSTEM	settings/naomi.rs SettingKind, System
+naomi/settings/settings.py NaomiSettingTypeEnum.GAME	settings/naomi.rs SettingKind, Game
+naomi/settings/settings.py NaomiSettingsWrapper	settings/naomi.rs NaomiSettings
+naomi/settings/settings.py NaomiSettingsWrapper.__init__	settings/naomi.rs new
+naomi/settings/settings.py NaomiSettingsWrapper.from_json	settings/naomi.rs from_json
+naomi/settings/settings.py NaomiSettingsWrapper.to_json	settings/naomi.rs to_json
+naomi/settings/settings.py NaomiSettingsWrapper.__str__	settings/naomi.rs to_json
+naomi/settings/settings.py NaomiSettingsWrapper.__repr__	settings/naomi.rs to_json
+naomi/settings/settings.py get_default_settings_directory	settings/naomi.rs built_in
+naomi/settings/settings.py NaomiSettingsManager	settings/naomi.rs SettingsManager
+naomi/settings/settings.py NaomiSettingsManager.__init__	settings/naomi.rs new, built_in
+naomi/settings/settings.py NaomiSettingsManager._serial_to_config	settings/naomi.rs game_config
+naomi/settings/settings.py NaomiSettingsManager.from_eeprom	settings/naomi.rs from_eeprom, from_eeprom_file
+naomi/settings/settings.py NaomiSettingsManager.files	settings/naomi.rs files
+naomi/settings/settings.py NaomiSettingsManager.files_for_serial	settings/naomi.rs files_for_serial
+naomi/settings/settings.py NaomiSettingsManager.files_for_rom	settings/naomi.rs files_for_rom
+naomi/settings/settings.py NaomiSettingsManager.files_for_eeprom	settings/naomi.rs files_for_eeprom
+naomi/settings/settings.py NaomiSettingsManager.from_serial	settings/naomi.rs from_serial
+naomi/settings/settings.py NaomiSettingsManager.from_rom	settings/naomi.rs from_rom
+naomi/settings/settings.py NaomiSettingsManager.from_json	settings/naomi.rs from_json
+naomi/settings/settings.py NaomiSettingsManager.to_eeprom	settings/naomi.rs to_eeprom
+naomi/settings/editor.py ClickableSelectInputComponent	not ported: draws or runs the terminal window
+naomi/settings/editor.py ClickableSelectInputComponent.__repr__	not ported: draws or runs the terminal window
+naomi/settings/editor.py SettingsComponent	settings/editor.rs Page
+naomi/settings/editor.py SettingsComponent.__init__	settings/editor.rs new, notice
+naomi/settings/editor.py SettingsComponent.__calculate_visible	settings/editor.rs update_visible
+naomi/settings/editor.py SettingsComponent.__click_select	settings/editor.rs choose
+naomi/settings/editor.py SettingsComponent.dirty	not ported: draws or runs the terminal window
+naomi/settings/editor.py SettingsComponent.attach	not ported: draws or runs the terminal window
+naomi/settings/editor.py SettingsComponent.detach	not ported: draws or runs the terminal window
+naomi/settings/editor.py SettingsComponent.render	not ported: draws or runs the terminal window
+naomi/settings/editor.py SettingsComponent.tick	not ported: draws or runs the terminal window
+naomi/settings/editor.py SettingsComponent.handle_input	settings/editor.rs up, down, step
+naomi/settings/editor.py ClickableLabelComponent	not ported: draws or runs the terminal window
+naomi/settings/editor.py ClickableLabelComponent.callback	not ported: draws or runs the terminal window
+naomi/settings/editor.py ClickableLabelComponent.on_click	not ported: draws or runs the terminal window
+naomi/settings/editor.py ClickableLabelComponent.handle_input	not ported: draws or runs the terminal window
+naomi/settings/editor.py EditorScene	not ported: draws or runs the terminal window
+naomi/settings/editor.py EditorScene.create	not ported: draws or runs the terminal window
+naomi/settings/editor.py EditorScene.save_eeprom	settings/editor.rs save
+naomi/settings/editor.py EditorScene.__handle_label_click	not ported: draws or runs the terminal window
+naomi/settings/editor.py EditorScene.__display_confirm_quit	not ported: draws or runs the terminal window
+naomi/settings/editor.py EditorScene.handle_input	not ported: draws or runs the terminal window
+naomi/settings/editor.py NaomiSettingsEditor	not ported: draws or runs the terminal window
+naomi/settings/editor.py NaomiSettingsEditor.__init__	not ported: draws or runs the terminal window
+naomi/settings/editor.py NaomiSettingsEditor.run	not ported: draws or runs the terminal window
+settings/settings.py SettingSizeEnum	settings/model.rs Size
+settings/settings.py SettingSizeEnum.UNKNOWN	settings/model.rs Size
+settings/settings.py SettingSizeEnum.NIBBLE	settings/model.rs Size, Nibble
+settings/settings.py SettingSizeEnum.BYTE	settings/model.rs Size, Byte
+settings/settings.py NO_FILE	settings/model.rs NO_FILE
+settings/settings.py SettingsParseException	error.rs Error::SettingsParse
+settings/settings.py SettingsParseException.__init__	error.rs Error::SettingsParse
+settings/settings.py SettingsSaveException	error.rs Error::SettingsSave
+settings/settings.py SettingsSaveException.__init__	error.rs Error::SettingsSave
+settings/settings.py JSONParseException	error.rs Error::Json
+settings/settings.py JSONParseException.__init__	error.rs Error::Json
+settings/settings.py ReadOnlyCondition	settings/model.rs ReadOnlyCondition
+settings/settings.py ReadOnlyCondition.__init__	settings/model.rs ReadOnlyCondition
+settings/settings.py ReadOnlyCondition.evaluate	settings/model.rs ReadOnlyCondition, evaluate
+settings/settings.py ReadOnlyCondition.__eq__	settings/model.rs ReadOnlyCondition, PartialEq
+settings/settings.py ReadOnlyCondition.__ne__	settings/model.rs ReadOnlyCondition, PartialEq
+settings/settings.py DefaultCondition	settings/model.rs DefaultCondition
+settings/settings.py DefaultCondition.__init__	settings/model.rs DefaultCondition
+settings/settings.py DefaultCondition.__eq__	settings/model.rs DefaultCondition, PartialEq
+settings/settings.py DefaultCondition.__ne__	settings/model.rs DefaultCondition, PartialEq
+settings/settings.py DefaultConditionGroup	settings/model.rs DefaultConditionGroup
+settings/settings.py DefaultConditionGroup.__init__	settings/model.rs DefaultConditionGroup
+settings/settings.py DefaultConditionGroup.__eq__	settings/model.rs DefaultConditionGroup, PartialEq
+settings/settings.py DefaultConditionGroup.__ne__	settings/model.rs DefaultConditionGroup, PartialEq
+settings/settings.py DefaultConditionGroup.evaluate	settings/model.rs DefaultConditionGroup, evaluate
+settings/settings.py Setting	settings/model.rs Setting
+settings/settings.py Setting.__init__	settings/model.rs Setting, checked
+settings/settings.py Setting.from_json	settings/model.rs Setting, from_json
+settings/settings.py Setting.to_json	settings/model.rs Setting, to_json
+settings/settings.py Setting.__str__	settings/model.rs Setting, fmt
+settings/settings.py Setting.__repr__	settings/model.rs Setting, fmt
+settings/settings.py Settings	settings/model.rs Settings
+settings/settings.py Settings.__init__	settings/model.rs Settings, new
+settings/settings.py Settings.from_config	settings/model.rs from_config
+settings/settings.py Settings.length	settings/model.rs length
+settings/settings.py Settings.from_json	settings/model.rs Settings, from_json
+settings/settings.py Settings.to_json	settings/model.rs Settings, to_json
+settings/settings.py Settings.to_bytes	settings/model.rs to_bytes
+settings/settings.py Settings.__str__	settings/model.rs Settings, fmt
+settings/settings.py Settings.__repr__	settings/model.rs Settings, fmt
+settings/settings.py SettingsConfig	settings/model.rs SettingsConfig
+settings/settings.py SettingsConfig.__init__	settings/model.rs SettingsConfig
+settings/settings.py SettingsConfig.blank	settings/model.rs blank
+settings/settings.py SettingsConfig.defaults	settings/model.rs defaults
+settings/settings.py SettingsConfig.__escaped	settings/parse.rs escape
+settings/settings.py SettingsConfig.__unescaped	settings/parse.rs unescape
+settings/settings.py SettingsConfig.__get_kv	settings/parse.rs condition, halves
+settings/settings.py SettingsConfig.__get_kv.format_val	settings/parse.rs condition
+settings/settings.py SettingsConfig.__get_vals	settings/parse.rs read_values
+settings/settings.py SettingsConfig.from_data	settings/parse.rs from_data
+settings/settings.py SettingsConfig.from_data.getmax	settings/parse.rs read_copied_default

@@ -34,3 +34,11 @@ debug = false
 [profile.release]
 lto = "thin"
 strip = true
+
+# For looking at the door with its development stand-ins: as fast as a release, but never one.
+[profile.look]
+inherits = "release"
+debug-assertions = true
+lto = false
+strip = false
+incremental = true

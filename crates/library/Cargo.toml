@@ -8,3 +8,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+booty-proto.workspace = true
+log.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1 = "0.10"
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

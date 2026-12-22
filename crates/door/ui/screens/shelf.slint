@@ -1,0 +1,219 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Words, Down, Side } from "../parts/words.slint";
+import { Gameplay } from "../parts/gameplay.slint";
+
+export struct BookFace {
+    // Position of the game in the library, or -1 for no book here.
+    game: int,
+    main: string,
+    rest: string,
+    // The same in capitals, for the open book.
+    main-caps: string,
+    rest-caps: string,
+    maker: string,
+    // Zero when not known.
+    year: int,
+    field: color,
+    text-color: color,
+    accent: color,
+    accent-text: color,
+    foot: image,
+    still: image,
+}
+
+export struct BookPlace {
+    x: length,
+    width: length,
+    open: float,
+}
+
+// The part of the shelf a finger is on.
+export enum Lit { none, back, book, play, more }
+
+// A spine's title, read from top to bottom: the name as large as fits, the rest of it as a second line.
+component SpineTitle {
+    x: 0px;
+    y: 0px;
+    height: 0px;
+    in property <string> main;
+    in property <string> rest;
+    in property <color> color;
+    property <length> size: min(60px, 552px / max(0.1, Ink.width(root.main, Face.poster)));
+    property <length> second: root.rest == "" ? 0px : min(28px, 552px / max(0.1, Ink.width(root.rest, Face.second)));
+    property <length> tall: root.size * Theme.cap + (root.rest == "" ? 0px : 12px + root.second * Theme.cap);
+    property <length> right: (root.width + root.tall) / 2;
+    Down {
+        x: root.right;
+        y: Theme.margin;
+        text: root.main;
+        face: Face.poster;
+        size: root.size;
+        color: root.color;
+    }
+    if root.rest != "": Down {
+        x: root.right - root.tall + root.second * Theme.cap;
+        y: Theme.margin;
+        text: root.rest;
+        face: Face.second;
+        size: root.second;
+        color: root.color;
+    }
+}
+
+component Book inherits Rectangle {
+    in property <BookFace> face;
+    in property <BookPlace> place;
+    in property <Lit> lit: Lit.none;
+
+    // A hit flashes white at once and lets go in a tenth of a second.
+    property <float> flash: root.lit == Lit.book ? 1 : 0;
+    animate flash { duration: root.lit == Lit.book ? 0ms : 110ms; }
+    property <float> more-flash: root.lit == Lit.more ? 1 : 0;
+    animate more-flash { duration: root.lit == Lit.more ? 0ms : 110ms; }
+    property <float> play-flash: root.lit == Lit.play ? 1 : 0;
+    animate play-flash { duration: root.lit == Lit.play ? 0ms : 110ms; }
+
+    // The spine turns away to the left over the first third of the way open.
+    property <length> turned: 96px * min(1, root.place.open * 3);
+
+    x: root.place.x;
+    width: root.place.width;
+    clip: true;
+    background: Theme.white.mix(root.face.field, max(root.flash, root.more-flash));
+
+    if root.place.open > 0.01: Rectangle {
+        x: 96px - root.turned;
+        y: 0px;
+        width: 800px;
+        height: 800px;
+        property <color> now-color: root.more-flash > 0.5 ? Theme.ink : root.face.text-color;
+        property <bool> two: root.face.rest-caps != "";
+        property <length> size: min(self.two ? 64px : 100px,
+            552px / max(0.1, Ink.width(root.face.main-caps, Face.poster)),
+            552px / max(0.1, Ink.width(root.face.rest-caps, Face.poster)));
+        property <length> line: self.size * Theme.cap;
+        property <length> tall: self.line + (self.two ? self.line + 16px : 0px) + 24px + Theme.body-size * Theme.cap;
+        property <length> top: 600px + (200px - self.tall) / 2;
+        property <length> facts-y: self.top + self.tall - Theme.body-size * Theme.cap;
+        Gameplay {
+            x: 0px;
+            y: 0px;
+            width: 800px;
+            height: 600px;
+            game: root.face.game;
+            still: root.face.still;
+        }
+        Words {
+            x: Theme.margin;
+            y: parent.top;
+            text: root.face.main-caps;
+            face: Face.poster;
+            size: parent.size;
+            color: parent.now-color;
+        }
+        if two: Words {
+            x: Theme.margin;
+            y: parent.top + parent.line + 16px;
+            text: root.face.rest-caps;
+            face: Face.poster;
+            size: parent.size;
+            color: parent.now-color;
+        }
+        Words {
+            x: Theme.margin;
+            y: parent.facts-y;
+            text: root.face.year == 0 ? root.face.maker : @tr("maker, year" => "{}, {}", root.face.maker, root.face.year);
+            color: parent.now-color;
+        }
+        Words {
+            x: 576px;
+            y: parent.facts-y;
+            text: @tr("More");
+            side: Side.right;
+            color: parent.now-color;
+        }
+        Rectangle {
+            x: 600px;
+            y: 600px;
+            width: 200px;
+            height: 200px;
+            background: Theme.white.mix(root.face.accent, root.play-flash);
+            property <length> size: 152px / max(0.1, Ink.width(@tr("PLAY"), Face.poster));
+            Words {
+                x: 100px;
+                y: 100px - parent.size * Theme.cap / 2;
+                text: @tr("PLAY");
+                face: Face.poster;
+                size: parent.size;
+                side: Side.center;
+                color: root.play-flash > 0.5 ? Theme.ink : root.face.accent-text;
+            }
+        }
+    }
+    if root.place.open < 0.34: Rectangle {
+        x: (min(root.width, 96px) - 96px) / 2 - root.turned;
+        y: 0px;
+        width: 96px;
+        height: 800px;
+        SpineTitle {
+            width: 96px;
+            main: root.face.main-caps;
+            rest: root.face.rest;
+            color: root.flash > 0.5 ? Theme.ink : root.face.text-color;
+        }
+        Image {
+            x: 0px;
+            y: 600px;
+            width: 96px;
+            height: 200px;
+            source: root.face.foot;
+        }
+    }
+}
+
+export component Shelf inherits Rectangle {
+    in property <[BookFace]> faces;
+    in property <[BookPlace]> places;
+    // Which book is lit, by its place in `faces`, and which part of it.
+    in property <int> lit-book: -1;
+    in property <Lit> lit: Lit.none;
+    // What the black spine says, and where it is.
+    in property <string> title;
+    in property <length> back-x;
+    // Books on their way in or out leave the screen behind them in view.
+    in property <bool> passing;
+
+    callback touched(kind: PointerEventKind, x: length, y: length);
+
+    width: 1280px;
+    height: 800px;
+    background: root.passing ? transparent : Theme.ink;
+    clip: true;
+
+    for face[n] in root.faces: Book {
+        y: 0px;
+        height: 800px;
+        visible: face.game >= 0 && self.x < 1280px && self.x + self.width > 0px;
+        face: face;
+        place: root.places[n];
+        lit: root.lit-book == n ? root.lit : Lit.none;
+    }
+    Rectangle {
+        x: root.back-x;
+        y: 0px;
+        width: 96px;
+        height: 800px;
+        property <float> flash: root.lit == Lit.back ? 1 : 0;
+        animate flash { duration: root.lit == Lit.back ? 0ms : 110ms; }
+        background: Theme.white.mix(Theme.ink, self.flash);
+        SpineTitle {
+            width: 96px;
+            main: root.title;
+            color: parent.flash > 0.5 ? Theme.ink : Theme.white;
+        }
+        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("../../assets/booty.png"); }
+    }
+    TouchArea {
+        pointer-event(event) => { root.touched(event.kind, self.mouse-x, self.mouse-y); }
+    }
+}

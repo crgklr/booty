@@ -15,6 +15,8 @@ What it must do is in `~/Code/booty-notes/FUNC-SPEC.md`. How it must look is in 
 
 Two programs run on the Pi: `booty-cabinetd` and `booty-door`. If the door stops, a send carries on, and the door picks up the true state when it reconnects. Nothing on screen may claim something about the cabinet that `State` does not say.
 
+A failed connection leaves a `NetDimm` unusable, as in the original, so the service makes a new one for each job.
+
 ## Places
 
 | Variable | On the Pi | Holds |
@@ -24,6 +26,7 @@ Two programs run on the Pi: `booty-cabinetd` and `booty-door`. If the door stops
 | `BOOTY_GAMES` | `/games/Games` | The owner's game files. Never written, renamed or deleted |
 | `BOOTY_DATA` | `/data` | `owner.db` (favorites, settings, history) and the service's `cabinet.json` |
 | `BOOTY_SOCKET` | `/run/booty/cabinet.sock` | The service's socket |
+| `BOOTY_CABINET_NETWORK` | `10.77.0.0/24` | The only addresses the service may talk to |
 
 ## Rules
 
