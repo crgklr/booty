@@ -119,10 +119,11 @@ class Make:
             "clones share their block index": [["set_at", 0, 1, 7], ["clone", 0], ["slice", 0, 0, 9, None], ["set_at", 1, 2 * block, 8], ["slice", 1, 0, 9, None], ["slice", 0, 0, 9, None], ["set_at", 0, block + 5, 9], ["slice", 0, block, block + 9, None], ["slice", 1, 2 * block, 2 * block + 9, None], ["slice", 1, block, block + 9, None], ["slice", 1, None, None, None]],
             "written back": [["clone", 0], ["clone", 1], ["append", 0, "0102"], ["write_back", 0], ["len", 0], ["len", 1], ["slice", 1, 0, 1, None], ["at", 1, 0], ["set_at", 1, 0, 1], ["set_slice", 1, 0, 1, None, "00"], ["append", 1, "00"], ["truncate", 1, 0], ["plus", 1, "00"], ["search", 1, "00", None, None], ["write_to", 1, ""], ["write_back", 1], ["clone", 1], ["len", 3], ["slice", 3, -4, None, None], ["append", 0, "03"], ["write_back", 0], ["handle", 0]],
             "cut and written back twice": [["truncate", 0, 5], ["set_at", 0, 1, 1], ["write_back", 0], ["handle", 0], ["set_at", 0, 2, 2], ["write_back", 0], ["handle", 0], ["truncate", 0, 3], ["append", 0, "aa"], ["write_back", 0], ["handle", 0]],
-            "edges": [["at", 0, -1], ["at", 0, -(3 * block)], ["at", 0, -(3 * block + 1)], ["at", 0, 3 * block], ["at", 0, 3 * block - 1], ["set_at", 0, 3 * block, 0], ["set_at", 0, -(3 * block + 5), 1], ["slice", 0, None, None, 0], ["slice", 0, 3, 3, 0], ["slice", 0, -(4 * block), None, None], ["slice", 0, None, -(4 * block), None], ["slice", 0, None, None, -1], ["slice", 0, None, -(4 * block), -1], ["slice", 0, None, None, -7000], ["slice", 0, 5, -(4 * block), -2], ["slice", 0, None, None, 9999], ["slice", 0, 9, 3, None], ["slice", 0, 3, 9, -1], ["set_slice", 0, 3, 3, None, ""], ["set_slice", 0, 3, 3, None, "00"], ["set_slice", 0, 9, 3, None, "00"], ["set_slice", 0, 9, 3, None, ""], ["set_slice", 0, 3, 9, -1, "00"], ["set_slice", 0, 3, 9, -1, ""], ["set_slice", 0, 3, 5, None, "00"], ["set_slice", 0, 3, 5, None, "000000"], ["set_slice", 0, 3, 5, None, ""], ["set_slice", 0, 3, 5, 0, "00"], ["set_slice", 0, 3, 3, 0, "00"], ["set_slice", 0, 3, 3, 0, ""], ["truncate", 0, -1], ["search", 0, "", None, None], ["search", 0, "", 5, 2], ["search", 0, "", 3 * block, None], ["search", 0, "", 3 * block + 1, None], ["search", 0, "", 3 * block + 2, None], ["search", 0, "00", -1, None], ["search", 0, "0000", 3 * block - 1, None], ["search", 0, "00", 5, 5], ["search", 0, "00", 5, 9999999], ["search", 0, "ff" * 9, None, None], ["write_back", 0]],
-            "a longer file than its clone": [["truncate", 0, 100], ["append", 0, "ab" * 50], ["slice", 0, 90, 120, None], ["slice", 0, 90, 120, 3], ["slice", 0, 120, 90, -1], ["slice", 0, 149, 101, -1], ["slice", 0, 140, 145, None], ["slice", 0, 95, 100, None], ["at", 0, 101], ["append_image", 0, 0], ["plus_image", 0, 0], ["write_to", 0, "ff" * 300], ["write_back", 0], ["handle", 0]],
+            "edges": [["at", 0, -1], ["at", 0, -(3 * block)], ["at", 0, -(3 * block + 1)], ["at", 0, 3 * block], ["at", 0, 3 * block - 1], ["set_at", 0, 3 * block, 0], ["set_at", 0, -(3 * block + 5), 1], ["slice", 0, None, None, 0], ["slice", 0, 3, 3, 0], ["slice", 0, -(4 * block), None, None], ["slice", 0, None, -(4 * block), None], ["slice", 0, None, None, -1], ["slice", 0, None, -(4 * block), -1], ["slice", 0, None, None, -7000], ["slice", 0, 5, -(4 * block), -2], ["slice", 0, None, None, 9999], ["slice", 0, 9, 3, None], ["slice", 0, 3, 9, -1], ["set_slice", 0, 3, 3, None, ""], ["set_slice", 0, 3, 3, None, "00"], ["set_slice", 0, 9, 3, None, "00"], ["set_slice", 0, 9, 3, None, ""], ["set_slice", 0, 3, 9, -1, "00"], ["set_slice", 0, 3, 9, -1, ""], ["set_slice", 0, 3, 5, None, "00"], ["set_slice", 0, 3, 5, None, "000000"], ["set_slice", 0, 3, 5, None, ""], ["set_slice", 0, 3, 5, 0, "00"], ["set_slice", 0, 3, 3, 0, "00"], ["set_slice", 0, 3, 3, 0, ""], ["truncate", 0, -1], ["search", 0, "", None, None], ["search", 0, "", 5, 2], ["search", 0, "", 3 * block, None], ["search", 0, "", 3 * block + 1, None], ["search", 0, "", 3 * block + 2, None], ["search", 0, "00", -1, None], ["search", 0, "0000", 3 * block - 1, None], ["search", 0, "00", 5, 5], ["search", 0, "00", 5, 9999999], ["search_image", 0, 0], ["truncate", 1, 3], ["search_image", 0, 0], ["search", 0, "ff" * 9, None, None], ["write_back", 0]],
+            "a longer file than its clone": [["clone", 0], ["truncate", 1, 40], ["search_image", 0, 1], ["search_image", 1, 0], ["truncate", 0, 100], ["append", 0, "ab" * 50], ["slice", 0, 90, 120, None], ["slice", 0, 90, 120, 3], ["slice", 0, 120, 90, -1], ["slice", 0, 149, 101, -1], ["slice", 0, 140, 145, None], ["slice", 0, 95, 100, None], ["at", 0, 101], ["append_image", 0, 0], ["plus_image", 0, 0], ["write_to", 0, "ff" * 300], ["write_back", 0], ["handle", 0]],
         }
         for steps in fixed.values(): yield {"op": "file_bytes", "image": {"hex": bytes(3 * block).hex()}, "steps": steps}
+        yield {"op": "file_bytes", "image": {"hex": bytes(3 * block + 77).hex()}, "steps": [["search", 0, "ff", None, None], ["search", 0, "00ff", 50, None], ["set_at", 0, 3 * block + 70, 255], ["search", 0, "00ff", 50, None]]}
         for steps in fixed.values(): yield {"op": "file_bytes", "image": {"hex": bytes(range(8)).hex()}, "steps": steps}
         yield {"op": "file_bytes", "image": {"hex": ""}, "steps": [["len", 0], ["slice", 0, None, None, None], ["slice", 0, None, None, -1], ["at", 0, 0], ["at", 0, -1], ["search", 0, "00", None, None], ["search", 0, "", None, None], ["append", 0, ""], ["append", 0, "01"], ["at", 0, 0], ["write_back", 0], ["handle", 0]]}
         while True:
@@ -208,7 +209,7 @@ class Make:
         yield {"op": "header", "default": True, "steps": [[g] for g in self.GETS]}
         full = [["set_sequencetexts", [str(i) for i in range(8)]], ["set_defaults", [[0, [0, True, True, True, "common", 1, 1, 1, 1, 1, ["new"]]]]], ["set_defaults", [[1, [1, True, False, True, "individual", 1, 1, 1, 1, 1, ["7", "0", ""]]]]], ["defaults"]]
         yield {"op": "header", "default": True, "steps": full}
-        yield {"op": "header", "default": True, "steps": [["set_defaults", [[0, [0, True, True, True, "common", 1, 1, 1, 1, 1, ["né"]]]]], ["set_names", [[0, "x"], [1, "é"]]], ["set_names", [[0, "y"]]], ["set_sequencetexts", ["a", "é", "b"]], ["set_publisher", "x" * 50], ["set_publisher", "é"], ["names"], ["publisher"]]}
+        yield {"op": "header", "default": True, "steps": [["set_defaults", [[0, [0, True, True, True, "common", 1, 1, 1, 1, 1, [""] * 9]]]], ["set_defaults", [[0, [0, True, True, True, "common", 1, 1, 1, 1, 1, ["né"]]]]], ["set_names", [[0, "x"], [1, "é"]]], ["set_names", [[0, "y"]]], ["set_sequencetexts", ["a", "é", "b"]], ["set_publisher", "x" * 50], ["set_publisher", "é"], ["names"], ["publisher"]]}
         for i in range(256): yield {"op": "header", "image": {"hex": (NaomiRom.default().data[:0x428] + bytes([i] * 6) + NaomiRom.default().data[0x42E:]).hex()}, "steps": [[g] for g in ("regions", "players", "frequencies", "orientations", "servicetype")]}
         for n in (0, 1, 0x4FF, 0x500, 0x501): yield {"op": "header", "file": self.chance(0.5), "image": {"hex": (NaomiRom.default().data + b"x")[:n].hex()}, "steps": [["valid"], ["version"]]}
         bad = b"\0" + NaomiRom.default().data[1:]
@@ -247,6 +248,12 @@ class Make:
                 steps = [["set_slice", 38, 40, None, bytes([first] * 2).hex()], ["set_slice", 42, 44, None, bytes([second] * 2).hex()], ["data"], ["length"], ["game"], ["part", 1], ["part", 2], ["part_get", 2, 190], ["part_get", 2, 80]]
                 yield {"op": "eeprom", "fn": "open", "data": good.hex(), "file": file, "steps": steps}
             for at in (39, 43): yield {"op": "eeprom", "fn": "open", "data": good.hex(), "file": file, "steps": [["set", at, 9], ["data"], ["length"], ["set_length", 3], ["data"], ["part", 1]]}
+            # A length that runs off the end: the source accepts it, and stops at its own check when a write would not fit.
+            for length in (60, 200):
+                far = [["set_slice", 38, 40, None, bytes([length] * 2).hex()], ["set_slice", 42, 44, None, bytes([length] * 2).hex()], ["data"], ["length"], ["game"], ["part", 2]]
+                for last in (["part_set", 2, length - 1, 5], ["part_set", 2, 0, 5], ["part_set_slice", 2, length - 3, length, None, "010203"], ["part_set_slice", 2, 0, 3, None, "010203"], ["set_game", "07" * length]):
+                    yield {"op": "eeprom", "fn": "open", "data": good.hex(), "file": file, "steps": far + [last]}
+            yield {"op": "eeprom", "fn": "open", "data": good.hex(), "file": file, "steps": [["get", -1], ["get", 128], ["get", 127], ["set", -1, 0]]}
             for n in (-1, 0, 1, 42, 43): yield {"op": "eeprom", "fn": "open", "data": blank.hex(), "file": file, "steps": [["set_length", n], ["length"], ["game"], ["part", 2], ["part", 1], ["data"]]}
             args = [(None, None, None), (0, 3, None), (0, 3, 1), (0, 3, 2), (-1, 3, None), (0, -1, None), (5, 2, None), (0, 500, None), (500, None, None), (3, 3, None), (-1, 500, 2), (0, 500, 2)]
             steps = [[k] + p + list(a) for a in args for k, p in (("slice", []), ("part_slice", [0]), ("part_slice", [1]))]
@@ -276,7 +283,7 @@ class Make:
 
     # ---- whole games, small
 
-    def game(self, size=None, serial=None, sections=None):
+    def game(self, size=None, serial=None, sections=None, entry=None):
         """A small game that loads a piece or two of itself."""
         size = size or self.some(0x500, 0x700, 0x1800, 0x7FFE, 0x9000)
         data = bytearray(self.bytes(64) * (size // 64 + 1))[:size]
@@ -287,7 +294,7 @@ class Make:
                 at = self.few(size)
                 length = self.few(size - at + (50 if self.chance(0.1) else 0))
                 sections.append([at, length, self.some(0x0C021000, 0x0D000000, 0x200000 if self.chance(0.1) else 0x8C020000)])
-        rom.main_executable = NaomiExecutable(self.some(0x0C021000, 0x0D000500), [NaomiRomSection(*s) for s in sections])
+        rom.main_executable = NaomiExecutable(entry or self.some(0x0C021000, 0x0D000500), [NaomiRomSection(*s) for s in sections])
         data[:0x500] = rom.data
         data[0x134:0x138] = serial or self.some(b"BBG0", b"BAC0", b"BZZ9")
         return data
@@ -361,7 +368,16 @@ class Make:
             yield {"op": "patcher", "fn": "steps", "trojan": "default", "steps": [["put_sram", [32768, "00"]], ["has_sram"], ["get_sram"], ["has_sram"], ["put_eeprom", e.hex(), False]] + looks, **hexed(full)}
             broken = self.game(0x900); broken[0] = 0
             yield {"op": "patcher", "fn": "steps", "trojan": "default", "steps": [["put_eeprom", e.hex(), False], ["put_eeprom", "00", False], ["put_sram", [32768, "00"]], ["put_sram", "00"], ["has_sram"], ["get_sram"], ["has_eeprom"], ["eeprom_info"], ["get_eeprom"], ["serial"], ["rom"], ["data"]], **hexed(broken)}
-            large = self.game(0x900, serial=b"BBG0", sections=[[0x500, NaomiSettingsPatcher.MAX_TROJAN_SIZE + 1, 0x0C021000], [0x500, 0x200, 0x0C021000]])
+            twice = {"trojan": [600, T().hex()], "debug": 0, "options": 0}
+            attached = self.game(0x900, sections=[[0x500, 0x100, 0x0C021000], [0x600, 0x300, 0x0DFC0000]])
+            attached[0x600:0x900] = T(size=0x300, entry=7)
+            for chunk in ("", "44" * 128): yield {"op": "patcher", "fn": "add_or_update_trojan", **twice, "chunk": chunk, **hexed(attached)}
+            no_eeprom = self.game(0x900, entry=0x0DFC0010, sections=[[0x500, 0x100, 0x0C021000], [0x600, 0x300, 0x0DFC0000]])
+            no_eeprom[0x600:0x900] = T(size=0x300)
+            yield {"op": "patcher", "fn": "steps", "steps": looks, **hexed(no_eeprom)}
+            with_sram = self.game(0x8700, sections=[[0x600, 1, 0x0C021000], [0x700, 32768, 0x200000]])
+            for steps in (looks, [["has_sram"], ["get_sram"], ["has_sram"]]): yield {"op": "patcher", "fn": "steps", "steps": steps, **hexed(with_sram)}
+            large = self.game(0x900, serial=b"BBG0", entry=0x0C021000, sections=[[0x500, NaomiSettingsPatcher.MAX_TROJAN_SIZE + 1, 0x0C021000], [0x500, 0x200, 0x0C021000]])
             for at in (None, 0x520):
                 data = bytearray(large)
                 if at: data[at:at + 68] = T()[:68]

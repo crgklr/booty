@@ -8,8 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.environ["PARITY_SOURCE"]
 PORT = os.environ["PARITY_PORT"]
 # How many cases of each kind the usual run takes, the fixed ones first, and how many pieces to split them into.
-USUAL = {"constants": (1, 1), "util": (400, 1), "diff": (4500, 1), "file_bytes": (700, 1), "header": (1500, 1), "eeprom": (3500, 1), "generic": (900, 1), "patcher": (1100, 2),
-         "config": (4800, 3), "setting_json": (3500, 1), "state": (6000, 1), "manager": (1000, 2), "editor": (300, 2), "send": (300, 1), "real": (10**9, 3)}
+USUAL = {"constants": (1, 1), "util": (400, 1), "diff": (4500, 1), "file_bytes": (700, 1), "header": (1500, 1), "eeprom": (3500, 1), "generic": (900, 1), "patcher": (1100, 3),
+         "config": (4800, 3), "setting_json": (3500, 1), "state": (6000, 1), "manager": (800, 2), "editor": (300, 2), "send": (300, 1), "real": (10**9, 3)}
 
 
 class TooSlow(BaseException):
@@ -136,18 +136,21 @@ def main():
     reached = branches & set(every)
     unreached = sorted((label(k[0]), every[k][0], k[1].split(":")[0], every[k][1], k[3]) for k in set(every) - reached)
     reasons = inventory.unreachable()
-    unexplained = [u for u in unreached if (u[0], u[1]) not in reasons]
+    unexplained = [u for u in unreached if (u[0], u[1], u[4]) not in reasons]
+    # A reason for something that did happen is wrong, and only a run of everything can tell the rest.
+    wrong = [k for k in reasons if (k[:2] in {(label(f), l) for f, l in lines} if len(k) == 2 else k not in {(u[0], u[1], u[4]) for u in unreached})]
+    if not a.only:
+        for k in wrong: print("REACHED AFTER ALL", *k)
     if a.branches:
         for u in unexplained: print("NOT REACHED", *u)
-        used = {(u[0], u[1]) for u in unreached}
-        for k in reasons:
-            if k not in used: print("REASON NOT NEEDED", *k)
 
     total, missed = sum(r["total"] for r in results), sum(r["missed"] for r in results)
     limited = sum(r["limited"] for r in results)
     items = inventory.items(files(), label)
-    covered = inventory.write(f"{HERE}/inventory.tsv", items, {(label(f), l) for f, l in lines}, {(label(f), k) for f, k in functions}, save=not a.only)
-    print(f"\nseed {seed}, {time.time() - started:.0f} s\ncovered   {covered}/{len(items)}  {100 * covered / len(items):.2f}%\nmatching  {total - missed}/{total}  {100 * (total - missed) / total:.3f}%  ({limited} of them past a stated limit, refused by the port, not asked of the source)\n"
+    states = inventory.write(f"{HERE}/inventory.tsv", items, {(label(f), l) for f, l in lines}, {(label(f), k) for f, k in functions}, save=not a.only)
+    covered = states["compared"]
+    explained = covered + states["cannot happen"] + states["not ported"]
+    print(f"\nseed {seed}, {time.time() - started:.0f} s\ncovered   {covered}/{len(items)}  {100 * covered / len(items):.2f}%  ({', '.join(f'{n} {s}' for s, n in states.items())})\nmatching  {total - missed}/{total}  {100 * (total - missed) / total:.3f}%  ({limited} of them past a stated limit, refused by the port, not asked of the source)\n"
           f"branches  {len(reached)}/{len(every)}  {100 * len(reached) / len(every):.2f}%  ({len(unexplained)} not reached and not explained)")
     if not a.only:
         path = f"{HERE}/scores.tsv"
@@ -155,7 +158,7 @@ def main():
         with open(path, "a") as f:
             if new: f.write("when\tseed\tscale\twhole games\tcovered\titems\tmatching\tcases\tpast a limit\tbranches\tall branches\tunexplained branches\tseconds\n")
             f.write("\t".join(map(str, [time.strftime("%Y-%m-%d %H:%M"), seed, a.scale, "yes" if a.whole else "no", covered, len(items), total - missed, total, limited, len(reached), len(every), len(unexplained), round(time.time() - started)])) + "\n")
-    return 1 if missed or unexplained or covered < len(items) else 0
+    return 1 if missed or unexplained or wrong or explained < len(items) else 0
 
 
 if __name__ == "__main__": sys.exit(main())

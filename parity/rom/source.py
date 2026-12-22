@@ -123,6 +123,7 @@ def constants(r):
         "eeprom_size": P.EEPROM_SIZE, "max_trojan_size": P.MAX_TROJAN_SIZE, "chunk_size": BinaryDiff.CHUNK_SIZE,
         "io_size": FileBytes.IO_SIZE, "no_file": S.NO_FILE,
         "sizes": [x.name for x in S.SettingSizeEnum if x is not S.SettingSizeEnum.UNKNOWN],
+        "definitions": [[name, short(open(f"{naomi.settings.get_default_settings_directory()}/{name}", "rb").read())] for name in sorted(os.listdir(naomi.settings.get_default_settings_directory())) if name.endswith(".settings")],
         "kinds": [x.value for x in NaomiSettingTypeEnum], "trojan": short(naomi.get_default_trojan()),
     }
 
@@ -207,6 +208,7 @@ def step_file(images, step):
     elif name == "set_at": image[a[0]] = a[1]
     elif name == "set_slice": image[slice(*a[:3])] = H(a[3])
     elif name == "search": return image.search(H(a[0]), start=a[1], end=a[2])
+    elif name == "search_image": return image.search(images[a[0] % len(images)])
     elif name == "write_to":
         out = temp(H(a[0]))
         image.write_changes(out)

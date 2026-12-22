@@ -69,10 +69,19 @@ fn constants() -> Answer {
     use booty_rom::header::{Header, Region, Version};
     use booty_rom::rom_patch::{DEFAULT_TROJAN, SettingsPatcher};
     use booty_rom::settings::model::{NO_FILE, Size};
-    use booty_rom::settings::naomi::SettingKind;
+    use booty_rom::settings::naomi::{DefinitionFile, SettingKind, SettingsManager};
     type P = SettingsPatcher<Vec<u8>>;
     let kinds = [SettingKind::Unknown, SettingKind::System, SettingKind::Game];
+    let definitions: Vec<Value> = SettingsManager::built_in()
+        .files()?
+        .iter()
+        .map(|(name, file)| match file {
+            DefinitionFile::BuiltIn(text) => json!([name, bytes(text)]),
+            DefinitionFile::Path(path) => panic!("not built in: {}", path.display()),
+        })
+        .collect();
     Ok(json!({
+        "definitions": definitions,
         "regions": Region::ALL.map(|r| json!([r.name(), r as u8])),
         "versions": Version::ALL.map(|v| json!([v.name(), v as u8])),
         "header_length": Header::LENGTH,

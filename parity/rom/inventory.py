@@ -1,5 +1,5 @@
 """Lists everything the source defines, and says which of it the judge compared."""
-import ast, os, re
+import ast, collections, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRATE = f"{HERE}/../../crates/rom/src"
@@ -18,8 +18,8 @@ def table(name):
 
 
 def unreachable():
-    """Branches no input can take: (file, line) -> reason."""
-    return {(k.rsplit(":", 1)[0], int(k.rsplit(":", 1)[1])): v for k, v in table("unreachable.tsv").items()}
+    """Branches (file, line, way) and errors (file, line) no input can reach -> reason."""
+    return {(f, int(line), *way): why for k, why in table("unreachable.tsv").items() for f, line, *way in [k.split(":")]}
 
 
 def items(paths, label):
@@ -54,29 +54,32 @@ def items(paths, label):
 
 
 def write(path, found, lines, functions, save):
-    """Returns how many items were compared, and writes the list."""
+    """Counts the items by state, and writes the list."""
     names, starts = table("counterparts.tsv"), {(f, int(k.rsplit(":", 1)[1])) for f, k in functions}
     rust = {}
     for folder, _, files in os.walk(CRATE):
         for f in files:
             if f.endswith(".rs"):
                 with open(os.path.join(folder, f)) as text: rust[os.path.relpath(os.path.join(folder, f), CRATE)] = text.read()
-    covered, rows, functions_at = 0, [], {}
+    states, rows, reasons = collections.Counter(), [], unreachable()
+    raised = {n.split(": ", 1)[1].split("(")[0] for f, at, k, n in found if k == "error" and (f, at) in lines}
     with_decorators = lambda file, at: any((file, at - n) in starts for n in range(4))
     for file, at, kind, name in found:
         base = name.split("(")[0].split(":")[0].strip() if kind != "function" else name
         place = names.get(f"{file} {name}") or names.get(f"{file} {base}") or names.get(f"{file} {name.split(' (set)')[0]}") or ""
         if kind in ("function", "option"): hit = with_decorators(file, at)
-        elif kind == "class": hit = any(f == file and k.startswith(name + ".") for f, k in functions) or (file, at) in lines or any(n == "constant" and m.startswith(name + ".") for _, _, n, m in found)
+        elif kind == "class": hit = any(f == file and k.startswith(name + ".") for f, k in functions) or (file, at) in lines or name in raised or any(n == "constant" and m.startswith(name + ".") for _, _, n, m in found)
         elif kind == "constant": hit = True
         else: hit = (file, at) in lines
         known, _, what = place.partition(" ")
         if place.startswith("not ported"): state = place
         elif not place: state = "no counterpart named"
         elif known not in rust or not all(re.search(rf"\b{re.escape(w.split('::')[-1])}\b", rust[known]) for w in what.split(", ") if w): state = "counterpart not found"
-        else: state = "compared" if hit else "not reached"
-        covered += state == "compared"
+        elif hit: state = "compared"
+        elif (file, at) in reasons: state = "cannot happen: " + reasons[file, at]
+        else: state = "not reached"
+        states[state.split(":")[0]] += 1
         rows.append(f"{file}:{at}\t{kind}\t{name}\t{place}\t{state}".replace("\n", " "))
     if save:
         with open(path, "w") as f: f.write("source\tkind\tname\trust\tstate\n" + "\n".join(rows) + "\n")
-    return covered
+    return states

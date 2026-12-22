@@ -4,7 +4,7 @@ import collections, dis, sys, types
 M = sys.monitoring
 TOOL = M.COVERAGE_ID
 # A loop that keeps going the same way is watched this many times in one case, then left to run at full speed.
-ENOUGH = 300
+ENOUGH = 1000
 
 
 def code_objects(path):

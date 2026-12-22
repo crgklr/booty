@@ -11,10 +11,11 @@ use booty_rom::{Choice, EepromPlan, Error, Half, Outcome, Patch, PrepareError, R
 /// A game with this serial and nothing else in it.
 fn game(serial: &[u8; 4], size: usize) -> Cursor<Vec<u8>> {
     let mut header = Header::default();
-    header.set_serial(serial).unwrap();
     let section = Section { offset: 0x1000, length: 0x100, load_address: 0x0C02_1000 };
     header.set_main_executable(&Executable { entrypoint: 0x0C02_1000, sections: vec![section] }).unwrap();
     let mut bytes = header.data().to_vec();
+    // Not by `set_serial`, which refuses the placeholder ABC0 as the source does.
+    bytes[0x134..0x138].copy_from_slice(serial);
     bytes.resize(size, 0);
     Cursor::new(bytes)
 }

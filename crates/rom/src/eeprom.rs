@@ -262,6 +262,12 @@ impl Eeprom {
         self.game().set_data(self, data)
     }
 
+    /// What the source says when a write would not fit. That happens when
+    /// the length byte claims more game settings than there is room for.
+    fn outgrown(&self) -> Error {
+        if self.from_file { Error::Resize } else { Error::logic("Logic error!") }
+    }
+
     fn write_nothing(&self) -> Result<()> {
         if self.from_file { Err(Error::EmptyAssignment) } else { Ok(()) }
     }
@@ -373,7 +379,8 @@ impl Part {
     pub fn set(&self, eeprom: &mut Eeprom, index: i64, value: u8) -> Result<()> {
         let index = self.index(index, "set")?;
         for copy in self.copies {
-            *eeprom.data.get_mut(copy + index).ok_or_else(|| Error::logic("Logic error!"))? = value;
+            let outgrown = eeprom.outgrown();
+            *eeprom.data.get_mut(copy + index).ok_or(outgrown)? = value;
         }
         Ok(())
     }
@@ -395,11 +402,8 @@ impl Part {
         }
         for copy in self.copies {
             let at = copy + start as usize;
-            eeprom
-                .data
-                .get_mut(at..at + value.len())
-                .ok_or_else(|| Error::logic("Logic error!"))?
-                .copy_from_slice(value);
+            let outgrown = eeprom.outgrown();
+            eeprom.data.get_mut(at..at + value.len()).ok_or(outgrown)?.copy_from_slice(value);
         }
         Ok(())
     }

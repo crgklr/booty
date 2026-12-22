@@ -207,7 +207,7 @@ naomi/settings/editor.py ClickableLabelComponent.handle_input	not ported: draws 
 naomi/settings/editor.py EditorScene	not ported: draws or runs the terminal window
 naomi/settings/editor.py EditorScene.create	not ported: draws or runs the terminal window
 naomi/settings/editor.py EditorScene.save_eeprom	settings/editor.rs save
-naomi/settings/editor.py EditorScene.__handle_label_click	settings/editor.rs focus
+naomi/settings/editor.py EditorScene.__handle_label_click	not ported: draws or runs the terminal window
 naomi/settings/editor.py EditorScene.__display_confirm_quit	not ported: draws or runs the terminal window
 naomi/settings/editor.py EditorScene.handle_input	not ported: draws or runs the terminal window
 naomi/settings/editor.py NaomiSettingsEditor	not ported: draws or runs the terminal window

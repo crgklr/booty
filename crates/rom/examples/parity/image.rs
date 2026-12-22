@@ -203,6 +203,10 @@ fn step_file(images: &mut [FileBytes<File>], step: &Value) -> Result<(Value, Opt
             Value::Null
         }
         "search" => json!(images[i].search(&data(step, 2), at(step, 3), at(step, 4))?),
+        "search_image" => {
+            let needle = images[step[2].as_u64().unwrap() as usize % images.len()].slice(None, None, None)?;
+            json!(images[i].search(&needle, None, None)?)
+        }
         "write_to" => {
             let mut out = temp_file(&data(step, 2));
             images[i].write_to(&mut out)?;
