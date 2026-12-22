@@ -11,11 +11,16 @@ One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is B
 ./card.sh test                 # or: test programs | image | grow | repair | boot | cuts | update
 ```
 
-The starting tests (boot, cuts, update) need the image with stand-ins, because they listen for what those say. If only
-the compressed image is left, the tests unpack it.
+Every test, from a clean checkout, takes about an hour, most of it waiting for a slow pretended Pi:
 
-It needs podman (and Python 3 for `art`), about 10 GB of disk and no root. Everything lands in `card/build`, which git ignores. The build
-runs in a container that sees this checkout and none of the computer's disks, and only ever writes to files.
+    ./card.sh image --stand-ins && ./card.sh test
+
+The tests that start the Pi (boot, cuts, update) need the image with stand-ins, because they listen for what those say.
+If only the compressed image is left, the tests unpack it.
+
+It needs podman (and Python 3 for `art`), about 10 GB of disk and no root. Everything lands in `card/build`, which git
+ignores. The build runs in a container that sees this checkout and none of the computer's disks, and only ever writes
+to files.
 
 **Keep `card/keys/booty-update.key` safe.** The first build makes it. Only it can sign updates for cards written
 from that image, and it is not in git. To keep it elsewhere, set `BOOTY_UPDATE_KEY`.
@@ -193,8 +198,7 @@ There are no games, no downloaded pictures or clips, and no secrets: only the pu
 - **Turning the screen off when idle:** only the door could switch the HDMI output off, because it owns the display, and
   Slint gives it no way to. So Off is a black picture, with the light at 0 on screens that take it over HDMI.
 - **Brightness:** Waveshare's 10.1DP-CAPLCD and 10.1HP-CAPLCD take it over HDMI: `ddcutil setvcp 10 40` for 40%. The door
-  does. The older 10.1" HDMI LCD boards have buttons only. The model
-  is not known yet.
+  does this. The older 10.1" HDMI LCD boards have buttons only. The model is not known yet.
 - **Upside down in the door:** Slint reads `SLINT_KMS_ROTATION=180`. Until there is a setting for it, try it with
   `Test.txt`.
 - **Without a screen connected** Slint gives up, so the door stops and is tried again each second until there is one.
@@ -211,11 +215,13 @@ good, damaged, crashing and test updates. It also freezes the door, shuts down f
 
 QEMU runs the real kernel, start code, system and services. It does not run the Pi's firmware, so `bootcode.bin`,
 `start.elf` and `config.txt` are unproven. It has no graphics processor, HDMI, video decoder or real network port, its
-watchdog fires the moment it is armed, and its timing means nothing. Its card slot
-sometimes loses a write to BOOTY when busy, and twice the kernel's card driver broke down there, once while an update
-was being tried, and nothing could be read from the card any more. The same writes through a
-USB card reader have not failed, so the tests that write the most, updates and the `Logs` folder, go that way. We take it for QEMU's
-fault, because every Raspberry Pi OS card is written this way by this driver, but only a real Pi 3 can settle it.
+watchdog fires the moment it is armed, and its timing means nothing. It has no screen, so one test puts a pretended
+"connected" where the kernel would say it.
+
+QEMU's card slot sometimes loses a write to BOOTY when busy, and twice the kernel's card driver broke down there, once
+while an update was being tried, and nothing could be read from the card any more. The same writes through a USB card
+reader have not failed, so the tests that write the most, updates and the `Logs` folder, go that way. We take it for
+QEMU's fault, because every Raspberry Pi OS card is written this way by this driver, but only a real Pi 3 can settle it.
 
 On the real Pi, in this order:
 
