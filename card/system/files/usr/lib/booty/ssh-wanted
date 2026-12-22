@@ -8,4 +8,7 @@ cat /boot/ssh-keys.txt* 2>/dev/null | tr -d '\r' >/run/booty-ssh/keys
 umount /boot
 [ -s /run/booty-ssh/keys ] || exit 1
 key=/data/system/ssh_host_ed25519_key
-[ -s "$key" ] || ssh-keygen -q -t ed25519 -N '' -f "$key"
+[ -s "$key" ] && exit 0
+# Made under another name first: the power can go at any moment, and half a key would close remote login for good.
+rm -f "$key.new" "$key.new.pub"
+ssh-keygen -q -t ed25519 -N '' -f "$key.new" && sync "$key.new" && mv "$key.new" "$key"
