@@ -14,11 +14,13 @@ export component Gameplay inherits Rectangle {
     in property <image> still;
     property <bool> running: Clip.game >= 0 && Clip.game == root.game;
     clip: true;
+    // Beside a game made for a taller or wider screen.
+    background: root.running || root.still.width > 0 ? Theme.ink : transparent;
     if !root.running && root.still.width > 0: Image {
         width: 100%;
         height: 100%;
         source: root.still;
-        image-fit: fill;
+        image-fit: contain;
     }
     if root.running: Image {
         width: 100%;

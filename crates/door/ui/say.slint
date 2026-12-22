@@ -1,0 +1,127 @@
+// Sentences put together from what is known. Rust asks for them here, so every word on screen can be translated.
+
+export global Say {
+    pure public function maker-and-year(maker: string, year: int) -> string {
+        year == 0 ? maker : maker == "" ? "\{year}" : @tr("maker, year" => "{}, {}", maker, year)
+    }
+    pure public function games(n: int) -> string { @tr("{n} game" | "{n} games" % n) }
+    pure public function years(first: int, last: int) -> string {
+        first == last ? @tr("Games from {}", first) : @tr("Games from {}–{}", first, last)
+    }
+    pure public function players(n: int) -> string { @tr("{n} player" | "Up to {n} players" % n) }
+    pure public function unlocked() -> string { @tr("All characters unlocked") }
+    pure public function needs-controls(controls: string) -> string { @tr("Needs a {}.", controls) }
+    pure public function refused-here() -> string { @tr("Does not start on a cabinet set to this region.") }
+    pure public function regions() -> [string] {
+        [@tr("Japan"), @tr("USA"), @tr("Export"), @tr("Korea"), @tr("Australia")]
+    }
+    pure public function needs-vertical() -> string { @tr("Made for a vertical monitor.") }
+    pure public function needs-system(needs: string, has: string) -> string {
+        @tr("This game needs a {}. Your cabinet is a {}.", needs, has)
+    }
+    pure public function needs(system: string) -> string { @tr("NEEDS {}", system) }
+
+    // Kinds of games, by the catalog's names.
+    pure public function kind(name: string) -> string {
+        name == "Fighting" ? @tr("Fighting") : name == "Action" ? @tr("Action") : name == "Sports" ? @tr("Sports")
+            : name == "Horizontal shooter" ? @tr("Horizontal shooter") : name == "Vertical shooter" ? @tr("Vertical shooter")
+            : name == "Puzzle" ? @tr("Puzzle") : name == "Racing" ? @tr("Racing") : name == "Shooting" ? @tr("Gun games")
+            : name == "Other" ? @tr("Other") : name
+    }
+    pure public function all-kinds() -> string { @tr("All kinds") }
+    pure public function all() -> string { @tr("All") }
+    pure public function favorites() -> string { @tr("Favorites") }
+
+    // The way to the cabinet.
+    pure public function starting() -> string { @tr("Starting") }
+    pure public function unlocking() -> string { @tr("Unlocking all characters") }
+    pure public function preparing() -> string { @tr("Getting the game ready") }
+    pure public function checking() -> string { @tr("The cabinet is checking the game") }
+    pure public function stopping() -> string { @tr("Stopping") }
+    pure public function time-left(seconds: int) -> string {
+        seconds < 90 ? @tr("{n} second to go" | "{n} seconds to go" % seconds) : @tr("{n} minute to go" | "{n} minutes to go" % round(seconds / 60))
+    }
+
+    // Trouble. Titles come as lines.
+    pure public function reach-title() -> [string] { [@tr("CAN’T REACH"), @tr("THE CABINET")] }
+    pure public function stopped-title() -> [string] { [@tr("THE SEND"), @tr("STOPPED")] }
+    pure public function check-title() -> [string] { [@tr("THE CHECK"), @tr("FAILED")] }
+    pure public function power-title() -> [string] { [@tr("TURN THE"), @tr("CABINET"), @tr("OFF AND ON")] }
+    pure public function damaged-title() -> [string] { [@tr("THIS FILE"), @tr("IS DAMAGED")] }
+    pure public function missing-title() -> [string] { [@tr("THIS FILE"), @tr("IS GONE")] }
+    pure public function free-play-title() -> [string] { [@tr("NO"), @tr("FREE PLAY")] }
+    pure public function mute-title() -> [string] { [@tr("THE SOUND"), @tr("STAYS ON")] }
+    pure public function setting-title() -> [string] { [@tr("A SETTING"), @tr("DOES NOT FIT")] }
+    pure public function unlock-title() -> [string] { [@tr("STILL"), @tr("LOCKED")] }
+    pure public function big-title() -> [string] { [@tr("TOO BIG"), @tr("TO LOAD")] }
+    pure public function reach() -> string {
+        @tr("Nothing was sent. Check that it is on and that its network cable is in.")
+    }
+    pure public function reach-later() -> string { @tr("Check that it is on and that its network cable is in.") }
+    pure public function stopped(game: string, percent: int, failures: int) -> string {
+        failures < 2 ? @tr("{} stopped at {}%.", game, percent)
+            : failures == 2 ? @tr("{} stopped twice, the last time at {}%.", game, percent)
+            : @tr("{} stopped {} times, the last time at {}%.", game, failures, percent)
+    }
+    pure public function not-started(game: string) -> string { @tr("{} could not be sent.", game) }
+    pure public function check-failed(game: string) -> string { @tr("{} did not arrive whole.", game) }
+    pure public function cleared() -> string {
+        @tr("Sending clears the old game first, so the cabinet has no game now.")
+    }
+    pure public function power(game: string) -> string { @tr("Booty sends {} as soon as it is back.", game) }
+    pure public function damaged(game: string) -> string {
+        @tr("{} no longer matches the file you added, so Booty did not send it.", game)
+    }
+    pure public function missing(game: string) -> string {
+        @tr("The file for {} is not in the Games folder, so Booty did not send it.", game)
+    }
+    pure public function copy-again() -> string {
+        @tr("Shut Booty down, copy a good file onto its SD card, then turn it on.")
+    }
+    pure public function still-on(game: string) -> string { @tr("{} is still on the cabinet.", game) }
+    pure public function unlock(game: string) -> string {
+        @tr("Booty could not unlock the characters in {}, so it did not send it.", game)
+    }
+    pure public function free-play-failed(game: string) -> string {
+        @tr("Booty could not set {} to free play, so it did not send it.", game)
+    }
+    pure public function mute-failed(game: string) -> string {
+        @tr("Booty could not turn off the attract sound in {}, so it did not send it.", game)
+    }
+    pure public function setting-failed(setting: string, game: string) -> string {
+        @tr("Booty could not set {} in {}, so it did not send it.", setting, game)
+    }
+    pure public function big(game: string, needs: int, has: int) -> string {
+        @tr("{} needs {} MB of memory. Your cabinet has {} MB.", game, needs, has)
+    }
+
+    pure public function watching() -> string { @tr("Watching for it") }
+    pure public function connected(yes: bool) -> string { yes ? @tr("CONNECTED") : @tr("NOT CONNECTED") }
+    pure public function looking() -> string { @tr("LOOKING FOR IT") }
+    pure public function on-it(game: string) -> string { @tr("{} is on the cabinet.", game) }
+    pure public function space(used: string, free: string) -> string { @tr("{} used, {} free", used, free) }
+    pure public function megabytes(n: int) -> string { @tr("{} MB", n) }
+    pure public function gigabytes(n: string) -> string { @tr("{} GB", n) }
+    pure public function file-damaged(game: string, more: int) -> string {
+        more == 0 ? @tr("The file for {} is damaged.", game)
+            : @tr("The files for {} and {n} more are damaged." | "The files for {} and {n} more are damaged." % more, game)
+    }
+    pure public function first-name() -> string { @tr("a cabinet’s name until its owner gives it one" => "Main cabinet") }
+
+    pure public function not-now() -> string { @tr("Not now") }
+    pure public function try-again() -> string { @tr("TRY AGAIN") }
+    pure public function pick-another() -> string { @tr("Pick another game") }
+    pure public function pick-another-loud() -> string { @tr("PICK ANOTHER") }
+    pure public function back() -> string { @tr("Back") }
+    pure public function shut-down() -> string { @tr("Shut down") }
+    pure public function stop() -> string { @tr("Stop") }
+    pure public function play-without(unlock: bool) -> string { unlock ? @tr("PLAY IT LOCKED") : @tr("PLAY WITHOUT IT") }
+    pure public function address-tried() -> string { @tr("This is the address Booty tried. Tap to change it.") }
+
+    pure public function free-play() -> string { @tr("Free play") }
+    pure public function attract-sound() -> string { @tr("Attract sound") }
+    pure public function off-on() -> [string] { [@tr("Off"), @tr("On")] }
+    pure public function minutes(n: int) -> string { @tr("{} min", n) }
+    pure public function seconds(n: int) -> string { @tr("{} sec", n) }
+    pure public function never() -> string { @tr("Never") }
+}

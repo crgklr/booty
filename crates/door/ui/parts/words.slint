@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Fit } from "../theme.slint";
 
 export enum Side { left, center, right }
 
@@ -45,4 +45,76 @@ export component Down {
         color: root.color;
         side: root.side;
     }
+}
+
+// Poster lettering that fills `room`. `tall` is the height of its capitals, for what comes below.
+export component Fitted {
+    in property <string> text;
+    in property <length> room;
+    // The largest type it may be set in.
+    in property <length> largest: 999px;
+    in property <Face> face: Face.poster;
+    in property <color> color: Theme.ink;
+    out property <length> size: min(root.largest, root.room / max(0.1, Ink.width(root.text, root.face)));
+    out property <length> tall: root.text == "" ? 0px : root.size * Theme.cap;
+    width: 0px;
+    height: 0px;
+    Words { text: root.text; face: root.face; size: root.size; color: root.color; }
+}
+
+// The same, choosing wider letters for a short name instead of taller ones.
+export component Named {
+    in property <string> text;
+    in property <length> room;
+    in property <length> most: 92px;
+    in property <color> color: Theme.ink;
+    property <Fit> fit: Ink.fit(root.text, root.room, root.most);
+    out property <length> tall: root.fit.size * Theme.cap;
+    width: 0px;
+    height: 0px;
+    Words { text: root.text; face: root.fit.face; size: root.fit.size; color: root.color; }
+}
+
+// Up to three lines of poster lettering, each as wide as `room` lets it be.
+export component Poster {
+    in property <[string]> lines;
+    in property <length> room;
+    in property <length> largest: 999px;
+    in property <length> gap: 20px;
+    in property <color> color: Theme.ink;
+    // The last line's gap included.
+    out property <length> tall: third.y + (third.text == "" ? 0px : third.tall + root.gap);
+    width: 0px;
+    height: 0px;
+    first := Fitted { x: 0px; y: 0px; text: root.lines[0]; room: root.room; largest: root.largest; color: root.color; }
+    second := Fitted {
+        x: 0px;
+        y: first.tall + root.gap;
+        text: root.lines[1];
+        room: root.room;
+        largest: root.largest;
+        color: root.color;
+    }
+    third := Fitted {
+        x: 0px;
+        y: second.y + (self.text == "" && second.text == "" ? 0px : second.tall + root.gap);
+        text: root.lines[2];
+        room: root.room;
+        largest: root.largest;
+        color: root.color;
+    }
+}
+
+// A sentence or two. `tall` is the space it takes, a line's gap included.
+export component Paragraph {
+    in property <string> text;
+    in property <length> room;
+    in property <length> size: Theme.body-size;
+    in property <length> lead: 38px;
+    in property <color> color: Theme.ink;
+    property <[string]> lines: root.text == "" ? [] : Ink.wrap(root.text, root.room, root.size);
+    out property <length> tall: root.lines.length * root.lead;
+    width: 0px;
+    height: 0px;
+    for line[n] in root.lines: Words { y: n * root.lead; text: line; size: root.size; color: root.color; }
 }
