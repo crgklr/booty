@@ -154,7 +154,9 @@ impl Pictures {
     fn tidy(&mut self) {
         let mut total: usize = self.kept.values().map(|k| k.bytes).sum();
         while total > BUDGET {
-            let Some(oldest) = self.kept.iter().filter(|(_, k)| k.bytes > 0).min_by_key(|(_, k)| k.used) else { return };
+            let Some(oldest) = self.kept.iter().filter(|(_, k)| k.bytes > 0).min_by_key(|(_, k)| k.used) else {
+                return;
+            };
             let (cut, bytes) = (oldest.0.clone(), oldest.1.bytes);
             self.kept.remove(&cut);
             total -= bytes;

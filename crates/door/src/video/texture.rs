@@ -52,7 +52,7 @@ impl Shared {
         let gst::MessageView::NeedContext(need) = message.view() else { return };
         let Some(element) = message.src().and_then(|s| s.downcast_ref::<gst::Element>()) else { return };
         if need.context_type() == *gst_gl::GL_DISPLAY_CONTEXT_TYPE {
-            let context = gst::Context::new(&gst_gl::GL_DISPLAY_CONTEXT_TYPE, true);
+            let context = gst::Context::new(gst_gl::GL_DISPLAY_CONTEXT_TYPE, true);
             context.set_gl_display(Some(&self.display));
             element.set_context(&context);
         } else if need.context_type() == "gst.gl.app_context" {
@@ -99,4 +99,3 @@ impl Frame {
         Some(unsafe { slint::BorrowedOpenGLTextureBuilder::new_gl_2d_rgba_texture(texture, size) }.build())
     }
 }
-

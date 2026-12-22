@@ -119,16 +119,6 @@ impl Shelf {
         shelf
     }
 
-    /// Puts everything at rest where it belongs.
-    pub fn rest(&mut self) {
-        self.at = Spring::resting(self.at.target);
-        self.spread = Spring::resting(1.0);
-        self.back = Spring::resting(0.0);
-        self.first = self.first_wanted();
-        self.edges = (0..=BOOKS as i64).map(|n| Spring::resting(self.place_of(self.first + n))).collect();
-        self.moving = false;
-    }
-
     /// The game shown by a book, or none past the end of a short shelf.
     pub fn game(&self, book: i64) -> Option<usize> {
         let games = self.games as i64;
@@ -442,6 +432,18 @@ impl Shelf {
 mod tests {
     use super::*;
 
+    impl Shelf {
+        /// Puts everything at rest where it belongs.
+        fn rest(&mut self) {
+            self.at = Spring::resting(self.at.target);
+            self.spread = Spring::resting(1.0);
+            self.back = Spring::resting(0.0);
+            self.first = self.first_wanted();
+            self.edges = (0..=BOOKS as i64).map(|n| Spring::resting(self.place_of(self.first + n))).collect();
+            self.moving = false;
+        }
+    }
+
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
     fn at_rest(games: usize, open: usize) -> Shelf {
@@ -504,7 +506,12 @@ mod tests {
 
     #[test]
     fn taps_find_play_more_and_back() {
-        for (x, y, ask) in [(900.0, 700.0, Ask::Play(4)), (400.0, 700.0, Ask::More(4)), (500.0, 200.0, Ask::More(4)), (40.0, 700.0, Ask::Back)] {
+        for (x, y, ask) in [
+            (900.0, 700.0, Ask::Play(4)),
+            (400.0, 700.0, Ask::More(4)),
+            (500.0, 200.0, Ask::More(4)),
+            (40.0, 700.0, Ask::Back),
+        ] {
             let mut shelf = at_rest(15, 4);
             shelf.down(MS(0), x, y);
             assert_eq!(shelf.up(MS(50)), Some(ask));

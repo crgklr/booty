@@ -7,7 +7,7 @@ use gstreamer::prelude::*;
 use gstreamer_app::{AppSink, AppSinkCallbacks};
 use gstreamer_video as gst_video;
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, mpsc},
     thread,
 };
@@ -144,7 +144,7 @@ impl Worker {
         }
     }
 
-    fn build(&self, clip: &PathBuf, playlist: &Playlist) -> anyhow::Result<gst::Pipeline> {
+    fn build(&self, clip: &Path, playlist: &Playlist) -> anyhow::Result<gst::Pipeline> {
         let decoder = match hardware_decoder() {
             Some(name) if !self.software => format!("{name} capture-io-mode=dmabuf"),
             // Two threads: enough for these clips, and the drawing thread keeps cores of its own.
@@ -181,15 +181,14 @@ impl Worker {
         };
         frames.set_max_buffers(1);
         frames.set_drop(true);
-        self.deliver(&frames, clip);
+        self.deliver(&frames, clip.to_path_buf());
         self.listen(&pipeline)?;
         Ok(pipeline)
     }
 
     /// Puts each new frame in the slot.
-    fn deliver(&self, frames: &AppSink, clip: &PathBuf) {
-        let (slot, new_frame, shared, clip) =
-            (self.slot.clone(), self.new_frame.clone(), self.shared.clone(), clip.clone());
+    fn deliver(&self, frames: &AppSink, clip: PathBuf) {
+        let (slot, new_frame, shared) = (self.slot.clone(), self.new_frame.clone(), self.shared.clone());
         let take = move |sample: gst::Sample| {
             let waiting = match &shared {
                 Some(shared) => shared.frame(&sample).map(Waiting::Texture),

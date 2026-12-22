@@ -1,8 +1,8 @@
 //! Joins the screens to everything behind them. Runs on the drawing thread and never waits for anything.
 
 use crate::{
-    BookFace, BookPlace, CabinetNote, CabinetStrip, Clip, Door, Ink, Lit, Motion, SplashMoment, SystemFace, SystemPlace,
-    cabinet,
+    BookFace, BookPlace, CabinetNote, CabinetStrip, Clip, Door, Ink, Lit, Motion, SplashMoment, SystemFace,
+    SystemPlace, cabinet,
     catalog::{Catalog, Game, Library, Part, Set, system_name},
     home::{self, Home},
     ink,
@@ -252,8 +252,7 @@ impl App {
     // ---- what arrives from other threads
 
     fn loaded(&mut self, catalog: Catalog) {
-        self.splash.cuts =
-            catalog.splash.iter().map(|p| Cut::logo(Source::File(p.path.clone()), p.part)).collect();
+        self.splash.cuts = catalog.splash.iter().map(|p| Cut::logo(Source::File(p.path.clone()), p.part)).collect();
         self.home = Home::new(catalog.systems.len());
         self.catalog = Some(catalog);
         // The newest request is served first, so what is needed soonest is asked for last.
@@ -444,8 +443,7 @@ impl App {
 
     fn place_home(&mut self) {
         let Some(door) = self.door() else { return };
-        let places: Vec<_> =
-            self.home.places().map(|p| SystemPlace { x: p.x, width: p.width, open: p.open }).collect();
+        let places: Vec<_> = self.home.places().map(|p| SystemPlace { x: p.x, width: p.width, open: p.open }).collect();
         if places.len() == self.system_places.row_count() {
             for (n, place) in places.into_iter().enumerate() {
                 if self.system_places.row_data(n).as_ref() != Some(&place) {
