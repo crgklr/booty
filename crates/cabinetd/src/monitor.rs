@@ -66,9 +66,9 @@ impl Monitor {
                 if answered && !cabinet.key_chip && due {
                     last_reset = Some(Instant::now());
                     // On the side, so a cabinet that hangs here cannot look as if it stopped answering pings.
-                    let (cabinet, port) = (cabinet.clone(), config.port);
+                    let (cabinet, config) = (cabinet.clone(), config.clone());
                     let reset = thread::Builder::new().name("timer".into());
-                    if let Err(error) = reset.spawn(move || reset_timer(&cabinet, port)) {
+                    if let Err(error) = reset.spawn(move || reset_timer(&cabinet, &config)) {
                         log::error!("could not reset the security timer: {error}");
                     }
                 }

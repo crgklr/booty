@@ -1,7 +1,7 @@
 //! The program that runs on the Pi. See ARCHITECTURE.md for the places it uses.
 
 use anyhow::Context;
-use booty_cabinetd::{Config, Service, Timing, ping::Icmp, prepare::PlainFiles};
+use booty_cabinetd::{Config, Service, Timing, ping::Icmp, prepare::GameFiles};
 use std::{env, fs, path::PathBuf, sync::Arc};
 
 /// The network on the cabinet cable, unless `BOOTY_CABINET_NETWORK` names another.
@@ -22,7 +22,7 @@ fn main() -> anyhow::Result<()> {
         send_timeout: None,
         boot: fs::read_to_string("/proc/sys/kernel/random/boot_id").context("which start of the computer is this")?,
         timing: Timing::default(),
-        prepare: Arc::new(PlainFiles),
+        prepare: Arc::new(GameFiles),
         ping: Arc::new(Icmp::new().context("this program may not ping. Give it CAP_NET_RAW.")?),
     };
     log::info!("cabinet network {}, socket {}", config.network, config.socket.display());

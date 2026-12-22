@@ -9,7 +9,7 @@ use anyhow::{Context, bail};
 use booty_cabinetd::{
     Config, Service, Timing,
     ping::Ping,
-    prepare::{Image, PlainFiles, PlainImage, Prepare},
+    prepare::{GameFiles, Image, Prepare},
 };
 use booty_netdimm::pretend::{Behavior, Cabinet};
 use booty_proto::{Game, Problem, Request, System, to_line};
@@ -31,7 +31,7 @@ Options, with their defaults:
   --data FOLDER    for cabinet.json (/tmp/booty-pretend). Delete it to start over
   --speed BYTES    taken in per second (2000000, like a real NetDIMM)
   --check SECONDS  the memory check takes (5)
-  --prepare SECONDS  unlocking takes (1)
+  --prepare SECONDS  preparing takes at least (1)
   --memory MB      in the NetDIMM (512)
   --setup yes|no   tell the service about this cabinet if it knows none (yes)
   --port PORT      of the pretend NetDIMM (any free one)
@@ -47,24 +47,30 @@ Commands:
   bad-check [N]    the next N memory checks fail
   stubborn on|off  a running game does not give way
   silent on|off    it answers pings and nothing else
+  drip on|off      its longer answers come in tiny pieces and never end
   stops SECONDS    without a key chip, a game ends after this long; 0 is never
   status           what the cabinet holds
   quit";
 
-/// Takes any game, with any options, and sends the file as it is.
-struct PretendUnlocks(Duration);
+/// The real thing, but as slow as a Pi with a slow card.
+struct SlowFiles(Duration);
 
-impl Prepare for PretendUnlocks {
+impl Prepare for SlowFiles {
     fn look(&self, game: &Game) -> Result<u64, Problem> {
-        PlainFiles.look(game)
+        GameFiles.look(game)
     }
 
-    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+    fn prepare(
+        &self,
+        game: &Game,
+        cabinet: &booty_proto::Cabinet,
+        canceled: &dyn Fn() -> bool,
+    ) -> Result<Box<dyn Image>, Problem> {
         let start = Instant::now();
         while start.elapsed() < self.0 && !canceled() {
             thread::sleep(Duration::from_millis(20));
         }
-        Ok(Box::new(PlainImage::open(game)?))
+        GameFiles.prepare(game, cabinet, canceled)
     }
 }
 
@@ -133,6 +139,10 @@ fn command(cabinet: &Cabinet, words: &[&str]) -> anyhow::Result<()> {
             let value = is_on(value)?;
             cabinet.change(|b| b.silent = value);
         }
+        ["drip", value] => {
+            let value = is_on(value)?;
+            cabinet.change(|b| b.drip = value.then_some(Duration::from_millis(100)));
+        }
         ["stops", value] => {
             let value = seconds(value)?;
             cabinet.change(|b| b.stops_after = Some(value).filter(|time| !time.is_zero()));
@@ -177,7 +187,7 @@ fn main() -> anyhow::Result<()> {
             // Every start of this program stands for switching everything on.
             boot: format!("{:?}", std::time::SystemTime::now()),
             timing: Timing::default(),
-            prepare: Arc::new(PretendUnlocks(seconds(&option("--prepare", "1"))?)),
+            prepare: Arc::new(SlowFiles(seconds(&option("--prepare", "1"))?)),
             ping: Arc::new(PowerSwitch(cabinet.clone())),
         })?);
         if is_new && is_on(&option("--setup", "yes"))? {
@@ -187,6 +197,7 @@ fn main() -> anyhow::Result<()> {
                 system: System::Naomi2,
                 key_chip: true,
                 skip_memory_check: false,
+                region: Default::default(),
             };
             UnixStream::connect(&socket)?.write_all(to_line(&Request::SetCabinet { cabinet })?.as_bytes())?;
         }

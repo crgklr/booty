@@ -52,6 +52,7 @@ fn cabinet() -> Cabinet {
         system: System::Naomi,
         key_chip: true,
         skip_memory_check: false,
+        region: Default::default(),
     }
 }
 
@@ -262,6 +263,41 @@ fn failures_count_tries_of_the_same_game_in_a_row() {
     assert!(matches!(core.now(at(53)), Now::Failed { failures: 1, .. }));
 }
 
+fn still_loaded(core: &Core<Fake>) -> Option<Game> {
+    let Now::Failed { still_loaded, .. } = core.now(at(99)) else { panic!("no failure") };
+    still_loaded
+}
+
+#[test]
+fn a_failure_names_the_old_game_only_while_it_is_surely_there() {
+    let failed = |touched: bool, problem| {
+        let (mut core, _) = empty();
+        load(&mut core, "a", 9, 0);
+        send(&mut core, "b", 10);
+        core.tick(at(13));
+        if touched {
+            core.touching(at(13));
+        }
+        core.finished(Outcome::Failed { problem, tries: 1 }, at(14));
+        core
+    };
+    let mut core = failed(false, Problem::FileDamaged);
+    assert_eq!(still_loaded(&core), Some(game("a")));
+    // One missed ping is not a power cycle, but nobody knows yet; after enough of them it is one.
+    (0..PINGS_TO_BELIEVE).for_each(|_| core.ping(false, at(15)));
+    assert_eq!(still_loaded(&core), None);
+    core.ping(true, at(16));
+    assert_eq!(still_loaded(&core), None);
+
+    assert_eq!(still_loaded(&failed(true, Problem::ConnectionLost)), None, "half overwritten");
+    assert_eq!(still_loaded(&failed(false, Problem::CannotReach)), None, "off, or only the cable");
+    let (mut core, _) = empty();
+    send(&mut core, "b", 10);
+    core.tick(at(13));
+    core.finished(Outcome::Failed { problem: Problem::FileDamaged, tries: 1 }, at(13));
+    assert_eq!(still_loaded(&core), None, "there was none");
+}
+
 #[test]
 fn a_failure_can_be_dismissed_and_the_truth_is_looked_up() {
     // Nothing was sent: the old game is still there.
@@ -270,6 +306,7 @@ fn a_failure_can_be_dismissed_and_the_truth_is_looked_up() {
     send(&mut core, "b", 10);
     core.tick(at(13));
     core.finished(Outcome::Failed { problem: Problem::UnlockFailed, tries: 1 }, at(13));
+    assert_eq!(still_loaded(&core), Some(game("a")));
     assert_eq!(core.request(1, Request::Cancel, at(14)), []);
     assert_eq!(title(&core.now(at(14))), "a");
     // It stopped somewhere in the middle: ask the cabinet.
@@ -397,7 +434,7 @@ fn power_on_says_what_is_wrong() {
     world.0.borrow_mut().problem = Some(Problem::FileMissing);
     core.ping(true, at(0));
     answer_look(&mut core, Some(info(0, CrcStatus::Invalid)), 0);
-    let expected = Now::Failed { game: game("b"), problem: Problem::FileMissing, failures: 1 };
+    let expected = Now::Failed { game: game("b"), problem: Problem::FileMissing, failures: 1, still_loaded: None };
     assert_eq!(core.now(at(0)), expected);
 }
 
@@ -541,4 +578,12 @@ fn questions_never_get_in_the_way_of_a_send() {
     // An answer that comes twice, or late, is not used.
     core.looked(first, Some(&info(0, CrcStatus::Invalid)), at(3));
     assert_eq!(title(&core.now(at(3))), "old");
+}
+
+#[test]
+fn a_record_from_before_regions_still_loads() {
+    let mut old = serde_json::to_value(Record { cabinet: Some(cabinet()), ..Default::default() }).unwrap();
+    old["cabinet"].as_object_mut().unwrap().remove("region").unwrap();
+    let record: Record = serde_json::from_value(old).unwrap();
+    assert_eq!(record.cabinet, Some(cabinet()));
 }

@@ -30,11 +30,13 @@ impl ReadInside for Lines {
         }
         let system = text.contains("NAOMI2").then_some(System::Naomi2);
         let serial = text.lines().find_map(|line| line.strip_prefix("SERIAL ")).map(str::to_string);
-        Ok(Inside { titles: text.lines().map(str::to_string).collect(), serial, system })
+        let can = |what| text.contains(what);
+        let takes = Takes { unlock: can("UNLOCK"), free_play: can("FREE PLAY"), mute_attract: can("MUTE") };
+        Ok(Inside { titles: text.lines().map(str::to_string).collect(), serial, system, takes })
     }
 }
 
-const TWO: &str = "SHARED TITLE\npadding that makes this the known file";
+const TWO: &str = "SHARED TITLE\npadding that makes this the known file\nUNLOCK FREE PLAY MUTE";
 
 /// Games: 1 Alpha, 2 Shared Title, 3 Shared Title Pro (known by fingerprint), 4 The Beta (NAOMI 2), 5 1945.
 fn catalog(path: &Path) {
@@ -63,7 +65,6 @@ fn catalog(path: &Path) {
          INSERT INTO serials VALUES('BET0',4,'one source',NULL);
          INSERT INTO inside_corrections VALUES('placeholder',NULL,'test');
          INSERT INTO fingerprints VALUES('{sha1}',{},3,'pro.bin',NULL,NULL,NULL,NULL,'2026','own file');
-         INSERT INTO file_patches VALUES('{sha1}','p','unlock','fits');
          INSERT INTO known_files VALUES('Old1945.bin',5,NULL),('alpha.bin',1,NULL);
          INSERT INTO media(id,game_id,kind,path,source,source_id,width,height,seconds,position,is_primary) VALUES
            (1,1,'cover','media/igdb/cover.jpg','igdb','a',300,400,NULL,0,1),(2,1,'screenshot','media/igdb/second.jpg','igdb','b',640,480,NULL,0,0),
@@ -271,7 +272,7 @@ fn a_fingerprint_is_taken_only_when_versions_share_a_title() {
     assert_eq!(titles(&library.games(&Filter::default())), ["Alpha", "Shared Title Pro"]);
     assert_eq!(steps[2..], [ScanStep::Ready, ScanStep::Fingerprints { done: 0, of: 1 }]);
     let page = library.page(&GameKey::Catalog(3)).unwrap().unwrap();
-    assert_eq!((page.files[0].matched_by, page.has_unlock), (MatchedBy::Fingerprint, true));
+    assert_eq!((page.files[0].matched_by, page.takes.unlock), (MatchedBy::Fingerprint, true));
 
     // Next start: nothing is read and nothing is fingerprinted.
     drop(library);
@@ -280,6 +281,14 @@ fn a_fingerprint_is_taken_only_when_versions_share_a_title() {
     library.scan(&reader, |step| steps.push(step)).unwrap();
     assert_eq!((steps, reader.reads.load(Ordering::Relaxed)), (vec![ScanStep::Ready], 2));
     assert_eq!(titles(&library.games(&Filter::default())), ["Alpha", "Shared Title Pro"]);
+
+    // What a Booty with other rules wrote is not believed.
+    drop(library);
+    let owner = Connection::open(booty.at("data/owner.db")).unwrap();
+    assert_eq!(owner.execute("UPDATE file_cache SET facts=replace(facts, '[1,', '[0,')", []).unwrap(), 2);
+    drop(owner);
+    booty.open().scan(&reader, |_| {}).unwrap();
+    assert_eq!(reader.reads.load(Ordering::Relaxed), 4);
 }
 
 #[test]
@@ -362,21 +371,29 @@ fn favorites_keep_their_order_and_remember_what_is_not_installed() {
 
 #[test]
 fn options_start_unlocked_and_are_kept() {
-    let booty = Booty::new(&[]);
-    let library = booty.open();
-    assert_eq!(library.options(&ALPHA).unwrap(), Options { unlock: true, ..Default::default() });
+    const PRO: GameKey = GameKey::Catalog(3);
+    let booty = Booty::new(&[("x.bin", TWO), ("a.bin", "ALPHA")]);
+    let (library, _) = booty.scanned();
+    assert_eq!(library.options(&PRO).unwrap(), Options { unlock: true, ..Default::default() });
     let mine = Options {
         unlock: false,
         free_play: true,
         mute_attract: false,
         settings: [("Damage".to_string(), "3".to_string())].into(),
     };
-    library.set_options(&ALPHA, &mine).unwrap();
+    library.set_options(&PRO, &mine).unwrap();
     drop(library);
-    let library = booty.open();
-    assert_eq!(library.options(&ALPHA).unwrap(), mine);
+    let (library, _) = booty.scanned();
+    assert_eq!(library.options(&PRO).unwrap(), mine);
+    // Nothing is on that the file cannot be given, whatever is saved.
+    assert_eq!(library.options(&ALPHA).unwrap(), Options::default());
+    let all = Options { unlock: true, free_play: true, mute_attract: true, ..Default::default() };
+    library.set_options(&ALPHA, &all).unwrap();
+    assert_eq!(library.options(&ALPHA).unwrap(), Options::default());
+    library.set_options(&PRO, &Options { free_play: true, unlock: true, ..Default::default() }).unwrap();
+    assert!(library.options(&PRO).unwrap().unlock);
     library.set_setting("auto_unlock", "0").unwrap();
-    assert_eq!(library.options(&GameKey::Catalog(2)).unwrap(), Options::default());
+    assert!(!library.options(&PRO).unwrap().unlock);
     assert_eq!(library.setting("theme").unwrap(), None);
 }
 

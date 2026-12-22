@@ -11,8 +11,8 @@ mod matching;
 mod model;
 mod names;
 mod owner;
-mod plain_reader;
 mod reader;
+mod rom_reader;
 
 pub use booty_proto::{Options, System};
 pub use catalog::CatalogError;
@@ -25,5 +25,5 @@ pub use model::{
     SystemShelf,
 };
 pub use owner::{Cabinet, OwnerError, OwnerHealth, Play, PlayId, PlayResult};
-pub use plain_reader::PlainReader;
-pub use reader::{Damage, Inside, ReadInside, ReadProblem};
+pub use reader::{Damage, Inside, ReadInside, ReadProblem, Takes};
+pub use rom_reader::RomReader;

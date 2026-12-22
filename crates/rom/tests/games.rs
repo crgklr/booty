@@ -26,7 +26,7 @@ fn every_game_says_what_it_is() {
         let identity = identify(&mut File::open(&path).unwrap()).unwrap();
         let naomi = identity.naomi.unwrap_or_else(|| panic!("no label in {}", path.display()));
         let old = identity.atomiswave.and_then(|label| label.title);
-        assert!(old.is_some() || !naomi.titles.is_empty(), "no title in {}", path.display());
+        assert!(old.is_some() || !naomi.titles[0].is_empty(), "no title in {}", path.display());
     }
 }
 

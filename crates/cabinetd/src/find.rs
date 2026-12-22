@@ -1,6 +1,7 @@
 //! Looking for cabinets, on the cabinet network and nowhere else.
 
-use booty_netdimm::{NetDimm, Settings, Tcp};
+use crate::link::Patient;
+use booty_netdimm::{NetDimm, Settings};
 use std::{
     fmt,
     net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream},
@@ -17,6 +18,8 @@ const WORKERS: usize = 32;
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 /// Seconds to wait for a NetDIMM's name once connected.
 const ANSWER_TIMEOUT: i64 = 2;
+/// For the whole of it, however slowly it comes.
+const ANSWER_LIMIT: Duration = Duration::from_secs(4);
 
 /// The network the cabinet is on. Never larger than 1,024 addresses, and never on the open internet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +98,7 @@ fn is_cabinet(address: Ipv4Addr, port: u16) -> bool {
         return false;
     }
     let settings = Settings { timeout: Some(ANSWER_TIMEOUT), ..Settings::default() };
-    NetDimm::on(Tcp::new(port), &address.to_string(), settings).identify().is_ok()
+    NetDimm::on(Patient::new(port, Some(ANSWER_LIMIT), None), &address.to_string(), settings).identify().is_ok()
 }
 
 #[cfg(test)]

@@ -32,7 +32,7 @@ fn craigs_files_identify_themselves_without_their_filenames() {
     println!("opened in {:?}", start.elapsed());
     let start = Instant::now();
     let mut steps = Vec::new();
-    let report = library.scan(&PlainReader, |step| steps.push(step)).unwrap();
+    let report = library.scan(&RomReader, |step| steps.push(step)).unwrap();
     println!("scanned in {:?}: {report:?}\n{:?}", start.elapsed(), steps.last());
     for game in library.games(&Filter::default()) {
         let page = library.page(&game.key).unwrap().unwrap();

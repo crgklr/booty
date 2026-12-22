@@ -245,6 +245,8 @@ def hopeless():
                {"program": {"outgoing": ["010203"], "lost_reads": 1}, "delay": slow})
     yield case("hang send packet", {"op": "send_packet", "data": "0102030405"},
                {"program": {"lost_writes": 1}, "delay": [0.1, 0.15]})
+    yield case("hang send packet back and forth", {"op": "send_packet", "data": "0102030405"},
+               {"program": {"indecisive": True}, "delay": [0.1, 0.15]})
     yield case("hang receive message", {"op": "receive_message"},
                {"program": {"config": 1, "outgoing": [struct.pack("<HHHH", 1, 1, 900, 0).hex() + "00" * 9], "forever": True},
                 "delay": [0.01, 0.012]})

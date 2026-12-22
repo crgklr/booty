@@ -1,0 +1,4 @@
+#!/bin/sh
+# Has the source build what Booty sends for each of Craig's games, and writes down what came out:
+# crates/cabinetd/tests/service/images_by_source.json. The service's tests compare what a cabinet gets with that.
+PARITY_PROGRAM=images.py exec "$(dirname "$0")/run"

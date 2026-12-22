@@ -31,6 +31,11 @@ impl Patch {
         let lines = text.split(['\n', '\r']).map(crate::text::strip).filter(|line| !line.is_empty());
         Patch { name: name.into(), lines: lines.map(str::to_owned).collect() }
     }
+
+    /// The size of the file it is made for, if it says so.
+    pub fn file_size(&self) -> Option<u64> {
+        binary_diff::size(&self.lines).ok().flatten()?.try_into().ok()
+    }
 }
 
 /// Which half of the EEPROM a setting is in.

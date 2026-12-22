@@ -1,8 +1,8 @@
 //! One send from start to finish, on its own thread: prepare, send, restart, check. Knows nothing of requests or
 //! screens; it only reports what happens.
 
-use crate::{Config, prepare::Image};
-use booty_netdimm::{CrcStatus, Error, NetDimm, SendOptions, Settings, Target, Tcp};
+use crate::{Config, link::Patient, prepare::Image};
+use booty_netdimm::{CrcStatus, Error, Info, NetDimm, SendOptions, Settings, Target};
 use booty_proto::{Cabinet, Game, Problem, System};
 use std::{
     collections::VecDeque,
@@ -68,29 +68,36 @@ enum Stop {
     Canceled,
     /// Trying again may help.
     Retry(Problem),
+    /// The same, and it did not get as far as the first byte of the game. The cabinet may still be restarting.
+    NotReady(Problem),
     /// It will not.
     Final(Problem),
 }
 
 /// For one connection only. As in the original, a `NetDimm` that once failed to connect never works again.
-pub fn connect(cabinet: &Cabinet, port: u16, timeout: Option<i64>) -> NetDimm {
+fn connect(cabinet: &Cabinet, network: Patient, timeout: Option<i64>) -> NetDimm<Patient> {
     let target = match cabinet.system {
         System::Naomi | System::Naomi2 | System::Atomiswave => Target::Naomi,
         System::Triforce => Target::Triforce,
         System::Chihiro => Target::Chihiro,
     };
-    NetDimm::on(Tcp::new(port), &cabinet.address, Settings { target: Some(target), timeout, version: None })
+    NetDimm::on(network, &cabinet.address, Settings { target: Some(target), timeout, version: None })
+}
+
+/// A connection for one question, which ends in time whatever the cabinet does.
+fn question(cabinet: &Cabinet, config: &Config, canceled: Option<&Arc<AtomicBool>>) -> NetDimm<Patient> {
+    connect(cabinet, Patient::new(config.port, Some(config.timing.question_limit), canceled), Some(SHORT_TIMEOUT))
 }
 
 /// The timer that stops a game when there is no key chip.
-pub fn reset_timer(cabinet: &Cabinet, port: u16) {
-    if let Err(error) = connect(cabinet, port, Some(SHORT_TIMEOUT)).set_time_limit(10) {
+pub fn reset_timer(cabinet: &Cabinet, config: &Config) {
+    if let Err(error) = question(cabinet, config, None).set_time_limit(10) {
         log::warn!("could not reset the security timer: {error}");
     }
 }
 
-pub fn ask(cabinet: &Cabinet, port: u16) -> booty_netdimm::Result<booty_netdimm::Info> {
-    connect(cabinet, port, Some(SHORT_TIMEOUT)).info()
+pub fn ask(cabinet: &Cabinet, config: &Config, canceled: Option<&Arc<AtomicBool>>) -> booty_netdimm::Result<Info> {
+    question(cabinet, config, canceled).info()
 }
 
 fn with_cause(error: &Error) -> String {
@@ -133,6 +140,10 @@ impl Job {
         self.canceled.load(Ordering::Relaxed)
     }
 
+    fn question(&self) -> NetDimm<Patient> {
+        question(&self.cabinet, &self.config, Some(&self.canceled))
+    }
+
     /// Sleep, unless someone cancels.
     fn wait(&self, time: Duration) -> Result<(), Stop> {
         let end = Instant::now() + time;
@@ -149,36 +160,50 @@ impl Job {
     }
 
     fn outcome(&self, report: &dyn Fn(JobEvent)) -> Outcome {
-        let mut image = match self.config.prepare.prepare(&self.game, &|| self.is_canceled()) {
+        let mut image = match self.config.prepare.prepare(&self.game, &self.cabinet, &|| self.is_canceled()) {
             _ if self.is_canceled() => return Outcome::Canceled { touched: false },
             Ok(image) => image,
             Err(problem) => return Outcome::Failed { problem, tries: 1 },
         };
-        let mut touched = false;
-        let mut tries = 1;
+        let timing = &self.config.timing;
+        let (mut touched, mut tries, mut comeback_end) = (false, 1, None::<Instant>);
         loop {
-            let problem = match self.try_once(image.as_mut(), &mut touched, report) {
+            let result = self.try_once(image.as_mut(), &mut touched, report);
+            let (problem, is_ready) = match result {
                 Ok(crc) => return Outcome::Loaded { crc },
+                // Whatever it ended with, the cancel is why.
+                Err(_) if self.is_canceled() => return Outcome::Canceled { touched },
                 Err(Stop::Canceled) => return Outcome::Canceled { touched },
                 Err(Stop::Final(problem)) => return Outcome::Failed { problem, tries },
-                Err(Stop::Retry(problem)) => problem,
+                Err(Stop::Retry(problem)) => (problem, true),
+                Err(Stop::NotReady(problem)) => (problem, false),
             };
-            log::warn!("try {tries} of {TRIES} for {:?} failed: {problem:?}", self.game.title);
-            if tries == TRIES {
-                return Outcome::Failed { problem, tries };
+            let pause = match comeback_end {
+                None => {
+                    log::warn!("try {tries} of {TRIES} for {:?} failed: {problem:?}", self.game.title);
+                    comeback_end = Some(Instant::now() + timing.comeback_limit);
+                    tries += 1;
+                    timing.retry_pause
+                }
+                // Still the second try: a cabinet that restarts refuses for a while.
+                Some(end) if !is_ready && Instant::now() < end => timing.check_every,
+                Some(_) => return Outcome::Failed { problem, tries },
+            };
+            if touched {
+                // What was sent before no longer counts.
+                report(JobEvent::Sending { sent: 0, total: image.size(), bytes_per_second: 0 });
             }
-            tries += 1;
-            if self.wait(self.config.timing.retry_pause).is_err() {
+            if self.wait(pause).is_err() {
                 return Outcome::Canceled { touched };
             }
         }
     }
 
     fn try_once(&self, image: &mut dyn Image, touched: &mut bool, report: &dyn Fn(JobEvent)) -> Result<u32, Stop> {
-        let (total, port) = (image.size(), self.config.port);
-        let identity = connect(&self.cabinet, port, Some(SHORT_TIMEOUT)).identify().map_err(|error| {
+        let total = image.size();
+        let identity = self.question().identify().map_err(|error| {
             log::warn!("the cabinet does not say what it is: {}", with_cause(&error));
-            Stop::Retry(Problem::CannotReach)
+            Stop::NotReady(Problem::CannotReach)
         })?;
         let has = identity.available_game_memory;
         if total > has {
@@ -226,20 +251,21 @@ impl Job {
             }
             ControlFlow::Continue(())
         };
-        let mut dimm = connect(&self.cabinet, self.config.port, self.config.send_timeout);
+        let network = Patient::new(self.config.port, None, Some(&self.canceled));
+        let mut dimm = connect(&self.cabinet, network, self.config.send_timeout);
         let result = dimm.send(&mut data, total, options, &mut progress);
         result.map_err(|error| {
             log::warn!("the send stopped: {}", with_cause(&error));
             match error {
                 Error::Canceled => Stop::Canceled,
-                Error::Connect(_) => Stop::Retry(Problem::CannotReach),
+                Error::Connect(_) => Stop::NotReady(Problem::CannotReach),
                 Error::Source(error) => Stop::Final(match error.kind() {
                     io::ErrorKind::NotFound => Problem::FileMissing,
                     _ => Problem::FileDamaged,
                 }),
                 // It just told us who it is, and yet does not follow the request to restart, which comes before
                 // the first byte of the game.
-                _ if calls == 1 => Stop::Retry(Problem::NeedsPowerCycle),
+                _ if calls == 1 => Stop::NotReady(Problem::NeedsPowerCycle),
                 _ => Stop::Retry(Problem::ConnectionLost),
             }
         })
@@ -249,9 +275,9 @@ impl Job {
     fn restart(&self) -> Result<(), Stop> {
         let start = Instant::now();
         loop {
-            match connect(&self.cabinet, self.config.port, Some(SHORT_TIMEOUT)).reboot() {
+            match self.question().reboot() {
                 Ok(()) => return Ok(()),
-                Err(error) if start.elapsed() > self.config.timing.restart_limit => {
+                Err(error) if !self.is_canceled() && start.elapsed() > self.config.timing.restart_limit => {
                     log::warn!("the cabinet cannot be restarted: {}", with_cause(&error));
                     return Err(Stop::Retry(Problem::ConnectionLost));
                 }
@@ -263,7 +289,7 @@ impl Job {
     /// Wait. When canceled, take the sent game off the cabinet again.
     fn cancelable(&self, time: Duration) -> Result<(), Stop> {
         self.wait(time).inspect_err(|_| {
-            let dimm = || connect(&self.cabinet, self.config.port, Some(SHORT_TIMEOUT));
+            let dimm = || question(&self.cabinet, &self.config, None);
             let wiped = dimm().wipe_current_game().and_then(|()| dimm().reboot());
             if let Err(error) = wiped {
                 log::warn!("could not take the canceled game off the cabinet: {}", with_cause(&error));
@@ -280,9 +306,9 @@ impl Job {
             self.cancelable(timing.check_every)?;
             if !self.cabinet.key_chip && last_reset.elapsed() >= timing.reset_timer_every {
                 last_reset = Instant::now();
-                reset_timer(&self.cabinet, self.config.port);
+                reset_timer(&self.cabinet, &self.config);
             }
-            match ask(&self.cabinet, self.config.port) {
+            match ask(&self.cabinet, &self.config, Some(&self.canceled)) {
                 Ok(info) => {
                     last_answer = Instant::now();
                     match info.game_crc_status {
@@ -297,6 +323,9 @@ impl Job {
                 }
                 // It answers late or not at all while it restarts.
                 Err(error) => log::debug!("no answer during the memory check: {error}"),
+            }
+            if self.is_canceled() {
+                continue;
             }
             if last_answer.elapsed() > timing.check_silence {
                 return Err(Stop::Retry(Problem::ConnectionLost));
