@@ -11,7 +11,7 @@ One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is B
 ./card.sh test                 # or: test programs | image | grow | repair | boot | cuts | update
 ```
 
-Every test, from a clean checkout, takes about an hour, most of it waiting for a slow pretended Pi:
+Every test, from a clean checkout, takes 55 to 60 minutes, most of it waiting for a slow pretended Pi:
 
     ./card.sh image --stand-ins && ./card.sh test
 

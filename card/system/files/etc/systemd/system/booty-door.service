@@ -24,7 +24,7 @@ RuntimeDirectory=booty-door
 Environment=BOOTY_CATALOG=/opt/booty/booty.db BOOTY_MEDIA=/games/Art BOOTY_GAMES=/games/Games
 Environment=BOOTY_DATA=/data BOOTY_SOCKET=/run/booty/cabinet.sock RUST_LOG=info
 # Its own systemctl comes first: the one thing that can do is ask for the power to go off.
-Environment=PATH=/usr/lib/booty/door:/usr/bin SLINT_BACKEND=linuxkms-noseat
+Environment=PATH=/usr/lib/booty/door:/usr/bin SLINT_BACKEND=linuxkms
 Environment=GST_REGISTRY=/run/booty-door/gstreamer.registry XDG_CACHE_HOME=/run/booty-door XDG_RUNTIME_DIR=/run/booty-door
 # What Test.txt on the card sets, if it is there. See test-start.
 EnvironmentFile=-/run/booty-test.env
