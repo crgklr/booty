@@ -18,6 +18,7 @@ mod pictures;
 mod shelf;
 mod slam;
 mod splash;
+mod start;
 mod stock;
 mod trip;
 mod trouble;
@@ -30,3 +31,8 @@ mod screens {
 pub(crate) use screens::*;
 
 pub use app::run;
+
+/// Call first: how long it took to load the program is the first thing the log says.
+pub fn began() {
+    start::reached("the program is loaded");
+}

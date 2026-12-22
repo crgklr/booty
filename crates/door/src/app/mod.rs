@@ -26,7 +26,7 @@ use crate::{
     meter::Meter,
     nav::{self, Nav, Screen},
     pictures::{Cut, Pictures, Source, WHOLE},
-    slam,
+    slam, start,
     stock::{self, Stock, Store},
     trip::Trips,
     video,
@@ -38,7 +38,7 @@ use std::{
     cell::RefCell,
     path::PathBuf,
     rc::Rc,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
 };
@@ -62,6 +62,7 @@ fn later(act: impl FnOnce(&mut App) + Send + 'static) {
 
 pub fn run() -> anyhow::Result<()> {
     let door = Door::new()?;
+    start::reached("the screen is open");
     let app = Rc::new(RefCell::new(App::new(&door)?));
     APP.set(Some(app));
     connect(&door);
@@ -108,6 +109,7 @@ fn prepare_video() -> std::io::Result<()> {
     }
     thread::Builder::new().name("video start".into()).spawn(|| match video::prepare() {
         Ok(()) => later(|app| {
+            start::reached("video is ready");
             app.video_ready = true;
             app.redraw();
         }),
@@ -145,32 +147,31 @@ fn connect(door: &Door) {
 /// Sets up what happens around each drawing of the screen: video frames and the frame counter.
 fn draw(door: &Door) -> anyhow::Result<()> {
     let weak = door.as_weak();
-    let mut meter = Meter::from_environment();
+    let first = OnceLock::new();
     door.window()
         .set_rendering_notifier(move |state, api| {
             let Some(door) = weak.upgrade() else { return };
             match state {
                 RenderingState::BeforeRendering => {
-                    with_app(|app| app.start_player(api));
-                    if let Some(meter) = &mut meter {
-                        meter.before();
-                    }
-                    let mut fresh = false;
-                    with_app(|app| fresh = app.show_clip_frame());
-                    if let Some(meter) = meter.as_mut().filter(|_| fresh) {
-                        meter.clip_frame();
-                    }
+                    with_app(|app| {
+                        app.start_player(api);
+                        if let Some(meter) = &mut app.meter {
+                            meter.before(Instant::now());
+                        }
+                        let fresh = app.show_clip_frame();
+                        if let Some(meter) = app.meter.as_mut().filter(|_| fresh) {
+                            meter.clip_frame();
+                        }
+                    });
                 }
                 RenderingState::AfterRendering => {
+                    start::reached_once(&first, "the first frame is drawn");
                     with_app(|app| {
                         if let Some(alive) = &mut app.alive {
                             alive.drawn();
                         }
+                        app.measure(&door);
                     });
-                    if let Some(text) = meter.as_mut().and_then(Meter::after) {
-                        log::info!("{text}");
-                        door.set_meter(text.into());
-                    }
                 }
                 RenderingState::RenderingTeardown => with_app(|app| app.player = None),
                 _ => {}
@@ -213,6 +214,10 @@ struct App {
     rest: rest::RestScreen,
     /// Set when systemd checks on the door.
     alive: Option<Alive>,
+    /// Set to count frames.
+    meter: Option<Meter>,
+    /// The first clip was seen.
+    clip_seen: OnceLock<()>,
     /// Holds a screen still for its picture.
     #[cfg(feature = "dev")]
     jump: Option<crate::dev::Jump>,
@@ -271,6 +276,8 @@ impl App {
             setup: setup::SetupScreen::default(),
             rest: rest::RestScreen::new()?,
             alive: Alive::from_environment(),
+            meter: Meter::from_environment(),
+            clip_seen: OnceLock::new(),
             #[cfg(feature = "dev")]
             jump: crate::dev::jump()?,
         };
@@ -287,6 +294,9 @@ impl App {
     /// The shelf as it is now: after the scan, and again whenever a scan finds something.
     fn stocked(&mut self, stock: Stock) {
         let first = !std::mem::replace(&mut self.is_stocked, true);
+        if first {
+            start::reached("the games are known");
+        }
         if !first && stock == self.stock {
             return;
         }
@@ -316,7 +326,10 @@ impl App {
     }
 
     fn pictures_arrived(&mut self) {
-        self.pictures.collect();
+        let new = self.pictures.collect();
+        if new > 0 {
+            self.note(|| format!("{new} pictures"));
+        }
         self.show_strip();
         self.refresh();
     }
@@ -343,6 +356,28 @@ impl App {
     fn redraw(&mut self) {
         if let Some(door) = self.door() {
             door.window().request_redraw();
+        }
+    }
+
+    // ---- the frame counter
+
+    fn note(&mut self, what: impl FnOnce() -> String) {
+        if let Some(meter) = &mut self.meter {
+            meter.note(what());
+        }
+    }
+
+    /// A frame is drawn.
+    fn measure(&mut self, door: &Door) {
+        let Some(meter) = &mut self.meter else { return };
+        let moving = door.global::<Motion>().get_running();
+        let scene = format!("{:?}", self.stage.now());
+        let report = meter.after(Instant::now(), (&scene, moving), moving || !self.playing.is_empty());
+        if let Some(text) = report.log {
+            log::info!("{text}");
+        }
+        if let Some(text) = report.screen {
+            door.set_meter(text.into());
         }
     }
 
@@ -379,6 +414,7 @@ impl App {
             self.shelf.leave();
         }
         self.stage.go(kind);
+        self.note(|| format!("{kind:?} opened"));
         self.show(kind);
         self.place_stage();
         self.choose_clip();
@@ -460,6 +496,9 @@ impl App {
         {
             door.global::<Motion>().set_running(false);
         }
+        if let Some(meter) = &mut self.meter {
+            meter.worked(now.elapsed());
+        }
     }
 
     /// Home over the splash, and the shelf's books, come and go by their own rules.
@@ -480,7 +519,9 @@ impl App {
         let (Some(door), Some(game)) = (self.door(), game) else { return false };
         let shown = door.global::<Clip>();
         shown.set_frame(image);
+        start::reached_once(&self.clip_seen, "the first clip plays");
         if shown.get_game() != game as i32 {
+            self.note(|| "a clip began".into());
             shown.set_game(game as i32);
             match self.stage.now() {
                 Kind::Home => self.reel_to(game),
@@ -530,6 +571,7 @@ impl App {
             let paths = clips.iter().map(|c| c.clip.clone()).collect();
             player.play(video::Playlist { clips: paths, width: reel.width, height: reel.height });
         }
+        self.note(|| "a clip was asked for".into());
         self.playing = clips;
     }
 

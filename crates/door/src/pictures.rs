@@ -153,9 +153,10 @@ impl Pictures {
         self.kept.contains_key(cut)
     }
 
-    /// Takes in the pictures that have arrived.
-    pub fn collect(&mut self) {
+    /// Takes in the pictures that have arrived, and says how many.
+    pub fn collect(&mut self) -> usize {
         let done = std::mem::take(&mut lock(&self.desk.0).done);
+        let new = done.len();
         for (cut, pixels) in done {
             self.waiting.retain(|w| *w != cut);
             let bytes = pixels.as_ref().map_or(0, |_| cut.width as usize * cut.height as usize * 4);
@@ -167,6 +168,7 @@ impl Pictures {
             self.kept.insert(cut, Kept { image, bytes, used: self.turn });
         }
         self.tidy();
+        new
     }
 
     /// Lets go of the pictures not asked for in the longest time. Ones on screen stay alive there.

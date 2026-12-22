@@ -69,6 +69,9 @@ impl App {
     /// Somebody is here.
     pub(super) fn touched(&mut self) {
         self.rest.touched = Instant::now();
+        if let Some(meter) = &mut self.meter {
+            meter.touched(self.rest.touched);
+        }
     }
 
     #[cfg(feature = "dev")]
