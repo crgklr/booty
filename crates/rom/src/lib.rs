@@ -22,6 +22,6 @@ mod text;
 
 pub use changes::MAX_CHANGED;
 pub use error::{Error, Result};
-pub use extras::{Extras, NoUnlock, Plan, Takes, Wish, plan, takes};
+pub use extras::{Extras, NoUnlock, OwnSetting, Plan, Takes, Wish, own_settings, plan, takes};
 pub use identify::{AtomiswaveLabel, Identity, NaomiLabel, identify, sha1};
 pub use prepare::{Choice, EepromPlan, Half, Image, Outcome, Patch, PrepareError, Request, prepare};

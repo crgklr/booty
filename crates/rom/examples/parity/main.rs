@@ -31,6 +31,8 @@ pub fn error(error: &Error) -> Value {
         Error::Encoding(_) => json!(["encoding"]),
         Error::Type(_) => json!(["type"]),
         Error::Struct => json!(["struct"]),
+        // The one message of this kind that the source words itself.
+        Error::Index("FileBytes index") => json!(["lookup", message]),
         Error::Index(_) | Error::MissingName(_) => json!(["lookup"]),
         Error::EmptyAssignment => json!(["unbound"]),
         Error::Limit(_) => json!(["limit"]),

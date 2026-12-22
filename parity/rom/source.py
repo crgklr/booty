@@ -56,7 +56,7 @@ def kind(e):
     if isinstance(e, UnboundLocalError): return ["unbound"]
     if isinstance(e, ValueError): return ["value"]
     if isinstance(e, (TypeError, AttributeError)): return ["type"]
-    if isinstance(e, LookupError): return ["lookup"]
+    if isinstance(e, LookupError): return ["lookup", m] if m.startswith("FileBytes") else ["lookup"]
     if isinstance(e, struct.error): return ["struct"]
     if isinstance(e, (MemoryError, OverflowError)): return ["limit"]
     if isinstance(e, OSError): return ["io"]
@@ -451,7 +451,9 @@ def state(r):
         return a == b
     if fn == "defaults": return S.SettingsConfig(r["filename"], all_).defaults.hex()
     if fn == "from_config":
-        return d_settings(S.Settings.from_config(S.SettingsConfig(r["filename"], all_), H(r["data"]), type=r.get("kind"), big_endian=r.get("big_endian", False)))
+        c = S.SettingsConfig(r["filename"], all_)
+        read = wrap(lambda: d_settings(S.Settings.from_config(c, H(r["data"]), type=r.get("kind"), big_endian=r.get("big_endian", False))))
+        return [read, [c.filename, [show_setting(s) for s in c.settings]]]  # the values stay in the config
     s = S.Settings(r["filename"], all_, type=r.get("kind"), big_endian=r.get("big_endian", False))
     return s.to_bytes().hex() if fn == "to_bytes" else s.length
 

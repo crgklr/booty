@@ -197,7 +197,7 @@ impl Setting {
         }
     }
 
-    fn default_value(&self, settings: &[Setting]) -> Result<Option<Int>> {
+    pub(crate) fn default_value(&self, settings: &[Setting]) -> Result<Option<Int>> {
         match &self.default {
             None => Ok(None),
             Some(SettingDefault::Value(value)) => Ok(Some(*value)),
@@ -489,6 +489,45 @@ impl SettingsConfig {
         pairs.finish()?;
         Ok(out)
     }
+
+    /// Reads the value of each setting, by its place in the list. What was read before an error is in `values`.
+    fn read(&self, data: &[u8], big_endian: bool, values: &mut Vec<(usize, Int)>) -> Result<()> {
+        let mut at = 0;
+        let mut pairs = Pairs::new(&self.filename);
+        for i in in_order(&self.settings) {
+            let setting = &self.settings[i];
+            let bad = |message| Error::SettingsParse { message, filename: self.filename.clone() };
+            if setting.size == Size::Nibble {
+                let shift = if pairs.waiting_name().is_some() { 0 } else { 4 };
+                values.extend(data.get(at).map(|byte| (i, Int::from(i128::from(byte >> shift & 0xF)))));
+                if pairs.push(0, &setting.name).is_some() {
+                    at += 1;
+                }
+                continue;
+            }
+            if let Some(message) = pairs.interrupted(&setting.name) {
+                return Err(bad(message));
+            }
+            let length = match setting.length.value {
+                1 => 1,
+                2 => 2,
+                4 => 4,
+                _ => {
+                    return Err(bad(format!(
+                        "Cannot parse setting \"{}\" with unrecognized size \"{}\"!",
+                        setting.name, setting.length
+                    )));
+                }
+            };
+            if let Some(bytes) = data.get(at..at + length) {
+                let join = |value: i128, &byte: &u8| value << 8 | i128::from(byte);
+                let value = if big_endian { bytes.iter().fold(0, join) } else { bytes.iter().rev().fold(0, join) };
+                values.push((i, value.into()));
+            }
+            at += length;
+        }
+        pairs.finish()
+    }
 }
 
 fn unsavable(setting: &Setting) -> String {
@@ -510,54 +549,16 @@ impl Settings {
         Settings { filename: config.filename, settings: config.settings, kind: kind.map(str::to_owned), big_endian }
     }
 
-    /// Reads the values out of `data`.
-    pub fn from_config(mut config: SettingsConfig, data: &[u8], kind: Option<&str>, big_endian: bool) -> Result<Self> {
-        let order = in_order(&config.settings);
-        let mut currents: Vec<Option<Int>> = Vec::with_capacity(order.len());
-        let mut at = 0;
-        let mut pairs = Pairs::new(&config.filename);
-        for &i in &order {
-            let setting = &config.settings[i];
-            let bad = |message| Error::SettingsParse { message, filename: config.filename.clone() };
-            let value = if setting.size == Size::Nibble {
-                let shift = if pairs.waiting_name().is_some() { 0 } else { 4 };
-                let value = data.get(at).map(|byte| byte >> shift & 0xF);
-                if pairs.push(0, &setting.name).is_some() {
-                    at += 1;
-                }
-                value.map(i128::from)
-            } else {
-                if let Some(message) = pairs.interrupted(&setting.name) {
-                    return Err(bad(message));
-                }
-                let length = match setting.length.value {
-                    1 => 1,
-                    2 => 2,
-                    4 => 4,
-                    _ => {
-                        return Err(bad(format!(
-                            "Cannot parse setting \"{}\" with unrecognized size \"{}\"!",
-                            setting.name, setting.length
-                        )));
-                    }
-                };
-                let value = data.get(at..at + length).map(|bytes| {
-                    let join = |value: i128, &byte: &u8| value << 8 | i128::from(byte);
-                    if big_endian { bytes.iter().fold(0, join) } else { bytes.iter().rev().fold(0, join) }
-                });
-                at += length;
-                value
-            };
-            currents.push(value.map(Int::from));
+    /// Reads the values out of `data`. As in the source, they stay in `config` too, those read before an error as well.
+    pub fn from_config(config: &mut SettingsConfig, data: &[u8], kind: Option<&str>, big_endian: bool) -> Result<Self> {
+        let mut values = Vec::with_capacity(config.settings.len());
+        let result = config.read(data, big_endian, &mut values);
+        for (i, value) in values {
+            config.settings[i].current = Some(value);
         }
-        pairs.finish()?;
-        for (i, current) in order.into_iter().zip(currents) {
-            if current.is_some() {
-                config.settings[i].current = current;
-            }
-        }
+        result?;
 
-        let settings = Settings::new(config, kind, big_endian);
+        let settings = Settings::new(config.clone(), kind, big_endian);
         let length = settings.length()?;
         if length != data.len() {
             return Err(Error::SettingsParse {

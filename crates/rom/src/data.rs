@@ -38,9 +38,14 @@ fn clamp(at: i64, length: usize) -> usize {
     usize::try_from(at.max(0)).unwrap_or(usize::MAX).min(length)
 }
 
+/// Where Python cuts bytes for a slice: a place before zero counts from the end.
+fn cut_at(at: i64, length: usize) -> usize {
+    clamp(if at < 0 { at.saturating_add(length as i64) } else { at }, length)
+}
+
 fn window(bytes: &[u8], start: i64, stop: i64) -> &[u8] {
-    let start = clamp(start, bytes.len());
-    &bytes[start..clamp(stop, bytes.len()).max(start)]
+    let start = cut_at(start, bytes.len());
+    &bytes[start..cut_at(stop, bytes.len()).max(start)]
 }
 
 impl RomData for Vec<u8> {
@@ -62,11 +67,19 @@ impl RomData for Vec<u8> {
         Ok(())
     }
 
-    /// Past the end, the bytes land on the end and the image grows.
+    /// Past the end, the bytes land on the end and the image grows. When they begin before zero and end at or after
+    /// it, what follows them starts earlier than they do, and the image grows as well.
     fn overwrite(&mut self, at: i64, bytes: &[u8]) -> Result<()> {
-        let start = clamp(at, self.len());
-        let stop = clamp(at.saturating_add(bytes.len() as i64), self.len());
-        self.splice(start..stop, bytes.iter().copied());
+        let start = cut_at(at, self.len());
+        let stop = cut_at(at.saturating_add(bytes.len() as i64), self.len());
+        if start <= stop {
+            self.splice(start..stop, bytes.iter().copied());
+        } else {
+            let rest = self[stop..].to_vec();
+            self.truncate(start);
+            self.extend_from_slice(bytes);
+            self.extend(rest);
+        }
         Ok(())
     }
 
@@ -128,7 +141,13 @@ impl<H: Read + Seek> RomData for FileBytes<H> {
         if start >= end {
             return Ok(None);
         }
-        self.search(&MARKER, Some(start), Some(end))
+        // Where nothing is changed, places that look right at first and cannot be settings are passed over here.
+        let may_be =
+            |bytes: &[u8]| bytes.starts_with(&MARKER) && bytes.ends_with(&MARKER) && matches!(bytes[16], 0 | 1 | 0xDD);
+        match self.scan_file(start, end - MARKER.len() as i64, 28, may_be)? {
+            Ok(at) => Ok(Some(at)),
+            Err(start) => self.search(&MARKER, Some(start), Some(end)),
+        }
     }
 
     /// The source means to look for `count` bytes of `filler`, but looks for

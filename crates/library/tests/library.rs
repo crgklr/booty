@@ -31,10 +31,17 @@ impl ReadInside for Lines {
         let system = text.contains("NAOMI2").then_some(System::Naomi2);
         let serial = text.lines().find_map(|line| line.strip_prefix("SERIAL ")).map(str::to_string);
         let can = |what| text.contains(what);
-        let takes = Takes { unlock: can("UNLOCK"), free_play: can("FREE PLAY"), mute_attract: can("MUTE") };
+        let takes = FileTakes {
+            unlock: can("UNLOCK"),
+            free_play: can("FREE PLAY"),
+            mute_attract: can("MUTE"),
+            settings: can("SETTINGS"),
+        };
         Ok(Inside { titles: text.lines().map(str::to_string).collect(), serial, system, takes })
     }
 }
+
+const JAPAN: booty_proto::Region = booty_proto::Region::Japan;
 
 const TWO: &str = "SHARED TITLE\npadding that makes this the known file\nUNLOCK FREE PLAY MUTE";
 
@@ -154,7 +161,7 @@ fn only_installed_games_are_ever_returned() {
     assert_eq!(titles(&library.games(&Filter { genre: Some("Puzzle".into()), ..Default::default() })), ["The Beta"]);
     assert_eq!(titles(&library.games(&Filter { letter: Some('1'), ..Default::default() })), ["1945"]);
     assert_eq!(library.genres(None), [("Fighting".to_string(), 1), ("Puzzle".to_string(), 1)]);
-    assert_eq!(library.page(&GameKey::Catalog(2)).unwrap(), None);
+    assert_eq!(library.page(&GameKey::Catalog(2), JAPAN).unwrap(), None);
     assert_eq!((report.files, report.games, report.skipped), (3, 3, vec!["notes.txt".to_string()]));
     assert_eq!(report.damaged, [("Old1945.bin".to_string(), Damage::Empty)]);
 }
@@ -163,7 +170,7 @@ fn only_installed_games_are_ever_returned() {
 fn a_page_has_everything_and_missing_media_is_none() {
     let booty = Booty::new(&[("a.bin", "ALPHA")]);
     let (library, _) = booty.scanned();
-    let page = library.page(&ALPHA).unwrap().unwrap();
+    let page = library.page(&ALPHA, JAPAN).unwrap().unwrap();
     let names: Vec<_> = page.gallery.iter().map(|i| i.path.file_name().unwrap().to_str().unwrap()).collect();
     assert_eq!(names, ["first.jpg", "second.jpg"], "the main one first");
     assert_eq!((page.logo, page.marquee), (None, None));
@@ -180,7 +187,7 @@ fn a_page_has_everything_and_missing_media_is_none() {
 
     fs::remove_dir_all(booty.at("media")).unwrap();
     library.scan(&Lines::default(), |_| {}).unwrap();
-    let page = library.page(&ALPHA).unwrap().unwrap();
+    let page = library.page(&ALPHA, JAPAN).unwrap().unwrap();
     assert_eq!((page.game.clip, page.game.foot, page.gallery.len()), (None, None, 0));
 }
 
@@ -189,7 +196,7 @@ fn a_clip_without_its_poster_still_plays() {
     let booty = Booty::new(&[("a.bin", "ALPHA")]);
     fs::remove_file(booty.at("media/posters/one.jpg")).unwrap();
     let (library, _) = booty.scanned();
-    let clip = library.page(&ALPHA).unwrap().unwrap().game.clip.unwrap();
+    let clip = library.page(&ALPHA, JAPAN).unwrap().unwrap().game.clip.unwrap();
     assert_eq!((clip.poster, clip.start.as_millis()), (None, 1500));
 }
 
@@ -212,7 +219,7 @@ fn the_splash_shows_installed_games_once_each_picture_in_order() {
 fn a_page_says_what_the_game_needs() {
     let booty = Booty::new(&[("a.bin", "ALPHA"), ("b.bin", "BETA"), ("c.bin", "NOBODY")]);
     let (library, _) = booty.scanned();
-    let page = library.page(&ALPHA).unwrap().unwrap();
+    let page = library.page(&ALPHA, JAPAN).unwrap().unwrap();
     assert!(page.game.special);
     assert_eq!((page.version.as_deref(), page.version_of), (Some("Export"), Some(GameKey::Catalog(5))));
     let needs = Needs {
@@ -225,7 +232,7 @@ fn a_page_says_what_the_game_needs() {
     };
     assert_eq!(page.needs, needs);
     for key in [GameKey::Catalog(4), GameKey::File("c.bin".into())] {
-        let page = library.page(&key).unwrap().unwrap();
+        let page = library.page(&key, JAPAN).unwrap().unwrap();
         assert!(!page.game.special);
         assert_eq!((page.version, page.needs), (None, Needs::default()));
     }
@@ -235,7 +242,7 @@ fn a_page_says_what_the_game_needs() {
 fn a_serial_names_a_file_without_a_known_title() {
     let booty = Booty::new(&[("x.bin", "NOBODY\nSERIAL BET0"), ("y.bin", "NOBODY\nSERIAL ABC0")]);
     let (library, report) = booty.scanned();
-    let page = library.page(&GameKey::Catalog(4)).unwrap().unwrap();
+    let page = library.page(&GameKey::Catalog(4), JAPAN).unwrap().unwrap();
     assert_eq!(page.files[0].matched_by, MatchedBy::Serial);
     assert_eq!(report.unknown, ["y.bin"]);
 }
@@ -271,7 +278,7 @@ fn a_fingerprint_is_taken_only_when_versions_share_a_title() {
     assert_eq!(before, ["Alpha", "Shared Title"], "a best guess is on the shelf while the fingerprint is taken");
     assert_eq!(titles(&library.games(&Filter::default())), ["Alpha", "Shared Title Pro"]);
     assert_eq!(steps[2..], [ScanStep::Ready, ScanStep::Fingerprints { done: 0, of: 1 }]);
-    let page = library.page(&GameKey::Catalog(3)).unwrap().unwrap();
+    let page = library.page(&GameKey::Catalog(3), JAPAN).unwrap().unwrap();
     assert_eq!((page.files[0].matched_by, page.takes.unlock), (MatchedBy::Fingerprint, true));
 
     // Next start: nothing is read and nothing is fingerprinted.
@@ -285,7 +292,7 @@ fn a_fingerprint_is_taken_only_when_versions_share_a_title() {
     // What a Booty with other rules wrote is not believed.
     drop(library);
     let owner = Connection::open(booty.at("data/owner.db")).unwrap();
-    assert_eq!(owner.execute("UPDATE file_cache SET facts=replace(facts, '[1,', '[0,')", []).unwrap(), 2);
+    assert_eq!(owner.execute("UPDATE file_cache SET facts=replace(facts, '[2,', '[1,')", []).unwrap(), 2);
     drop(owner);
     booty.open().scan(&reader, |_| {}).unwrap();
     assert_eq!(reader.reads.load(Ordering::Relaxed), 4);
@@ -316,7 +323,7 @@ fn a_missing_folder_leaves_the_shelf_alone() {
 fn two_files_of_one_game_are_one_spine_and_the_sound_one_is_used() {
     let booty = Booty::new(&[("a/alpha.bin", "DAMAGED"), ("b.bin", "ALPHA"), ("c.bin", "ALPHA")]);
     let (library, report) = booty.scanned();
-    let page = library.page(&ALPHA).unwrap().unwrap();
+    let page = library.page(&ALPHA, JAPAN).unwrap().unwrap();
     assert!(!page.game.damaged);
     assert_eq!(page.files[0].path, booty.at("games/b.bin"));
     assert_eq!(page.files[2].damage, Some(Damage::CutShort));
@@ -344,7 +351,7 @@ fn an_unknown_file_goes_on_the_shelf_under_its_filename() {
     assert_eq!(game.key, GameKey::File("The_Homebrew__Game.bin".into()));
     assert_eq!(report.unknown, ["The_Homebrew__Game.bin"]);
     library.set_favorite(&game.key, true).unwrap();
-    assert!(library.page(&game.key).unwrap().unwrap().game.favorite);
+    assert!(library.page(&game.key, JAPAN).unwrap().unwrap().game.favorite);
 }
 
 #[test]
@@ -417,7 +424,7 @@ fn history_is_an_order_and_counts_only_what_loaded() {
     assert_eq!(history.iter().map(|p| (p.id, p.result)).collect::<Vec<_>>()[0], (last, PlayResult::Sending));
     assert_eq!(history[1].bytes_per_second, Some(7_000_000));
     assert_eq!(titles(&library.recent(10).unwrap()), ["Alpha", "The Beta"]);
-    assert_eq!(library.page(&ALPHA).unwrap().unwrap().plays, 2);
+    assert_eq!(library.page(&ALPHA, JAPAN).unwrap().unwrap().plays, 2);
 }
 
 #[test]
@@ -600,4 +607,46 @@ fn several_hundred_files_scan_quickly() {
     let again = time("600 unchanged files");
     assert_eq!(reader.reads.load(Ordering::Relaxed), 600);
     assert!(again.as_secs() < 2, "{again:?}");
+}
+
+#[test]
+fn a_games_own_settings_follow_the_region_and_each_other() {
+    use booty_proto::Region::{Korea, Usa};
+    let booty = Booty::new(&[("a.bin", "ALPHA\nSERIAL BBG0\nSETTINGS"), ("b.bin", "BETA\nSERIAL BBG0")]);
+    let (library, _) = booty.scanned();
+    let names = |settings: &[OwnSetting]| settings.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    let offered = |region| library.page(&ALPHA, region).unwrap().unwrap().takes.settings;
+    let japan = [
+        "Sound Mode",
+        "Demo Sound Half",
+        "Continue",
+        "Difficulty",
+        "Damage Level",
+        "Timer Speed",
+        "VM-Kit Type",
+        "VM Write",
+        "Game Speed",
+        "Event",
+        "Join-In",
+    ];
+    assert_eq!(names(&offered(JAPAN)), japan);
+    assert_eq!(names(&offered(Usa)), japan.iter().filter(|n| !n.starts_with("VM")).copied().collect::<Vec<_>>());
+    assert!(names(&offered(Korea)).contains(&"Voice Type".to_string()));
+    let other = library.page(&GameKey::Catalog(4), JAPAN).unwrap().unwrap();
+    assert!(other.takes.settings.is_empty(), "its file cannot be given settings");
+
+    let mut options = library.options(&ALPHA).unwrap();
+    let chosen = [("Difficulty", "8 (Hard)"), ("Event", "On"), ("Continue", "Off"), ("Timer Speed", "Gone")];
+    options.settings = chosen.map(|(name, value)| (name.to_string(), value.to_string())).into();
+    library.set_options(&ALPHA, &options).unwrap();
+    drop(library);
+    let (library, _) = booty.scanned();
+    let page = library.page(&ALPHA, JAPAN).unwrap().unwrap();
+    assert_eq!(page.options, options, "kept as chosen");
+    let find = |name: &str| page.takes.settings.iter().find(|s| s.name == name);
+    let difficulty = find("Difficulty").unwrap();
+    assert_eq!((difficulty.default.as_str(), difficulty.current.as_str()), ("2", "8 (Hard)"));
+    assert_eq!(difficulty.choices, ["1 (Easy)", "2", "3", "4", "5", "6", "7", "8 (Hard)"]);
+    assert_eq!(find("Timer Speed").unwrap().current, "2", "a choice there is no more");
+    assert_eq!(find("Continue"), None, "an event has none");
 }

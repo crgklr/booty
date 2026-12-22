@@ -213,6 +213,9 @@ naomi/settings/editor.py EditorScene.handle_input	not ported: draws or runs the 
 naomi/settings/editor.py NaomiSettingsEditor	not ported: draws or runs the terminal window
 naomi/settings/editor.py NaomiSettingsEditor.__init__	not ported: draws or runs the terminal window
 naomi/settings/editor.py NaomiSettingsEditor.run	not ported: draws or runs the terminal window
+naomi/settings/__init__.py NaomiSettingsEditor	not ported: stands in for the terminal window
+naomi/settings/__init__.py NaomiSettingsEditor.__init__	not ported: stands in for the terminal window
+naomi/settings/__init__.py NaomiSettingsEditor.run	not ported: stands in for the terminal window
 settings/settings.py SettingSizeEnum	settings/model.rs Size
 settings/settings.py SettingSizeEnum.UNKNOWN	settings/model.rs Size
 settings/settings.py SettingSizeEnum.NIBBLE	settings/model.rs Size, Nibble

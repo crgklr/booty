@@ -57,6 +57,9 @@ for path in sorted(glob.glob(ROMS + "/*")):
     if free and mute: add({"unlock": bool(unlock), "free_play": True, "mute_attract": True}, unlock + ([] if mvc2 else free) + mute, [UNLOCK, FREE_PLAY] if mvc2 else [])
     if mvc2: add({"unlock": True, "settings": {"Region": "USA", "Difficulty": "8 (Hard)"}}, unlock, [["game", "Difficulty", "8 (Hard)"], ["game", "Region", "USA"], UNLOCK])
     if mvc2:
+        add({"unlock": True, "settings": {"Difficulty": "8 (Hard)", "Timer Speed": "4 (High)"}}, unlock, [["game", "Difficulty", "8 (Hard)"], ["game", "Timer Speed", "4 (High)"], UNLOCK])
+        # An event has no continues, and there is no ninth difficulty: Booty leaves both out.
+        add({"unlock": True, "settings": {"Continue": "On", "Difficulty": "9", "Event": "On"}}, unlock, [["game", "Event", "On"], UNLOCK])
         for region, label in REGIONS.items():
             own = ["game", "Region", label]
             add({"unlock": True}, unlock, [own, UNLOCK], region)

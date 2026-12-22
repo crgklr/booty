@@ -41,8 +41,8 @@ impl Page {
                 .map(|current| current.value)
                 .filter(|&value| value != 0)
                 .or(first)
-                .ok_or(Error::Index("the first value"))?;
-            let selected = setting.values.get(shown).ok_or(Error::Index("the current value"))?;
+                .ok_or(Error::Index("the first value is"))?;
+            let selected = setting.values.get(shown).ok_or(Error::Index("the current value is"))?;
             rows.push(Row { setting: i, selected: selected.to_owned(), visible: true, focus: rows.is_empty() });
         }
         let mut page = Page { serial: serial.to_owned(), settings, rows };
@@ -155,7 +155,7 @@ impl Page {
 
     /// Gives a setting the value with this label.
     pub fn choose(&mut self, row: usize, label: &str) -> Result<()> {
-        let chosen = self.rows.get(row).ok_or(Error::Index("setting"))?;
+        let chosen = self.rows.get(row).ok_or(Error::Index("setting is"))?;
         if !self.setting(chosen).values.iter().any(|(_, l)| l == label) {
             return Err(Error::logic("Selected value must be in options!"));
         }

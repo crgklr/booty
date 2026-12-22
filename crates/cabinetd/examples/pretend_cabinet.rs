@@ -20,7 +20,10 @@ use std::{
     net::Ipv4Addr,
     os::unix::net::UnixStream,
     path::PathBuf,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -64,10 +67,10 @@ impl Prepare for SlowFiles {
         &self,
         game: &Game,
         cabinet: &booty_proto::Cabinet,
-        canceled: &dyn Fn() -> bool,
+        canceled: &Arc<AtomicBool>,
     ) -> Result<Box<dyn Image>, Problem> {
         let start = Instant::now();
-        while start.elapsed() < self.0 && !canceled() {
+        while start.elapsed() < self.0 && !canceled.load(Ordering::Relaxed) {
             thread::sleep(Duration::from_millis(20));
         }
         GameFiles.prepare(game, cabinet, canceled)

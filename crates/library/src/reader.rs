@@ -19,15 +19,17 @@ pub struct Inside {
     pub serial: Option<String>,
     /// The system the file is made for, when it says so. Used only for games the catalog does not know.
     pub system: Option<System>,
-    pub takes: Takes,
+    pub takes: FileTakes,
 }
 
 /// What this very file can be given. The service refuses to send a file with anything else.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Takes {
+pub struct FileTakes {
     pub unlock: bool,
     pub free_play: bool,
     pub mute_attract: bool,
+    /// The game's own settings can be changed.
+    pub settings: bool,
 }
 
 #[derive(Debug, thiserror::Error)]

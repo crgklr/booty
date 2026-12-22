@@ -30,7 +30,7 @@ library.scan_in_background(reader, on_step, on_done)?;
 | The list of kinds, with counts | `genres(system)` |
 | Pictures for the logo at the start | `splash(most)`: installed games only, in order |
 | Letter buttons that each fit one screen | `letter_groups(&games, 16)` |
-| One game's page | `page(&key)`; `None` if it is not installed |
+| One game's page | `page(&key, region)`; `None` if it is not installed. `own_settings(&key, &options, region)` after a choice |
 | Favorites | `favorites()`, `set_favorite(&key, on)`, `move_favorite(&key, before)` |
 | Random pick, no repeats until all were shown | `random(&Filter)` |
 | Options for a send (`booty_proto::Options`) | `options(&key)`, `set_options(&key, &options)` |
@@ -52,7 +52,9 @@ library.scan_in_background(reader, on_step, on_done)?;
 - `GamePage::needs` says what a game asks of the cabinet: `controls` in words, `fit` as `Need`s, `memory_mb`, `runs_on`, `refused_by`, and `note`, a sentence to show. `Game::special` marks a game no normal cabinet can be fitted for; its `note` says why.
 - `GamePage::version` tells versions of one game apart (`Export`, `512 MB`), and `version_of` names the main one. Both are games of their own.
 - `Game::damaged` means every file of that game is damaged. `GamePage::files[0]` is the file to send.
-- `GamePage::takes` says which options the file to send can be given: `unlock`, `free_play`, `mute_attract`. Offer no other: the service refuses to send a game with one. `crates/rom` tries each on the file itself during the scan, and `options()` never has one on that the file cannot be given.
+- `page()` wants the region the cabinet is set to, from the service's `Cabinet`.
+- `GamePage::takes` says which options the file to send can be given: `unlock`, `free_play`, `mute_attract`, and `settings`. Offer no others: the service refuses to send a game with one of the first three that it cannot be given. `crates/rom` tries each on the file itself during the scan, and `options()` never has one on that the file cannot be given.
+- `takes.settings` are the game's own settings, from the definition files of the original tools: `name`, `choices` in order, `default` and `current`. A choice goes into `Options::settings` as name and choice, and `set_options` keeps it. One choice can open or close another (an event has no continues), so call `own_settings()` with the changed options, or `page()` again. A saved choice that is not possible counts as the default and never keeps a game from being sent. Writing any of them, or Marvel vs. Capcom 2's unlock, writes all of them at every boot: what the owner changed in the game's own menu is lost.
 - A play left at `Sending` was cut off, or is still going.
 - Settings in use now: `theme`, `language`, `auto_unlock` (`1` or `0`).
 

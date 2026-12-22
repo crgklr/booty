@@ -210,7 +210,7 @@ naomi/eeprom.py:338	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eepro
 naomi/eeprom.py:347	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
 naomi/eeprom.py:354	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
 naomi/eeprom.py:363	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take
-naomi/eeprom.py:366	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:366	error	NaomiEEPRom.__fix_crc: Exception('Logic error!')	eeprom.rs fix_crc	cannot happen: needs an object of a type the port's functions do not take: bytes where one number belongs (`eeprom[50] = b""`) make the EEPROM shorter
 naomi/eeprom.py:369	function	NaomiEEPRom.data	eeprom.rs data	compared
 naomi/eeprom.py:374	function	NaomiEEPRom.serial	eeprom.rs serial	compared
 naomi/eeprom.py:379	function	NaomiEEPRom.system	eeprom.rs system	compared
@@ -233,7 +233,7 @@ naomi/eeprom.py:478	function	NaomiEEPRom.__setitem__	eeprom.rs set, set_slice	co
 naomi/eeprom.py:481	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot manually set CRC bytes!')	eeprom.rs set, set_slice	compared
 naomi/eeprom.py:483	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot set bytes outside of 128-byte EEPRom!')	eeprom.rs set, set_slice	compared
 naomi/eeprom.py:492	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take
-naomi/eeprom.py:495	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: the source checking its own work; nothing it can be given gets here
+naomi/eeprom.py:495	error	NaomiEEPRom.__setitem__: Exception('Logic error!')	eeprom.rs set, set_slice	cannot happen: needs an object of a type the port's functions do not take: bytes where one number belongs (`eeprom[50] = b""`)
 naomi/eeprom.py:502	error	NaomiEEPRom.__setitem__: Exception('Do not support negative indexing!')	eeprom.rs set, set_slice	compared
 naomi/eeprom.py:509	error	NaomiEEPRom.__setitem__: Exception('Do not support negative indexing!')	eeprom.rs set, set_slice	compared
 naomi/eeprom.py:511	error	NaomiEEPRom.__setitem__: NaomiEEPRomException('Cannot set bytes outside of 128-byte EEPRom!')	eeprom.rs set, set_slice	compared
@@ -503,3 +503,7 @@ settings/settings.py:1095	function	SettingsConfig.defaults	settings/model.rs def
 settings/settings.py:1124	error	SettingsConfig.defaults: SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)	settings/model.rs defaults	compared
 settings/settings.py:1135	error	SettingsConfig.defaults: SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)	settings/model.rs defaults	compared
 settings/settings.py:1138	error	SettingsConfig.defaults: SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)	settings/model.rs defaults	compared
+naomi/settings/__init__.py:22	class	NaomiSettingsEditor	not ported: stands in for the terminal window	not ported: stands in for the terminal window
+naomi/settings/__init__.py:23	function	NaomiSettingsEditor.__init__	not ported: stands in for the terminal window	not ported: stands in for the terminal window
+naomi/settings/__init__.py:23	option	NaomiSettingsEditor.__init__(enable_unicode=True)	not ported: stands in for the terminal window	not ported: stands in for the terminal window
+naomi/settings/__init__.py:26	function	NaomiSettingsEditor.run	not ported: stands in for the terminal window	not ported: stands in for the terminal window

@@ -341,10 +341,15 @@ class Make:
             hexed = lambda b, **k: {"file": file, "image": {"hex": bytes(b).hex()}, **k}
             mark = b"\xEE" * 4
             for data in (T(), T(debug=0), T(debug=1), T(debug=2), b"", mark, mark * 7, mark * 6 + b"\0", T()[:60], T()[:67], T()[:68], mark + bytes(20) + mark, b"\0" + mark + bytes(20) + mark, T(debug=5) + T(), mark + bytes(24), mark + bytes(20) + b"\xEE\xEE", b"\xEE" * 3, b"\xEE" * 100):
-                for start, end in ((None, None), (0, 0), (3, None), (40, 68), (40, 67), (41, None), (0, 9999), (9999, 99999), (5, 3)):
+                for start, end in ((None, None), (0, 0), (3, None), (40, 68), (40, 67), (41, None), (0, 9999), (9999, 99999), (5, 3), (-68, None), (-3, None), (-900, 40), (3, -5)):
                     yield {"op": "patcher", "fn": "get_config", **hexed(data, start=start, end=end)}
-            for at in (0, 3, 9, 10, 11, 50): 
+            for at in (0, 3, 9, 10, 11, 50, -1, -2, -9, -10, -11, -50):
                 for new in ("", "0102", "01" * 20): yield {"op": "patcher", "fn": "change", **hexed(bytes(range(10)), at=at, bytes=new)}
+            # Settings are looked for at every one of these places. Some have a change inside or beside them.
+            for change in ([], [0x7FF0, "EE" * 28], [0x8060, "00"], [0x8100, T(debug=0)[40:68].hex()], [0x17FFE, "EEEEEEEE"]):
+                before = {"before": [["set_slice", 0, change[0], change[0] + len(change[1]) // 2, None, change[1]]]} if change and file else {}
+                for end in (0x18100, 0x8200, 0x811C, 0x8118, 0x8104, 0x8103):
+                    yield {"op": "patcher", "fn": "get_config", "file": file, "image": {"hex": (bytes(0x7F20) + b"\xEE" * 0x120 + b"\xEE\xEE\xEE\xEE\0" * 60 + bytes(0x18000)).hex(), **before}, "start": 0x7F00, "end": end}
             for data in (b"", bytes(700), b"\xAA" * 9 + b"\1", b"\1\xAA\xAA\2\xAA\xAA\xAA\xAA"):
                 for sentinel in (0, 1, 0xAA):
                     for new in ("", "05", "01020304"): yield {"op": "patcher", "fn": "patch_bytesequence", **hexed(data, sentinel=sentinel, bytes=new)}

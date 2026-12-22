@@ -50,7 +50,7 @@ impl Patchable for Vec<u8> {
 
     fn byte(&self, at: i128) -> Result<u8> {
         let from_start = if at < 0 { at + self.len() as i128 } else { at };
-        usize::try_from(from_start).ok().and_then(|at| self.get(at).copied()).ok_or(Error::Index("position"))
+        usize::try_from(from_start).ok().and_then(|at| self.get(at).copied()).ok_or(Error::Index("index"))
     }
 
     fn peek(&self, at: i128) -> Result<Option<u8>> {

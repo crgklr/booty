@@ -43,7 +43,7 @@ pub enum Error {
     Type(&'static str),
     #[error("a number does not fit the space it is stored in")]
     Struct,
-    #[error("{0} is out of range")]
+    #[error("{0} out of range")]
     Index(&'static str),
     #[error("no text given for {0}")]
     MissingName(crate::header::Region),

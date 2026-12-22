@@ -866,6 +866,78 @@
  {
   "game": 146,
   "title": "Marvel vs. Capcom 2",
+  "region": "japan",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {
+    "Difficulty": "8 (Hard)",
+    "Timer Speed": "4 (High)"
+   }
+  },
+  "size": 143274660,
+  "crc": 2533745562,
+  "sha1": "aeeebf921b245ff8630f95a0c1b00df2172c64a1",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Difficulty",
+    "8 (Hard)"
+   ],
+   [
+    "game",
+    "Timer Speed",
+    "4 (High)"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "region": "japan",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {
+    "Continue": "On",
+    "Difficulty": "9",
+    "Event": "On"
+   }
+  },
+  "size": 143274660,
+  "crc": 1255241805,
+  "sha1": "b9af265f26c763bab946f0b035d64a135c40dd63",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Event",
+    "On"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
   "region": "usa",
   "options": {
    "unlock": true,

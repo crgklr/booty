@@ -2,9 +2,10 @@
 
 use crate::{
     matching::MatchedBy,
-    reader::{Damage, Takes},
+    reader::{Damage, FileTakes},
 };
 use booty_proto::{Options, System};
+use booty_rom::OwnSetting;
 use std::{fmt, path::PathBuf, time::Duration};
 
 /// Names a game for good, in the owner's data too. A file the catalog does not know goes by its filename.
@@ -150,6 +151,16 @@ pub struct Game {
     pub special: bool,
 }
 
+/// The options to offer for a game, and no others.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Takes {
+    pub unlock: bool,
+    pub free_play: bool,
+    pub mute_attract: bool,
+    /// The game's own settings that can be changed as things are, in the order of its definition file.
+    pub settings: Vec<OwnSetting>,
+}
+
 /// Everything about one installed game.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GamePage {
@@ -268,7 +279,9 @@ pub struct GameFile {
     pub size: u64,
     pub matched_by: MatchedBy,
     pub damage: Option<Damage>,
-    pub takes: Takes,
+    pub takes: FileTakes,
+    /// The four-character code in the file.
+    pub serial: Option<String>,
 }
 
 /// A system with at least one installed game.
