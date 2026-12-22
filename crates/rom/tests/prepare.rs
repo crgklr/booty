@@ -6,7 +6,10 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 
 use booty_rom::header::{Executable, Header, Region, Section};
 use booty_rom::rom_patch::SettingsPatcher;
-use booty_rom::{Choice, EepromPlan, Error, Half, Outcome, Patch, PrepareError, Request, identify, prepare, sha1};
+use booty_rom::{
+    Choice, EepromPlan, Error, Extras, Half, NoUnlock, Outcome, Patch, PrepareError, Request, identify, plan, prepare,
+    sha1,
+};
 
 /// A game with this serial and nothing else in it.
 fn game(serial: &[u8; 4], size: usize) -> Cursor<Vec<u8>> {
@@ -169,4 +172,29 @@ fn labels_are_read() {
     let known = "a9993e364706816aba3e25717850c26c9cd0d89d";
     let hash: String = sha1(&mut Cursor::new(b"abc")).unwrap().iter().map(|byte| format!("{byte:02x}")).collect();
     assert_eq!(hash, known);
+}
+
+fn wanted(file: &mut Cursor<Vec<u8>>, extras: Extras) -> Result<Request, NoUnlock> {
+    plan(&identify(file).unwrap(), &extras).map(|plan| plan.request)
+}
+
+#[test]
+fn an_unlock_by_setting_needs_no_patch_and_wins_over_the_owner() {
+    let locked = [("Character Unlock Level".to_owned(), "No Unlocks".to_owned())].into();
+    let request =
+        wanted(&mut game(b"BBG0", 0x2000), Extras { unlock: true, free_play: true, mute: false, settings: locked });
+    let request = request.unwrap();
+    assert!(request.patches.is_empty() && !request.force_free_play);
+    let Some(EepromPlan::Choices { choices, .. }) = request.eeprom else { panic!("no settings") };
+    assert_eq!(choices[1], Choice::new(Half::Game, "Character Unlock Level", "Full Unlock"));
+    assert_eq!(choices[2], Choice::free_play());
+}
+
+#[test]
+fn a_game_without_a_known_unlock_is_refused_and_plain_wishes_are_plain() {
+    let mut file = game(b"ABC0", 0x2000);
+    assert!(wanted(&mut file, Extras { unlock: true, ..Extras::default() }).is_err());
+    assert_eq!(wanted(&mut file, Extras::default()).unwrap(), Request::default());
+    let quiet = wanted(&mut file, Extras { mute: true, ..Extras::default() }).unwrap();
+    assert_eq!(quiet, Request { force_silent_attract: true, ..Request::default() });
 }

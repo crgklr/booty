@@ -548,9 +548,9 @@ def hostutils():
     return importlib.import_module("netboot.hostutils")
 
 
-def send(r):
-    """What the source's own command line would send, given the patches that are not in the file yet."""
-    host, image, patches = hostutils(), open_image(r["image"]), []
+def prepared(r):
+    """The image the source's own command line would send, given the patches that are not in the file yet."""
+    host, image = hostutils(), open_image(r["image"])
     serial = lambda: NaomiRom(image[:0x500]).serial
     lists = list(r["patches"])
     if (r["choices"] is not None or r["sram"]) and serial() in (b"BAC0", b"BAU0"):
@@ -573,7 +573,11 @@ def send(r):
             setting.current = next(k for k, v in setting.values.items() if v == label)
         settings[host.SettingsEnum.SETTINGS_EEPROM] = manager.to_eeprom(chosen)
     if r["sram"]: settings[host.SettingsEnum.SETTINGS_SRAM] = filled(r["sram"])
-    with contextlib.redirect_stdout(io.StringIO()): image = host._handle_patches(image, host.NetDimmTargetEnum.TARGET_NAOMI, [], settings)
+    with contextlib.redirect_stdout(io.StringIO()): return host._handle_patches(image, host.NetDimmTargetEnum.TARGET_NAOMI, [], settings)
+
+
+def send(r):
+    image = prepared(r)
     # What goes out is what these pieces hold (netdimm/netdimm.py, NetDimm.__upload_file).
     # A slice of any other shape can miss changes: see deviations.md.
     sent = lambda a, b: b"".join(image[at:at + 0x8000] for at in range(a - a % 0x8000, min(b, len(image)), 0x8000))[a % 0x8000:][:b - a]

@@ -34,6 +34,11 @@ const BUILT_IN: [(&str, &[u8]); 7] = built_in![
     "system.settings"
 ];
 
+/// Whether Booty knows what this game's own settings are.
+pub(crate) fn has_definition(serial: [u8; 4]) -> bool {
+    BUILT_IN.iter().any(|(name, _)| name.strip_suffix(".settings").is_some_and(|own| own.as_bytes() == serial))
+}
+
 /// A definition file, on disk or built in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DefinitionFile {

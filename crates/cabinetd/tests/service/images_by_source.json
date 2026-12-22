@@ -1,0 +1,961 @@
+[
+ {
+  "game": 234,
+  "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 3745630818,
+  "sha1": "062d6c0c19c960923283df7f603e10c386f40ae4",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 234,
+  "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 1599314510,
+  "sha1": "f5add54be84b811a39bea04880368b67edb4d790",
+  "applied": [
+   "Capcom_vs_SNK_Millenium_Fight_2000_unlocked.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 234,
+  "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 2104900170,
+  "sha1": "e1b4d6f289003955322ebde7618a13a82fd2e4e3",
+  "applied": [
+   "CapcomVsSNKMillenniumFight_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 234,
+  "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 2135391099,
+  "sha1": "3769b157f06a59e88eeb0ef8efe7f0b317b4bb15",
+  "applied": [
+   "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 234,
+  "title": "Capcom vs. SNK: Millennium Fight 2000",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 1566759807,
+  "sha1": "be7e198daa916f52ec73c51b83234ebe931f67b0",
+  "applied": [
+   "Capcom_vs_SNK_Millenium_Fight_2000_unlocked.binpatch",
+   "CapcomVsSNKMillenniumFight_freeplay.binpatch",
+   "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 235,
+  "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 3881244124,
+  "sha1": "7462c2166d329c655b4b6ec312c069e886056349",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 235,
+  "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 1182855678,
+  "sha1": "f4a4e1d4c684352909db16024f21a9faaccab92e",
+  "applied": [
+   "Capcom_vs_SNK_Millenium_Fight_2000_Pro_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 235,
+  "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 1196532933,
+  "sha1": "8f2b959f8fb70478a77a3752eb33b119069dc9b9",
+  "applied": [
+   "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 235,
+  "title": "Capcom vs. SNK: Millennium Fight 2000 Pro",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 125829120,
+  "crc": 3867558119,
+  "sha1": "87b5d0e1cb8d1d6949c71187f9969efd68b30adf",
+  "applied": [
+   "Capcom_vs_SNK_Millenium_Fight_2000_Pro_freeplay.binpatch",
+   "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 137,
+  "title": "Dead or Alive 2 Millennium",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 184549376,
+  "crc": 224126071,
+  "sha1": "5cc9d87fd3faaabf3b905e63e5e01d6a7f43747a",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 137,
+  "title": "Dead or Alive 2 Millennium",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 184549376,
+  "crc": 3151052377,
+  "sha1": "40390104f5ee88614db6818606492bc125965e51",
+  "applied": [
+   "Dead_or_Alive_2_Millennium_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 137,
+  "title": "Dead or Alive 2 Millennium",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 184549376,
+  "crc": 2955020298,
+  "sha1": "99010dc3e240e61148d2d29ce4326a34662609f3",
+  "applied": [
+   "Dead_or_Alive_2_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 137,
+  "title": "Dead or Alive 2 Millennium",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 184549376,
+  "crc": 111727140,
+  "sha1": "17f0c7d1e89ef05be4183f375a74452c5a8c8589",
+  "applied": [
+   "Dead_or_Alive_2_Millennium_freeplay.binpatch",
+   "Dead_or_Alive_2_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 6,
+  "title": "Melty Blood Act Cadenza Ver. B2",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 219205632,
+  "crc": 965018897,
+  "sha1": "572dd66801d4c40362e79111d734fe4d9191af51",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 6,
+  "title": "Melty Blood Act Cadenza Ver. B2",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 219205632,
+  "crc": 2761209853,
+  "sha1": "826b103bc580b580ee301e8d4b5f7584efa0ab6c",
+  "applied": [
+   "Melty_Blood_Act_Cadenza_ver_a_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 6,
+  "title": "Melty Blood Act Cadenza Ver. B2",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 219205632,
+  "crc": 3334517524,
+  "sha1": "a5fa9833a220ff06cd0fc4537da7eeefdfe6574b",
+  "applied": [
+   "Melty_Blood_Act_Cadenza_ver_a_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 6,
+  "title": "Melty Blood Act Cadenza Ver. B2",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 219205632,
+  "crc": 1540424184,
+  "sha1": "1fc7a5f40cebdee50228b06e25ab6ee269a8f2ec",
+  "applied": [
+   "Melty_Blood_Act_Cadenza_ver_a_freeplay.binpatch",
+   "Melty_Blood_Act_Cadenza_ver_a_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 44,
+  "title": "Melty Blood Actress Again",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 402653184,
+  "crc": 3062158200,
+  "sha1": "5324c447b9773ee3136a8b921d9756a1ec32397d",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 44,
+  "title": "Melty Blood Actress Again",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 402653184,
+  "crc": 3717521766,
+  "sha1": "79552e8429a2fa041137db3cfff2ce9fb5e9c0ee",
+  "applied": [
+   "MeltyBloodActressAgain_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 44,
+  "title": "Melty Blood Actress Again",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 402653184,
+  "crc": 745510021,
+  "sha1": "0f42d097d5f78897070bb98e7ca63a2a3d74a752",
+  "applied": [
+   "MeltyBloodActressAgain_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 44,
+  "title": "Melty Blood Actress Again",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 402653184,
+  "crc": 1199548059,
+  "sha1": "d8440a3ae0c28bab4c2c0e67c5daa819dc4f34c6",
+  "applied": [
+   "MeltyBloodActressAgain_freeplay.binpatch",
+   "MeltyBloodActressAgain_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 150,
+  "title": "Project Justice",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 192937984,
+  "crc": 4252993008,
+  "sha1": "be5b935d4502adfe0eb50ff984d448c3883282ba",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 150,
+  "title": "Project Justice",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 192937984,
+  "crc": 3869631320,
+  "sha1": "4b5e0a232948e49d50016e3388ee73418a68e753",
+  "applied": [
+   "Moero_Justice_Gakuen_Project_Justice_unlocked_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 150,
+  "title": "Project Justice",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 192937984,
+  "crc": 548815097,
+  "sha1": "f655fc11c70744ac5007bf4250c08789d155a80d",
+  "applied": [
+   "Moero_Justice_Gakuen_Project_Justice_unlocked_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 150,
+  "title": "Project Justice",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 192937984,
+  "crc": 996943441,
+  "sha1": "8de1678f72028896a667a49e03a22c08d67242b3",
+  "applied": [
+   "Moero_Justice_Gakuen_Project_Justice_unlocked_freeplay.binpatch",
+   "Moero_Justice_Gakuen_Project_Justice_unlocked_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 17,
+  "title": "Samurai Shodown VI",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 3565145460,
+  "sha1": "778ab244f0974bbcf6168ebb423c41f987859de7",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 135,
+  "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 159383552,
+  "crc": 658633065,
+  "sha1": "27186663ebae9e8c7206327ba012296b63c29568",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 135,
+  "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 159383552,
+  "crc": 2138625712,
+  "sha1": "6061bb3c5fd00076b64609c7a428fc7c1fef54a0",
+  "applied": [
+   "Capcom_vs_SNK_2_Millionaire_Fighting_2001_unlocked.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 135,
+  "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 159383552,
+  "crc": 1781504151,
+  "sha1": "469a70d4316dc4fb46ca46b9fcf4dff2370f644b",
+  "applied": [
+   "CapcomVsSNK2_Millionaire_fighting_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 135,
+  "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 159383552,
+  "crc": 2025352052,
+  "sha1": "4f85dad7bbea1af74f120492b7d290ba802875f8",
+  "applied": [
+   "CapcomVsSNK2_Millionaire_fighting_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 135,
+  "title": "Capcom vs. SNK 2: Mark of the Millennium 2001",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 159383552,
+  "crc": 1844389203,
+  "sha1": "c78a5318751454ddd1cfdf1fcf205416f8c34624",
+  "applied": [
+   "Capcom_vs_SNK_2_Millionaire_Fighting_2001_unlocked.binpatch",
+   "CapcomVsSNK2_Millionaire_fighting_freeplay.binpatch",
+   "CapcomVsSNK2_Millionaire_fighting_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 18,
+  "title": "The King of Fighters XI",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 576594760,
+  "sha1": "d7a98ad6ba57c8a37f3bc440aac836234bc3b06f",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 18,
+  "title": "The King of Fighters XI",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 576594760,
+  "sha1": "d7a98ad6ba57c8a37f3bc440aac836234bc3b06f",
+  "applied": [],
+  "already_in_file": [
+   "the_king_of_fighters_xi-all_fighters.patch"
+  ],
+  "settings_written": []
+ },
+ {
+  "game": 114,
+  "title": "Guilty Gear X Ver. 1.5",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 134217728,
+  "crc": 1473234999,
+  "sha1": "c3def1fe264cc2f44299085d1206837bbf5a2a05",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 144,
+  "title": "Guilty Gear XX Accent Core",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 2723423938,
+  "sha1": "d96a9182e62cfde8744a8a6d69cc93ad4bc5aea8",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 144,
+  "title": "Guilty Gear XX Accent Core",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 3561200321,
+  "sha1": "bf7177fb0cf296bd4e12cdee3d85e4faf0a8172f",
+  "applied": [
+   "Guilty_Gear_XX_Accent_Core_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 144,
+  "title": "Guilty Gear XX Accent Core",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 675786384,
+  "sha1": "6265ac906cb8e4a3ed27f524b9529f0a59e54d59",
+  "applied": [
+   "Guilty_Gear_XX_Accent_Core_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 144,
+  "title": "Guilty Gear XX Accent Core",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 251658240,
+  "crc": 1582305939,
+  "sha1": "509e1a8061eeee784ec2bbe449a6eef5981921e6",
+  "applied": [
+   "Guilty_Gear_XX_Accent_Core_freeplay.binpatch",
+   "Guilty_Gear_XX_Accent_Core_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143242752,
+  "crc": 902103677,
+  "sha1": "7854b21dc2c8a220b7e07669474b2c3c3b515fee",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 289780980,
+  "sha1": "af31134980917f53d63b848921fb4232dc33d193",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 4183551557,
+  "sha1": "364c97d408284aa069808997d443edc1cdca9978",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": [
+   [
+    "system",
+    "Coin Assignments",
+    "#27 (Free Play)"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 143242752,
+  "crc": 671707885,
+  "sha1": "f457636e4db1854ec7bd4b0fd30bc144c5c237b5",
+  "applied": [
+   "MarvelVsCapcom2_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "options": {
+   "unlock": true,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 143274660,
+  "crc": 2142512183,
+  "sha1": "a5f620a8ad06b1a94798bfe094a1be7fb614e05e",
+  "applied": [
+   "MarvelVsCapcom2_no_attract.binpatch"
+  ],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ],
+   [
+    "system",
+    "Coin Assignments",
+    "#27 (Free Play)"
+   ]
+  ]
+ },
+ {
+  "game": 146,
+  "title": "Marvel vs. Capcom 2",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {
+    "Region": "USA",
+    "Difficulty": "8 (Hard)"
+   }
+  },
+  "size": 143274660,
+  "crc": 1102802210,
+  "sha1": "70302d5dd757d6fa917f78f019ae22995248abea",
+  "applied": [],
+  "already_in_file": [
+   "MarvelVsCapcom2_unlocked.binpatch"
+  ],
+  "settings_written": [
+   [
+    "game",
+    "Difficulty",
+    "8 (Hard)"
+   ],
+   [
+    "game",
+    "Region",
+    "USA"
+   ],
+   [
+    "game",
+    "Character Unlock Level",
+    "Full Unlock"
+   ]
+  ]
+ },
+ {
+  "game": 154,
+  "title": "Street Fighter Zero 3 Upper",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 180355072,
+  "crc": 3382776493,
+  "sha1": "c1d8ce0c2bd0f8a6b7d9eee3922f05bec45fa42d",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 154,
+  "title": "Street Fighter Zero 3 Upper",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 180355072,
+  "crc": 2194500472,
+  "sha1": "d4bf4ae2ded514fea6927aa2e437593370dd31ed",
+  "applied": [
+   "StreetFighterZero3Upper_freeplay.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 154,
+  "title": "Street Fighter Zero 3 Upper",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 180355072,
+  "crc": 3149530652,
+  "sha1": "0a1abbb730ac9aaddffe8934500cf84fd76dd2b3",
+  "applied": [
+   "StreetFighterZero3Upper_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 154,
+  "title": "Street Fighter Zero 3 Upper",
+  "options": {
+   "unlock": false,
+   "free_play": true,
+   "mute_attract": true,
+   "settings": {}
+  },
+  "size": 180355072,
+  "crc": 4040589257,
+  "sha1": "89db577335b8b8017ce46a9af1a6fab56275dde4",
+  "applied": [
+   "StreetFighterZero3Upper_freeplay.binpatch",
+   "StreetFighterZero3Upper_no_attract.binpatch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 19,
+  "title": "The Rumble Fish",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 134217728,
+  "crc": 2924795744,
+  "sha1": "daf64f39cf09e4853952a00d5579769fe850134c",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 19,
+  "title": "The Rumble Fish",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 134217728,
+  "crc": 2789630679,
+  "sha1": "40772ab358ff739c0fadba3ddc5bc46d6192a36b",
+  "applied": [
+   "the_rumble_fish-characters_unlocked.patch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 20,
+  "title": "The Rumble Fish 2",
+  "options": {
+   "unlock": false,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 201326592,
+  "crc": 2906730121,
+  "sha1": "24ae3f570126238988dddd9aeeaca1b39356244c",
+  "applied": [],
+  "already_in_file": [],
+  "settings_written": []
+ },
+ {
+  "game": 20,
+  "title": "The Rumble Fish 2",
+  "options": {
+   "unlock": true,
+   "free_play": false,
+   "mute_attract": false,
+   "settings": {}
+  },
+  "size": 201326592,
+  "crc": 3549326582,
+  "sha1": "beb5711aa43b21ca3995cca5ff92e366c913ddaa",
+  "applied": [
+   "the_rumble_fish_2-unlocked.patch"
+  ],
+  "already_in_file": [],
+  "settings_written": []
+ }
+]

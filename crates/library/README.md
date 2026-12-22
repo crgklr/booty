@@ -4,7 +4,7 @@ The catalog, the owner's data and the Games folder. The door holds one `Library`
 
 ```rust
 let library = Arc::new(Library::open(Places::from_env())?);   // only an unusable catalog is an error
-let reader = Arc::new(PlainReader);                           // stands in until crates/rom implements ReadInside
+let reader = Arc::new(RomReader);                             // reads files with crates/rom
 library.scan_in_background(reader, on_step, on_done)?;
 ```
 

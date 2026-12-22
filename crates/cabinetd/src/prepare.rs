@@ -2,8 +2,9 @@
 //! settings live behind them.
 
 use booty_proto::{Game, Problem};
+use booty_rom::{Extras, PrepareError};
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{self, Read, Seek},
 };
 
@@ -23,14 +24,6 @@ pub trait Image: Send {
     fn open(&mut self) -> io::Result<Box<dyn Read + '_>>;
 }
 
-/// Sends a file as it is, and refuses what it cannot do.
-pub struct PlainFiles;
-
-pub struct PlainImage {
-    file: File,
-    size: u64,
-}
-
 pub fn file_problem(error: &io::Error) -> Problem {
     match error.kind() {
         io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => Problem::FileMissing,
@@ -38,42 +31,66 @@ pub fn file_problem(error: &io::Error) -> Problem {
     }
 }
 
-impl PlainImage {
-    pub fn open(game: &Game) -> Result<Self, Problem> {
+/// Game files, with `crates/rom` laying the changes over them while they are read.
+pub struct GameFiles;
+
+impl GameFiles {
+    fn open(game: &Game) -> Result<(File, u64), Problem> {
         // Asking first keeps a pipe or device from holding up the open.
-        let data = std::fs::metadata(&game.file).map_err(|error| file_problem(&error))?;
+        let data = fs::metadata(&game.file).map_err(|error| file_problem(&error))?;
         if !data.is_file() || data.len() == 0 {
             return Err(Problem::FileDamaged);
         }
         let file = File::open(&game.file).map_err(|error| file_problem(&error))?;
-        Ok(PlainImage { file, size: data.len() })
+        Ok((file, data.len()))
     }
 }
 
-impl Prepare for PlainFiles {
+impl Prepare for GameFiles {
     fn look(&self, game: &Game) -> Result<u64, Problem> {
-        PlainImage::open(game).map(|image| image.size)
+        GameFiles::open(game).map(|(_, size)| size)
     }
 
-    fn prepare(&self, game: &Game, _: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+    fn prepare(&self, game: &Game, canceled: &dyn Fn() -> bool) -> Result<Box<dyn Image>, Problem> {
+        let (mut file, _) = GameFiles::open(game)?;
+        let label = booty_rom::identify(&mut file).map_err(|error| file_problem(&error))?;
         let options = &game.options;
-        if options.unlock {
-            return Err(Problem::UnlockFailed);
+        let wanted = Extras {
+            unlock: options.unlock,
+            free_play: options.free_play,
+            mute: options.mute_attract,
+            settings: options.settings.clone(),
+        };
+        let plan = booty_rom::plan(&label, &wanted).map_err(|error| {
+            log::warn!("{:?}: {error}", game.title);
+            Problem::UnlockFailed
+        })?;
+        if canceled() {
+            return Err(Problem::Other { detail: "canceled".into() });
         }
-        if options.free_play || options.mute_attract || !options.settings.is_empty() {
-            return Err(Problem::Other { detail: "settings cannot be applied to a plain file".into() });
+        let image = booty_rom::prepare(file, &plan.request).map_err(|error| {
+            log::warn!("{:?}: {error}", game.title);
+            match &error {
+                PrepareError::File(booty_rom::Error::Io(error)) => file_problem(error),
+                PrepareError::File(_) => Problem::FileDamaged,
+                _ if plan.lost_unlock(&error) => Problem::UnlockFailed,
+                _ => Problem::Other { detail: error.to_string() },
+            }
+        })?;
+        for (patch, outcome) in image.patches() {
+            log::info!("{:?}: {patch}: {outcome:?}", game.title);
         }
-        Ok(Box::new(PlainImage::open(game)?))
+        Ok(Box::new(image))
     }
 }
 
-impl Image for PlainImage {
+impl Image for booty_rom::Image<File> {
     fn size(&self) -> u64 {
-        self.size
+        self.len()
     }
 
     fn open(&mut self) -> io::Result<Box<dyn Read + '_>> {
-        self.file.rewind()?;
-        Ok(Box::new(&self.file))
+        self.rewind()?;
+        Ok(Box::new(self))
     }
 }

@@ -2,7 +2,6 @@
 //! `library` crate to decide: titles can be missing, shared or misleading, and
 //! so can serials (`ABC0` is a placeholder many unrelated games kept).
 
-use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, SeekFrom};
 
 use sha1::{Digest, Sha1};
@@ -27,10 +26,11 @@ pub struct NaomiLabel {
     pub version: Version,
     pub serial: [u8; 4],
     pub maker: Option<String>,
-    /// The title shown on a cabinet of each region.
-    pub titles: BTreeMap<Region, String>,
+    /// The title for each of the eight regions there is room for, in file
+    /// order. The source names the first five; games fill in the others too.
+    pub titles: [String; TITLES],
     pub date: Option<Date>,
-    /// The regions of cabinet this runs on.
+    /// The regions of cabinet this runs on. Empty when unreadable, as are the next two.
     pub regions: Vec<Region>,
     pub players: Vec<u8>,
     /// "horizontal", "vertical" or both.
@@ -44,6 +44,9 @@ pub struct AtomiswaveLabel {
     pub date: Option<Date>,
 }
 
+const TITLES: usize = 8;
+const TITLES_AT: usize = 0x30;
+const TITLE_LENGTH: usize = 0x20;
 const ATOMISWAVE_AT: u64 = 0xFF00;
 const ATOMISWAVE_MAGIC: &[u8] = b"SYSTEM_X_APP";
 const ATOMISWAVE_LENGTH: usize = 0x58;
@@ -84,14 +87,15 @@ fn naomi(header: &Header) -> Option<NaomiLabel> {
         version: header.version().ok()?,
         serial: header.serial().ok()?,
         maker: header.publisher().ok().filter(|maker| !maker.is_empty()),
-        titles: Region::ALL
-            .into_iter()
-            .filter_map(|region| Some((region, header.name(region).ok().filter(|title| !title.is_empty())?)))
-            .collect(),
+        titles: std::array::from_fn(|region| {
+            let title = &header.data()[TITLES_AT + region * TITLE_LENGTH..][..TITLE_LENGTH];
+            // A few odd letters must not hide a title that is otherwise known.
+            String::from_utf8_lossy(title).trim_matches([' ', '\0']).to_owned()
+        }),
         date: header.date().ok(),
-        regions: header.regions().ok()?,
-        players: header.players().ok()?,
-        orientations: header.orientations().ok()?,
+        regions: header.regions().unwrap_or_default(),
+        players: header.players().unwrap_or_default(),
+        orientations: header.orientations().unwrap_or_default(),
     })
 }
 

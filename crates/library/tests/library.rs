@@ -362,21 +362,28 @@ fn favorites_keep_their_order_and_remember_what_is_not_installed() {
 
 #[test]
 fn options_start_unlocked_and_are_kept() {
+    const PRO: GameKey = GameKey::Catalog(3);
     let booty = Booty::new(&[]);
     let library = booty.open();
-    assert_eq!(library.options(&ALPHA).unwrap(), Options { unlock: true, ..Default::default() });
+    assert_eq!(library.options(&PRO).unwrap(), Options { unlock: true, ..Default::default() });
     let mine = Options {
         unlock: false,
         free_play: true,
         mute_attract: false,
         settings: [("Damage".to_string(), "3".to_string())].into(),
     };
-    library.set_options(&ALPHA, &mine).unwrap();
+    library.set_options(&PRO, &mine).unwrap();
     drop(library);
     let library = booty.open();
-    assert_eq!(library.options(&ALPHA).unwrap(), mine);
+    assert_eq!(library.options(&PRO).unwrap(), mine);
+    // A game without an unlock never asks for one, and saving its options does not turn off one it may get.
+    assert_eq!(library.options(&ALPHA).unwrap(), Options::default());
+    library.set_options(&ALPHA, &Options { unlock: true, ..Default::default() }).unwrap();
+    assert_eq!(library.options(&ALPHA).unwrap(), Options::default());
+    library.set_options(&PRO, &Options { free_play: true, unlock: true, ..Default::default() }).unwrap();
+    assert!(library.options(&PRO).unwrap().unlock);
     library.set_setting("auto_unlock", "0").unwrap();
-    assert_eq!(library.options(&GameKey::Catalog(2)).unwrap(), Options::default());
+    assert!(!library.options(&PRO).unwrap().unlock);
     assert_eq!(library.setting("theme").unwrap(), None);
 }
 

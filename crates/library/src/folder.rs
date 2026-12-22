@@ -8,11 +8,10 @@ use crate::{
     owner::{Contents, FileFacts},
     reader::{Damage, ReadInside, ReadProblem},
 };
-use sha1::{Digest, Sha1};
 use std::{
     collections::HashMap,
     fs::{self, File, Metadata},
-    io::{self, Read},
+    io,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
@@ -127,17 +126,7 @@ pub(crate) fn read(file: &Found, reader: &dyn ReadInside) -> (FileFacts, bool) {
 
 pub(crate) fn fingerprint(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
-    let mut hash = Sha1::new();
-    let mut buffer = vec![0; 1 << 20];
-    loop {
-        match file.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(n) => hash.update(&buffer[..n]),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(booty_rom::sha1(&mut file)?.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// Which game a file is, whether or not it is damaged: a damaged file still belongs to a game when its filename is known.
