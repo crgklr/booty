@@ -1,0 +1,7 @@
+e426bc914a70c7a889f82ac0090a2bae3473ad7f362ed095e6047c12f3082a0e  ./libnaomi/build-recipe/Containerfile.libs
+cb1b2402d038526e77884600d90d1f3e5cbf475e5f887c7420112407b031260e  ./libnaomi/build-recipe/Containerfile.ref
+f3b7638874136260fb6657cfe9dcfa22dfe082eb15cc0175e76f27be5c321fb2  ./libnaomi/build-recipe/env.sh
+ccf9e763baa97bb1fe35fefd8c43f932be3a483eaa2456b4680624b0ddeafe98  ./libnaomi/build-recipe/newlib.patch
+bb874fa2fda782801b9a36058c5f1d85c8e39dcb860740dfda0e1280721b7922  ./libnaomi/libnaomi-c840eb8.bundle
+1e6942f6087e6ed0337c681177c45af6fef37c4ce30cfbf50421eaa066c6baa7  ./netboot/arcadeutils-0.1.11.tar.gz
+8d01099c34de90e63c50ea79ab0c0bf1fa69d0930a337b9246446f60bdaf3f99  ./netboot/netboot-7283a49.bundle

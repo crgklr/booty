@@ -1,0 +1,11 @@
+# The third-party libraries the original links with (its own 3rdparty makefiles
+# and versions), built against the original libnaomi.
+FROM localhost/libnaomi-ref:latest
+RUN apt-get update && apt-get install -y --no-install-recommends wget bzip2 pkgconf && rm -rf /var/lib/apt/lists/*
+COPY env.sh /opt/toolchains/naomi/env.sh
+ADD upstream.tar /src/
+RUN set -e; . /opt/toolchains/naomi/env.sh; cd /src; for i in 1 2; do \
+  for d in . message sprite sramfs tmpfs; do make -s -C libnaomi/$d; done; \
+  [ $i = 2 ] || { for l in zlib libbz2 libpng freetype littlefs; do make -C 3rdparty/$l -j4 install > /tmp/$l.log 2>&1 || { tail -40 /tmp/$l.log; exit 1; }; done; \
+  for d in . message sprite sramfs tmpfs; do make -s -C libnaomi/$d clean; done; }; done; \
+  make -j4 -C examples; make -C tests; mkdir /opt/reference; cp -r libnaomi/*.a libnaomi/*/*.a examples/*/*.bin tests/tests.bin /opt/reference/; cd /; rm -rf /src

@@ -1,6 +1,6 @@
 # Porting by hill climb
 
-Craig's rule: every port ends at 1:1 parity with its source, reached by a measured loop. This applies to `rom`, `netdimm` and libnaomi-rs.
+Craig's rule: every port ends at 1:1 parity with its source, reached by a measured loop. This applies to `rom` and `netdimm`. libnaomi is not ported: it stays in C, kept whole in `preserved/`.
 
 ## The judge
 The original code, run unmodified, is the only source of right answers. Never type an expected value by hand or take it from the Rust version.

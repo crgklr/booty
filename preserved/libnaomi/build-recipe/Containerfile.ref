@@ -1,0 +1,30 @@
+# Reference toolchain: exactly the versions and configure flags of the
+# original setup/Makefile (binutils 2.34, sh-elf GCC 9.4.0, newlib 4.1.0,
+# arm-eabi GCC 8.5.0). Only change: host GMP/MPFR/MPC from Debian, C++ host
+# code compiled as gnu++14 because GCC 9 predates today's host compiler.
+FROM docker.io/library/debian:trixie AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates xz-utils bzip2 texinfo flex bison gawk libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev python3 patch file
+WORKDIR /b
+ENV P=/opt/toolchains/naomi J=4 CFLAGS="-O2 -std=gnu11" CXXFLAGS="-O2 -std=gnu++14" MAKEINFO=true
+ENV SHF="--with-multilib-list=m4-single-only --with-endian=little --with-cpu=m4-single-only"
+RUN set -e; curl -fsSLO https://ftp.gnu.org/gnu/binutils/binutils-2.34.tar.xz; tar xf binutils-2.34.tar.xz; \
+  for t in sh-elf arm-eabi; do mkdir b-$t; (cd b-$t; ../binutils-2.34/configure --target=$t --prefix=$P/$t --disable-werror --disable-gdb --disable-nls >/dev/null; make -j$J MAKEINFO=true >/dev/null 2>&1 || make MAKEINFO=true; make install-strip MAKEINFO=true >/dev/null 2>&1); rm -rf b-$t; done; rm -rf binutils*
+ENV PATH=/opt/toolchains/naomi/sh-elf/bin:/opt/toolchains/naomi/arm-eabi/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN set -e; curl -fsSLO https://ftp.gnu.org/gnu/gcc/gcc-8.5.0/gcc-8.5.0.tar.xz; tar xf gcc-8.5.0.tar.xz; mkdir g; cd g; \
+  ../gcc-8.5.0/configure --target=arm-eabi --prefix=$P/arm-eabi --without-headers --with-newlib --enable-languages=c --enable-libssp=no --enable-tls=no --disable-nls --with-arch=armv4 --with-mode=arm --disable-multilib >/dev/null; \
+  (make -j$J > ../l 2>&1 || (tail -50 ../l; exit 1)); make install-strip >/dev/null 2>&1; cd ..; rm -rf g gcc-8*
+COPY newlib.patch /b/
+RUN set -e; curl -fsSLO https://ftp.gnu.org/gnu/gcc/gcc-9.4.0/gcc-9.4.0.tar.xz; tar xf gcc-9.4.0.tar.xz; mkdir g; cd g; \
+  ../gcc-9.4.0/configure --target=sh-elf --prefix=$P/sh-elf --without-headers --with-newlib --enable-languages=c --enable-libssp=no --enable-tls=no --disable-nls $SHF >/dev/null; \
+  (make -j$J > ../l 2>&1 || (tail -50 ../l; exit 1)); make install-strip >/dev/null 2>&1; cd ..; rm -rf g; \
+  curl -fsSLO https://sourceware.org/pub/newlib/newlib-4.1.0.tar.gz; tar xf newlib-4.1.0.tar.gz; patch -N -p0 < newlib.patch; mkdir n; cd n; \
+  env -u CFLAGS -u CXXFLAGS ../newlib-4.1.0/configure --target=sh-elf --prefix=$P/sh-elf $SHF >/dev/null; \
+  (make -j$J > ../l 2>&1 || (tail -50 ../l; exit 1)); make install >/dev/null 2>&1; cd ..; rm -rf n newlib-4.1.0; mkdir g; cd g; \
+  ../gcc-9.4.0/configure --target=sh-elf --prefix=$P/sh-elf --with-newlib --enable-libssp=no --enable-tls=no --enable-threads=posix --enable-languages=c,c++ --disable-nls $SHF >/dev/null; \
+  (make -j$J > ../l 2>&1 || (tail -50 ../l; exit 1)); make install-strip >/dev/null 2>&1; cd ..; rm -rf g gcc-9* l
+
+FROM docker.io/library/debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends make git curl ca-certificates python3 python3-venv python3-pil libgmp10 libmpfr6 libmpc3 libisl23 zlib1g qemu-user qemu-system-misc gcc libc6-dev universal-ctags patch xz-utils file && rm -rf /var/lib/apt/lists/*
+COPY --from=build /opt/toolchains/naomi /opt/toolchains/naomi
+RUN python3 -m venv --system-site-packages /opt/toolchains/naomi/tools/pyenv && /opt/toolchains/naomi/tools/pyenv/bin/pip install -q naomiutils netdimmutils
+ENV PATH=/opt/toolchains/naomi/sh-elf/bin:/opt/toolchains/naomi/arm-eabi/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
