@@ -1,0 +1,83 @@
+import { Theme, Face } from "../theme.slint";
+import { Words, Side } from "../parts/words.slint";
+
+export component Splash inherits Rectangle {
+    // The game art of this moment, already cut to the shape of the B.
+    in property <image> art;
+    in property <float> b-scale: 1;
+    in property <float> bite-scale: 1;
+    in property <float> bite-opacity: 1;
+    in property <float> line-opacity: 1;
+    // 0 while the splash holds; 1 once Home has covered it.
+    in property <float> leaving;
+    callback skip;
+
+    width: 1280px;
+    height: 800px;
+    background: Theme.splash-yellow;
+    clip: true;
+
+    Rectangle {
+        x: 335px;
+        y: 17px;
+        width: 610px;
+        height: 607px;
+        transform-scale-x: root.b-scale;
+        transform-scale-y: root.b-scale;
+        Image {
+            y: 53px;
+            source: @image-url("../../assets/b.png");
+            colorize: Theme.splash-pink;
+        }
+        Image {
+            y: 0px;
+            source: root.art;
+        }
+    }
+    Image {
+        x: 41px;
+        y: 37px;
+        // Home's own logo takes its place.
+        visible: root.leaving == 0;
+        source: @image-url("../../assets/wordmark.png");
+        colorize: Theme.splash-black;
+    }
+    // The words drop out of the way first, so Home never slides over them.
+    Rectangle {
+        y: 600px + 200px * min(1, root.leaving * 5);
+        height: 200px;
+        Words {
+            x: 640px;
+            // Scaling from the middle of the capitals keeps the slam in place.
+            transform-origin: { x: 0px, y: 122px * Theme.cap / 2 };
+            transform-scale-x: root.bite-scale;
+            transform-scale-y: root.bite-scale;
+            y: 622px + 122px * Theme.above-cap - 600px;
+            opacity: root.bite-opacity;
+            visible: root.bite-opacity > 0;
+            text: @tr("THE FIRST BITE");
+            face: Face.poster;
+            size: 122px;
+            side: Side.center;
+            color: Theme.splash-black;
+        }
+        Words {
+            x: 640px;
+            y: 747px + 29px * Theme.above-cap - 600px;
+            opacity: root.line-opacity;
+            visible: root.line-opacity > 0;
+            text: @tr("A NETBOOT LOADER FOR NAOMI ARCADE SYSTEMS BY CRAIG KELLER");
+            face: Face.label;
+            size: 29px;
+            side: Side.center;
+            color: Theme.splash-black;
+        }
+    }
+    TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.skip();
+            }
+        }
+    }
+}

@@ -1,0 +1,40 @@
+import { Theme } from "../theme.slint";
+
+// A flat block that does something. It turns white the moment a finger lands, like a hit in a fighting game,
+// and lets go in a tenth of a second. A white block turns black instead.
+export component Block inherits Rectangle {
+    in property <color> fill;
+    in property <color> text-color: Theme.white;
+    // For the words inside: readable on the block as it is now.
+    out property <color> now-color: root.lit > 0.5 ? (root.is-white ? Theme.white : Theme.ink) : root.text-color;
+    callback tapped;
+
+    property <bool> is-white: root.fill == Theme.white;
+    property <float> lit: touch.pressed && !touch.slid ? 1 : 0;
+    animate lit { duration: touch.pressed ? 0ms : 110ms; }
+
+    background: (root.is-white ? Theme.ink : Theme.white).mix(root.fill, root.lit);
+    clip: true;
+
+    touch := TouchArea {
+        // A finger that travels is swiping, and a swipe is never a tap.
+        property <bool> slid;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.slid = false;
+            }
+        }
+        moved => {
+            if (abs(self.mouse-x - self.pressed-x) > 14px || abs(self.mouse-y - self.pressed-y) > 14px) {
+                self.slid = true;
+            }
+        }
+        clicked => {
+            if (!self.slid) {
+                root.tapped();
+            }
+        }
+    }
+
+    @children
+}

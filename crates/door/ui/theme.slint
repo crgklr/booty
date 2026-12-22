@@ -1,0 +1,39 @@
+// Every color, typeface and measure the screens share.
+
+import "../assets/fonts/BootyPoster.ttf";
+import "../assets/fonts/BootySecond.ttf";
+import "../assets/fonts/BootyLabel.ttf";
+import "../assets/fonts/BootyBody.ttf";
+
+// Cuts of Archivo. Poster: names and headings. Second: the second line of a spine.
+// Label: words on blocks. Body: facts and sentences.
+@rust-attr(derive(Eq, Hash))
+export enum Face { poster, second, label, body }
+
+export global Theme {
+    out property <color> ink: #141014;
+    out property <color> white: #ffffff;
+    out property <color> peach: #fa9c94;
+    out property <color> pink: #e833a2;
+    out property <color> charcoal: #3a363a;
+    out property <color> splash-yellow: #ffc917;
+    out property <color> splash-pink: #e3127e;
+    out property <color> splash-black: #000000;
+
+    // Text keeps this far from the edge of its block.
+    out property <length> margin: 24px;
+    // Height of a capital letter, per unit of type size, and the space above it in a line of text.
+    out property <float> cap: 0.688;
+    out property <float> above-cap: 0.19;
+    out property <length> body-size: 28px;
+
+    pure public function family(face: Face) -> string {
+        face == Face.poster ? "Booty Poster" : face == Face.second ? "Booty Second" : face == Face.label ? "Booty Label" : "Booty Body"
+    }
+}
+
+// Lettering measured by its ink, per unit of type size.
+export global Ink {
+    pure callback width(text: string, face: Face) -> float;
+    pure callback left(text: string, face: Face) -> float;
+}
