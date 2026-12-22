@@ -1,0 +1,43 @@
+//! The seam to `crates/rom`: what the library needs to know about the inside of a file, and nothing more.
+
+use booty_proto::System;
+use serde::{Deserialize, Serialize};
+use std::{io, path::Path};
+
+/// Reads what a game file says about itself. Called on the scan thread, once per new or changed file.
+pub trait ReadInside: Send + Sync {
+    fn read(&self, path: &Path) -> Result<Inside, ReadProblem>;
+}
+
+/// A file that is sound but says nothing is `Inside::default()`, not a problem: its filename may still be known.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Inside {
+    /// Titles in the order to trust them, as written in the file: the one at the front, then the original game's in a conversion.
+    pub titles: Vec<String>,
+    /// The system the file is made for, when it says so. Used only for games the catalog does not know.
+    pub system: Option<System>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReadProblem {
+    /// The file itself is bad. Remembered until the file changes.
+    #[error(transparent)]
+    Damaged(#[from] Damage),
+    /// The card or the system failed. Tried again at the next scan.
+    #[error("the file could not be read: {0}")]
+    Io(#[from] io::Error),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "snake_case")]
+pub enum Damage {
+    #[error("the file is empty")]
+    Empty,
+    #[error("the file is cut short")]
+    CutShort,
+    #[error("the file could not be read")]
+    Unreadable,
+    /// The text is for the log, never for the screen.
+    #[error("{0}")]
+    Other(String),
+}
