@@ -83,7 +83,7 @@ fn open_library() -> std::io::Result<Store> {
     #[cfg(not(feature = "dev"))]
     let store = Store::open(
         || Ok(booty_library::Library::open(booty_library::Places::from_env())?),
-        Arc::new(booty_library::PlainReader),
+        Arc::new(booty_library::RomReader),
         ready,
     );
     store
@@ -607,8 +607,11 @@ fn plain_look(title: String) -> Look {
 
 /// What a second line under a title says: the rest of the title, and which version this is.
 fn rest_of_title(page: &GamePage) -> String {
-    let parts = [page.game.rest_of_title.as_str(), page.version.as_deref().unwrap_or_default()];
-    parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
+    let (rest, version) = (page.game.rest_of_title.as_str(), page.version.as_deref().unwrap_or_default());
+    // Some titles already say which version they are, "(512 MB)" for one.
+    let rest = if rest.contains(version) { rest.trim_matches(['(', ')']) } else { rest };
+    let version = if rest.contains(version) { "" } else { version };
+    [rest, version].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 fn color(c: booty_library::Color) -> slint::Color {

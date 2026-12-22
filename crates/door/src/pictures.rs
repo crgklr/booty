@@ -74,7 +74,8 @@ impl Cut {
         let (w, h) = (room, room / ratio);
         let x = left * width + (part_width * width - w) / 2.0;
         let y = top * height + (part_height * height - h) / 2.0;
-        [x.clamp(0.0, width - w), y.clamp(0.0, height - h), w, h]
+        // Rounding can leave a hair less than nothing beside a part as wide as its picture.
+        [x.clamp(0.0, (width - w).max(0.0)), y.clamp(0.0, (height - h).max(0.0)), w, h]
     }
 }
 
@@ -262,6 +263,17 @@ mod tests {
 
     fn cut(part: Crop, width: u32, height: u32) -> Cut {
         Cut::new(Source::Arcade, part, width, height)
+    }
+
+    #[test]
+    fn a_picture_of_any_size_can_fill_any_space() {
+        for (width, height) in (1..400).flat_map(|w| [(w, 7 * w % 391 + 1), (w, w), (w * 3, w * 4)]) {
+            for (w, h) in [(250, 333), (640, 600), (60, 400), (1067, 800), (1, 1)] {
+                let [x, y, wide, tall] = cut(WHOLE, w, h).area(f64::from(width), f64::from(height));
+                assert!(x >= 0.0 && y >= 0.0 && wide > 0.0 && tall > 0.0);
+                assert!(x + wide <= f64::from(width) + 1e-6 && y + tall <= f64::from(height) + 1e-6);
+            }
+        }
     }
 
     #[test]

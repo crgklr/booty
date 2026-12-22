@@ -279,8 +279,11 @@ impl App {
         let view = door.global::<ReplaceView>();
         view.set_old(self.look_of(&old));
         view.set_new(self.look_of(&new));
-        view.set_old_art(self.sent_still(&old, 640, 600));
-        view.set_new_art(self.sent_still(&new, 640, 600));
+        let main = |game| self.stock.find_sent(game).map(|n| self.stock.games[n].game.main_title.as_str());
+        let name = main(&new).filter(|name| Some(*name) != main(&old)).unwrap_or(&new.title);
+        view.set_name(name.into());
+        view.set_old_art(self.sent_poster(&old, 640, 600));
+        view.set_new_art(self.sent_poster(&new, 640, 600));
     }
 
     pub(super) fn sent_still(&mut self, game: &booty_proto::Game, width: u32, height: u32) -> slint::Image {

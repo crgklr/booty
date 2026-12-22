@@ -353,7 +353,7 @@ impl App {
         self.first_frame(n, width, height)
     }
 
-    fn sent_poster(&mut self, game: &Game, width: u32, height: u32) -> slint::Image {
+    pub(super) fn sent_poster(&mut self, game: &Game, width: u32, height: u32) -> slint::Image {
         let n = self.stock.find_sent(game).unwrap_or(usize::MAX);
         self.poster(n, width, height)
     }

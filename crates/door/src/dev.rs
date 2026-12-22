@@ -16,7 +16,7 @@ compile_error!("the `dev` feature must never be in a release build");
 
 use crate::cabinet::{Heard, Service};
 use anyhow::{Context, anyhow};
-use booty_library::{GameKey, Inside, Library, Places, PlainReader, ReadInside, ReadProblem};
+use booty_library::{GameKey, Inside, Library, Places, ReadInside, ReadProblem, RomReader};
 use booty_proto::{Cabinet, Game, Now, PowerOn, Problem, Request, State, System};
 use std::{
     env, fs,
@@ -68,7 +68,7 @@ pub fn library() -> anyhow::Result<Library> {
 }
 
 pub fn reader() -> Arc<dyn ReadInside> {
-    if is_big() { Arc::new(NameOnly) } else { Arc::new(PlainReader) }
+    if is_big() { Arc::new(NameOnly) } else { Arc::new(RomReader) }
 }
 
 fn which() -> String {

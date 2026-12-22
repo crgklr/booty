@@ -19,7 +19,7 @@ export struct Row {
 }
 export struct Letter { label: string }
 export struct SideBlock { label: string, count: int, fill: color, text-color: color }
-export struct KindTile { name: string, count: int, fill: color, text-color: color, still: image }
+export struct KindTile { x: length, y: length, width: length, height: length, name: string, count: int, fill: color, text-color: color, still: image }
 
 export global ListView {
     // One system's games, or everything.
@@ -207,26 +207,26 @@ export component List inherits Rectangle {
         background: Theme.ink;
         TouchArea { }
         for tile[n] in ListView.kinds: Block {
-            property <length> top: round(floor(n / 3) * 800 / 3) * 1px;
-            x: mod(n, 3) * 360px;
-            y: self.top;
-            width: 360px;
-            height: round((floor(n / 3) + 1) * 800 / 3) * 1px - self.top;
+            property <length> picture: tile.height - 87px;
+            x: tile.x;
+            y: tile.y;
+            width: tile.width;
+            height: tile.height;
             fill: tile.fill;
             text-color: tile.text-color;
             tapped => { ListView.pick-kind(n); }
-            Image { x: 0px; y: 0px; width: 360px; height: 180px; source: tile.still; }
+            Image { x: 0px; y: 0px; width: tile.width; height: parent.picture; source: tile.still; }
             Words {
                 x: Theme.margin;
-                y: 180px + (parent.height - 180px) / 2 - self.size * Theme.cap / 2;
+                y: parent.picture + 87px / 2 - self.size * Theme.cap / 2;
                 text: tile.name;
                 face: Face.label;
                 size: min(36px, 250px / max(0.1, Ink.width(tile.name, Face.label)));
                 color: parent.now-color;
             }
             Words {
-                x: 336px;
-                y: 180px + (parent.height - 180px) / 2 - self.size * Theme.cap / 2;
+                x: tile.width - Theme.margin;
+                y: parent.picture + 87px / 2 - self.size * Theme.cap / 2;
                 text: tile.count;
                 face: Face.label;
                 size: 36px;

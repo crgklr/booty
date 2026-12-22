@@ -239,7 +239,7 @@ component Trouble inherits Rectangle {
         y: 600px;
         width: 380px;
         height: 200px;
-        text: root.actions[0].text;
+        text: root.actions[0].text.to-uppercase();
         fill: root.look.accent;
         text-color: root.look.accent-text;
         tapped => { CabinetView.act(root.actions[0].act); }

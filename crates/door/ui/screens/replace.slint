@@ -6,6 +6,8 @@ import { BigButton } from "../parts/block.slint";
 export global ReplaceView {
     in property <Look> old;
     in property <Look> new;
+    // The new game's name, without its second line where that is not needed to tell the two apart.
+    in property <string> name;
     in property <image> old-art;
     in property <image> new-art;
     callback keep;
@@ -15,7 +17,7 @@ export global ReplaceView {
 // A new challenger: the two games slide in from both sides and VS lands between them.
 export component Replace inherits Rectangle {
     property <float> away: Stage.away-of(Kind.replace);
-    property <string> play: @tr("PLAY {}", ReplaceView.new.title.to-uppercase());
+    property <string> play: @tr("PLAY {}", ReplaceView.name.to-uppercase());
     // Both answers are set in the size the longer one needs.
     property <length> most: min(92px, 592px / max(0.1, Ink.width(root.play, Face.poster)) * Theme.cap);
     width: 1280px;
@@ -34,6 +36,7 @@ export component Replace inherits Rectangle {
             text: @tr("KEEP PLAYING");
             more: ReplaceView.old.title;
             most: root.most;
+            gap: 42px;
             fill: ReplaceView.old.field;
             text-color: ReplaceView.old.text-color;
             tapped => { ReplaceView.keep(); }
@@ -51,6 +54,7 @@ export component Replace inherits Rectangle {
             text: root.play;
             more: @tr("This ends {}.", ReplaceView.old.title);
             most: root.most;
+            gap: 42px;
             fill: ReplaceView.new.accent;
             text-color: ReplaceView.new.accent-text;
             tapped => { ReplaceView.play(); }

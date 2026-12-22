@@ -67,8 +67,9 @@ export component BigButton inherits Block {
     in property <string> more;
     in property <Face> face: Face.poster;
     in property <length> most: 92px;
+    in property <length> gap: 24px;
     property <length> size: min(root.most / Theme.cap, (root.width - 2 * Theme.margin) / max(0.1, Ink.width(root.text, root.face)));
-    property <length> tall: root.size * Theme.cap + (root.more == "" ? 0px : 24px + Theme.body-size * Theme.cap);
+    property <length> tall: root.size * Theme.cap + (root.more == "" ? 0px : root.gap + Theme.body-size * Theme.cap);
     Words {
         x: root.more == "" ? root.width / 2 : Theme.margin;
         y: (root.height - root.tall) / 2;
@@ -80,7 +81,7 @@ export component BigButton inherits Block {
     }
     if root.more != "": Words {
         x: Theme.margin;
-        y: (root.height - root.tall) / 2 + root.size * Theme.cap + 24px;
+        y: (root.height - root.tall) / 2 + root.size * Theme.cap + root.gap;
         text: root.more;
         color: root.now-color;
     }

@@ -201,7 +201,9 @@ impl App {
 
     fn show_kinds(&mut self, view: &ListView<'_>, say: &Say<'_>, system: Option<System>) {
         let mut tiles = Vec::new();
-        for (n, (kind, count)) in self.list.kinds.clone().into_iter().take(KINDS.len()).enumerate() {
+        let kinds = self.list.kinds.clone();
+        let places = tiled(kinds.len().min(KINDS.len()));
+        for (n, ((kind, count), [x, y, width, height])) in kinds.into_iter().zip(places).enumerate() {
             let games = self.stock.members(&Filter { system, genre: Some(kind.clone()), ..Filter::default() });
             let shown = games
                 .iter()
@@ -211,11 +213,15 @@ impl App {
             let (fill, light) = KINDS[n];
             let words = if light { 0xffffff } else { 0x141014 };
             tiles.push(KindTile {
+                x: x as f32,
+                y: y as f32,
+                width: width as f32,
+                height: height as f32,
                 name: say.invoke_kind(kind.as_str().into()),
                 count: count as i32,
                 fill: slint::Color::from_argb_encoded(0xff00_0000 | fill),
                 text_color: slint::Color::from_argb_encoded(0xff00_0000 | words),
-                still: shown.map(|n| self.gameplay(n, 360, 180)).unwrap_or_default(),
+                still: shown.map(|n| self.gameplay(n, width, height - 87)).unwrap_or_default(),
             });
         }
         put(&view.get_kinds(), tiles, |m| view.set_kinds(m));
@@ -271,3 +277,34 @@ const KINDS: [(u32, bool); 9] = [
     (0x4b2bc8, true),
     (0xff8a3c, false),
 ];
+
+/// Places for so many kinds, up to three in a row, that leave no hole: left, top, width and height.
+fn tiled(count: usize) -> Vec<[u32; 4]> {
+    let share = |whole: usize, parts: usize, n: usize| whole * n / parts;
+    let rows = count.div_ceil(3);
+    let row = |r: usize| {
+        let (top, bottom) = (share(800, rows, r), share(800, rows, r + 1));
+        let columns = share(count, rows, r + 1) - share(count, rows, r);
+        (0..columns).map(move |c| {
+            let (left, right) = (share(1080, columns, c), share(1080, columns, c + 1));
+            [left, top, right - left, bottom - top].map(|v| v as u32)
+        })
+    };
+    (0..rows).flat_map(row).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kinds_fill_the_screen_whatever_their_number() {
+        assert!(tiled(0).is_empty());
+        for count in 1..=KINDS.len() {
+            let places = tiled(count);
+            assert_eq!(places.len(), count);
+            assert_eq!(places.iter().map(|[.., w, h]| w * h).sum::<u32>(), 1080 * 800);
+            assert!(places.iter().all(|[x, y, w, h]| x + w <= 1080 && y + h <= 800 && *w >= 360 && *h >= 266));
+        }
+    }
+}
