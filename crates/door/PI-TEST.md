@@ -10,11 +10,21 @@ Nothing here has run on a Pi yet. Everything measured so far was drawn by a lapt
 - Two builds: a release, and one with `--profile look --features dev`, which can jump to a screen and stand in for a cabinet. Never leave the second one on the card.
 - `SLINT_BACKEND=linuxkms-noseat`. For a screen mounted upside down, `SLINT_KMS_ROTATION=180`; also check that a finger still lands where it touches.
 
-`BOOTY_FPS=1` puts the frame counter on screen and in the log, once a second:
+`BOOTY_FPS=1` puts the frame counter on screen once a second:
 
-    60 frames, gap 16 / 17 / 33 ms, draw 4.0 / 6.1 / 9.8 ms, clip 30
+    60 frames, gap 16 / 17 / 33 ms, draw 4 / 6 / 10 ms, clip 30
 
 `gap` is the time between frames, for half of them, for 95 in 100, and the worst. `draw` is our own part of it. `clip` is the clip's pictures per second. With nothing moving but a clip, 30 frames a second is right: the door draws only when something changes.
+
+The log gets one line for each move and each stay on a screen (every 10 seconds of a long one):
+
+    frames: Shelf moving for 0.9 s, 41 frames, gap 22 / 34 / 96 ms, draw 9 / 21 / 80 ms, clip 24 a second, touch drawn within 61 ms; slowest 96 ms (door 1, draw 80: 2 pictures, a clip began)
+
+`touch drawn within` is the longest a finger waited, from the moment the door heard of it. The slowest frames say how long the door's own code took, how long drawing took, and what else happened: pictures that arrived, a screen that opened, a clip asked for or begun. A slow frame where `door` and `draw` are both small was waiting for the graphics chip.
+
+Still blocks are drawn once and kept as pictures. To see what that is worth on the Pi, do the same moves in the development build with and without `BOOTY_DEV_PLAIN=1`, which draws everything anew, and compare the two sets of lines.
+
+The start is always in the log, with or without the counter, one line for each step (`start: …`): how long after the program began, how much of that its threads were working, and how much came from the card.
 
 ## 1. One clip
 
