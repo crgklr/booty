@@ -40,6 +40,7 @@ struct Playing {
     at: usize,
     /// When to give up on the hardware decoder. Cleared once it works.
     deadline: Option<Instant>,
+    started: bool,
 }
 
 impl Drop for Playing {
@@ -109,7 +110,7 @@ impl Worker {
         });
         // Paused first: the first picture is the one at the clip's start, and only a seek gets there.
         let failed = pipeline.children().is_empty() || pipeline.set_state(gst::State::Paused).is_err();
-        self.playing = Some(Playing { pipeline, playlist, at, deadline });
+        self.playing = Some(Playing { pipeline, playlist, at, deadline, started: false });
         if failed {
             self.give_up("it cannot be played");
         }
@@ -141,19 +142,19 @@ impl Worker {
         use gst::MessageView;
         let Some(playing) = &mut self.playing else { return };
         match message.view() {
-            MessageView::AsyncDone(_) if playing.pipeline.current_state() == gst::State::Paused => {
-                playing.deadline = None;
-                // Segment seeks let a clip start again without emptying the decoder, so the loop has no gap.
-                self.rewind(gst::SeekFlags::FLUSH);
+            // Every seek ends in one of these too, and only the first starts the clip.
+            MessageView::AsyncDone(_) if !playing.started => {
+                (playing.started, playing.deadline) = (true, None);
+                self.rewind();
                 if let Some(playing) = &self.playing
                     && let Err(e) = playing.pipeline.set_state(gst::State::Playing)
                 {
                     log::warn!("a clip did not start: {e}");
                 }
             }
-            MessageView::SegmentDone(_) | MessageView::Eos(_) => {
+            MessageView::Eos(_) => {
                 if playing.playlist.clips.len() == 1 {
-                    self.rewind(gst::SeekFlags::empty());
+                    self.rewind();
                 } else {
                     let (playlist, next) = (playing.playlist.clone(), (playing.at + 1) % playing.playlist.clips.len());
                     self.begin(playlist, next);
@@ -166,13 +167,16 @@ impl Worker {
         }
     }
 
-    fn rewind(&self, extra: gst::SeekFlags) {
+    /// Goes to the clip's start. It empties the decoder, which then has one keyframe to decode, and the last picture
+    /// stays on screen meanwhile. (Segment seeks, made for loops, freeze: the decoder answers "the end" to pictures
+    /// past the clip's end, and the queue before it goes on believing that.)
+    fn rewind(&self) {
         let Some(playing) = &self.playing else { return };
         let clip = &playing.playlist.clips[playing.at];
         let time = |at: Duration| gst::ClockTime::try_from(at).unwrap_or_default();
         let (start, end) = (time(clip.start), time(clip.end));
         // The start is a keyframe, so landing on it exactly costs nothing.
-        let flags = gst::SeekFlags::SEGMENT | gst::SeekFlags::ACCURATE | extra;
+        let flags = gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE;
         if let Err(e) = playing.pipeline.seek(1.0, flags, gst::SeekType::Set, start, gst::SeekType::Set, end) {
             log::warn!("a clip did not loop: {e}");
         }
@@ -248,8 +252,8 @@ impl Worker {
             if let Some(shared) = &shared {
                 shared.answer(message);
             }
-            use gst::MessageView::{AsyncDone, Eos, Error, SegmentDone};
-            if matches!(message.view(), AsyncDone(_) | Eos(_) | Error(_) | SegmentDone(_)) {
+            use gst::MessageView::{AsyncDone, Eos, Error};
+            if matches!(message.view(), AsyncDone(_) | Eos(_) | Error(_)) {
                 let _ = orders.send(Order::Heard(count, message.clone()));
             }
             gst::BusSyncReply::Drop
