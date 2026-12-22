@@ -7,6 +7,9 @@ import { Booty, Button, BigButton, Block } from "../parts/block.slint";
 // times that size. Nothing is ever drawn on top of him.
 export component Geese inherits Rectangle {
     in property <[string]> lines;
+    // What he says, at the bottom.
+    in property <[string]> says;
+    in property <length> says-room: 300px;
     // How far the screen is from its place. He comes in behind the words and catches up with them.
     in property <float> away;
     width: 900px;
@@ -25,7 +28,7 @@ export component Geese inherits Rectangle {
         background: Theme.yellow;
         cache-rendering-hint: Keep.pictures;
         Poster { x: Theme.margin; y: 40px; lines: root.lines; room: 450px; gap: 28px; }
-        Poster { x: Theme.margin; y: 672px; lines: [@tr("SOMETHING"), @tr("ISN’T RIGHT")]; room: 300px; gap: 16px; }
+        Poster { x: Theme.margin; y: 776px + self.gap - self.tall; lines: root.says; room: root.says-room; gap: 16px; }
     }
     for picture[n] in [@image-url("../../assets/geese/1.png"), @image-url("../../assets/geese/2.png")]: Image {
         x: 394px + 500px * root.away;
@@ -48,7 +51,14 @@ export component NoGames inherits Rectangle {
     height: 800px;
     background: Theme.ink;
     TouchArea { }
-    Geese { x: 0px; y: 0px; lines: [@tr("NO"), @tr("GAMES")]; away: root.away; }
+    Geese {
+        x: 0px;
+        y: 0px;
+        lines: [@tr("NO"), @tr("GAMES")];
+        says: [@tr("ARE YOU THAT"), @tr("SCARED TO FIGHT?")];
+        says-room: 384px;
+        away: root.away;
+    }
     Booty { x: 900px; y: 0px; width: 190px; height: 200px; enabled: false; }
     Button {
         x: 1090px;
