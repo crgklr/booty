@@ -69,7 +69,9 @@ fn catalog(path: &Path) {
            (1,1,'cover','media/igdb/cover.jpg','igdb','a',300,400,NULL,0,1),(2,1,'screenshot','media/igdb/second.jpg','igdb','b',640,480,NULL,0,0),
            (3,1,'screenshot','media/igdb/first.jpg','igdb','c',640,480,NULL,1,1),(4,1,'gameplay','media/screenscraper/1.mp4','screenscraper','1',640,480,30.5,0,1),
            (5,1,'logo','media/screenscraper/gone.png','screenscraper','1',9,9,NULL,0,1);
-         INSERT INTO crops VALUES(1,'foot',1,0.25,0,0.75,1,'rule');",
+         INSERT INTO crops VALUES(1,'foot',1,0.25,0,0.75,1,'rule');
+         INSERT INTO clips VALUES(4,1500,29000,'rule','media/posters/one.jpg',640,480);
+         INSERT INTO splash VALUES(1,5,1,0,0,1,1,'hand'),(2,1,3,0,0,1,1,'hand'),(3,1,5,0,0,1,1,'rule'),(4,1,1,0,0.25,1,0.75,'rule'),(5,4,1,0,0,1,1,'rule');",
         TWO.len()
     ))
     .unwrap();
@@ -83,10 +85,10 @@ impl Booty {
     fn new(files: &[(&str, &str)]) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let booty = Self { dir };
-        for folder in ["games", "media/igdb", "media/screenscraper", "data"] {
+        for folder in ["games", "media/igdb", "media/screenscraper", "media/posters", "data"] {
             fs::create_dir_all(booty.at(folder)).unwrap();
         }
-        for file in ["igdb/cover.jpg", "igdb/first.jpg", "igdb/second.jpg", "screenscraper/1.mp4"] {
+        for file in ["igdb/cover.jpg", "igdb/first.jpg", "igdb/second.jpg", "screenscraper/1.mp4", "posters/one.jpg"] {
             fs::write(booty.at("media").join(file), "x").unwrap();
         }
         catalog(&booty.at("booty.db"));
@@ -167,7 +169,10 @@ fn a_page_has_everything_and_missing_media_is_none() {
     assert_eq!(page.description.as_deref(), Some("About Alpha"));
     assert_eq!(page.game.screen, Some(Screen::Vertical));
     assert_eq!(page.game.colors.field, Color::new(1, 2, 3));
-    assert_eq!(page.game.clip.unwrap().seconds, 30.5);
+    let clip = page.game.clip.unwrap();
+    assert_eq!((clip.seconds, clip.start.as_millis(), clip.end.as_millis()), (30.5, 1500, 29000));
+    assert_eq!(clip.poster.unwrap().path, booty.at("media/posters/one.jpg"));
+    assert!(page.game.still.unwrap().path.ends_with("first.jpg"), "the main screenshot");
     let foot = page.game.foot.unwrap();
     assert_eq!((foot.crop, foot.image.width), (Crop { left: 0.25, top: 0.0, right: 0.75, bottom: 1.0 }, 300));
     assert_eq!(page.game.cover, None);
@@ -176,6 +181,30 @@ fn a_page_has_everything_and_missing_media_is_none() {
     library.scan(&Lines::default(), |_| {}).unwrap();
     let page = library.page(&ALPHA).unwrap().unwrap();
     assert_eq!((page.game.clip, page.game.foot, page.gallery.len()), (None, None, 0));
+}
+
+#[test]
+fn a_clip_without_its_poster_still_plays() {
+    let booty = Booty::new(&[("a.bin", "ALPHA")]);
+    fs::remove_file(booty.at("media/posters/one.jpg")).unwrap();
+    let (library, _) = booty.scanned();
+    let clip = library.page(&ALPHA).unwrap().unwrap().game.clip.unwrap();
+    assert_eq!((clip.poster, clip.start.as_millis()), (None, 1500));
+}
+
+#[test]
+fn the_splash_shows_installed_games_once_each_picture_in_order() {
+    let booty = Booty::new(&[("a.bin", "ALPHA"), ("b.bin", "BETA")]);
+    let library = booty.open();
+    assert_eq!(library.splash(9), []);
+    library.scan(&Lines::default(), |_| {}).unwrap();
+    let names = |most| -> Vec<_> {
+        library.splash(most).iter().map(|p| p.image.path.file_name().unwrap().to_owned()).collect()
+    };
+    // 1945 is not installed, one file is gone, and The Beta shares Alpha's picture.
+    assert_eq!(names(9), ["first.jpg", "cover.jpg"]);
+    assert_eq!(names(1), ["first.jpg"]);
+    assert_eq!(library.splash(9)[1].crop, Crop { left: 0.0, top: 0.25, right: 1.0, bottom: 0.75 });
 }
 
 #[test]

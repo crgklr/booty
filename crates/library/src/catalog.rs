@@ -5,10 +5,14 @@ use crate::{
     model::{Color, Colors, Crop, Need, Needs, Region, Screen},
 };
 use booty_proto::System;
-use rusqlite::{Connection, OpenFlags, Row, types::Type};
+use rusqlite::{
+    Connection, OpenFlags, Row,
+    types::{Type, ValueRef},
+};
 use std::{
     collections::HashMap,
     path::{Component, Path, PathBuf},
+    time::Duration,
 };
 
 const VERSION: i64 = 3;
@@ -26,6 +30,8 @@ pub(crate) struct Catalog {
     pub systems: Vec<SystemEntry>,
     pub games: HashMap<i64, Entry>,
     pub matcher: Matcher,
+    /// Best first.
+    pub splash: Vec<SplashEntry>,
 }
 
 #[derive(Debug)]
@@ -86,6 +92,24 @@ pub(crate) struct Media {
     pub width: u32,
     pub height: u32,
     pub seconds: Option<f32>,
+    /// Of a gameplay clip that was measured.
+    pub part: Option<ClipPart>,
+}
+
+#[derive(Debug)]
+pub(crate) struct ClipPart {
+    pub start: Duration,
+    pub end: Duration,
+    pub poster: (PathBuf, u32, u32),
+}
+
+#[derive(Debug)]
+pub(crate) struct SplashEntry {
+    pub game: i64,
+    pub path: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    pub crop: Crop,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,7 +140,7 @@ impl Catalog {
         media(&db, &mut games)?;
         crops(&db, &mut games)?;
         let matcher = matcher(&db, &games)?;
-        Ok(Self { systems: systems(&db)?, games, matcher })
+        Ok(Self { systems: systems(&db)?, games, matcher, splash: splash(&db)? })
     }
 
     pub fn system(&self, system: System) -> Option<&SystemEntry> {
@@ -221,7 +245,9 @@ fn needs(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<(
 
 fn media(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<()> {
     let mut query = db.prepare(
-        "SELECT game_id, kind, path, width, height, seconds FROM media WHERE path IS NOT NULL ORDER BY game_id, is_primary DESC, position",
+        "SELECT m.game_id, m.kind, m.path, m.width, m.height, m.seconds, c.start_ms, c.end_ms, c.poster_path, c.poster_width, c.poster_height
+         FROM media m LEFT JOIN clips c ON c.media_id=m.id
+         WHERE m.path IS NOT NULL ORDER BY m.game_id, m.is_primary DESC, m.position",
     )?;
     let mut rows = query.query([])?;
     while let Some(r) = rows.next()? {
@@ -231,12 +257,37 @@ fn media(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<(
             width: r.get(3)?,
             height: r.get(4)?,
             seconds: r.get(5)?,
+            part: if r.get_ref(6)? == ValueRef::Null { None } else { Some(clip_part(r)?) },
         };
         if let Some(game) = games.get_mut(&r.get(0)?) {
             game.media.push(media);
         }
     }
     Ok(())
+}
+
+/// Columns 6 to 10 of the media query.
+fn clip_part(r: &Row) -> rusqlite::Result<ClipPart> {
+    let time = |column| -> rusqlite::Result<_> { Ok(Duration::from_millis(u64::from(r.get::<_, u32>(column)?))) };
+    let poster = inside_media(&r.get::<_, String>(8)?).map_err(|_| bad(8, "path"))?;
+    Ok(ClipPart { start: time(6)?, end: time(7)?, poster: (poster, r.get(9)?, r.get(10)?) })
+}
+
+fn splash(db: &Connection) -> rusqlite::Result<Vec<SplashEntry>> {
+    let mut query = db.prepare(
+        "SELECT s.game_id, m.path, m.width, m.height, s.x0, s.y0, s.x1, s.y1 FROM splash s JOIN media m ON m.id=s.media_id
+         ORDER BY s.rank",
+    )?;
+    let rows = query.query_map([], |r| {
+        Ok(SplashEntry {
+            game: r.get(0)?,
+            path: inside_media(&r.get::<_, String>(1)?).map_err(|_| bad(1, "path"))?,
+            width: r.get(2)?,
+            height: r.get(3)?,
+            crop: crop(r, 4)?,
+        })
+    })?;
+    rows.collect()
 }
 
 fn crops(db: &Connection, games: &mut HashMap<i64, Entry>) -> rusqlite::Result<()> {

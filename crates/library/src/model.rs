@@ -2,7 +2,7 @@
 
 use crate::{matching::MatchedBy, reader::Damage};
 use booty_proto::{Options, System};
-use std::{fmt, path::PathBuf};
+use std::{fmt, path::PathBuf, time::Duration};
 
 /// Names a game for good, in the owner's data too. A file the catalog does not know goes by its filename.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -99,7 +99,14 @@ pub struct Clip {
     pub path: PathBuf,
     pub width: u32,
     pub height: u32,
+    /// The whole file, with its fades.
     pub seconds: f32,
+    /// On screen at this moment: a full picture, and a keyframe, so jumping here is cheap.
+    pub start: Duration,
+    /// The last full picture before the closing fade.
+    pub end: Duration,
+    /// The frame at `start`. Show it until the video runs and nothing changes on screen.
+    pub poster: Option<Image>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,6 +137,8 @@ pub struct Game {
     pub square: Option<Picture>,
     /// 3 wide by 4 high.
     pub cover: Option<Picture>,
+    /// The game being played, for where no clip runs. Hand-picked where the design chose one.
+    pub still: Option<Image>,
     pub clip: Option<Clip>,
     pub favorite: bool,
     /// Every file of this game is damaged, so it cannot be sent.
