@@ -47,6 +47,8 @@ export component Door inherits Window {
 
     in property <bool> splash-shown: true;
     in property <SplashMoment> splash;
+    // Home is drawn behind the splash for its last second, so that nothing is left to prepare when it slides in.
+    in property <bool> home-behind;
     callback skip-splash;
 
     in property <[SystemFace]> systems;
@@ -128,7 +130,7 @@ export component Door inherits Window {
         skip => { root.skip-splash(); }
     }
     // From the bottom up, in the order of `height` in src/nav.rs.
-    if Stage.shows(Kind.home): Home {
+    if Stage.shows(Kind.home) || root.home-behind: Home {
         systems: root.systems;
         places: root.system-places;
         closed-width: root.closed-width;
@@ -146,6 +148,14 @@ export component Door inherits Window {
         favorites-tapped => { root.favorites-tapped(); }
         settings-tapped => { root.settings-tapped(); }
         strip-tapped => { root.strip-tapped(); }
+    }
+    if root.home-behind: Splash {
+        art: root.splash.art;
+        b-scale: root.splash.b-scale;
+        bite-scale: root.splash.bite-scale;
+        bite-opacity: root.splash.bite-opacity;
+        line-opacity: root.splash.line-opacity;
+        skip => { root.skip-splash(); }
     }
     if Stage.shows(Kind.setup): Setup { }
     if Stage.shows(Kind.no-games): NoGames {

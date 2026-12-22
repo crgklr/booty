@@ -7,6 +7,9 @@ use std::time::Instant;
 /// The splash starts without the games' art if it is not ready by now.
 const ART_PATIENCE: Duration = Duration::from_millis(600);
 
+/// How long before the splash ends Home is drawn behind it.
+const HEAD_START: Duration = Duration::from_secs(1);
+
 #[derive(Default)]
 pub struct Show {
     began: Option<Instant>,
@@ -63,9 +66,14 @@ impl App {
             bite_opacity: moment.bite_opacity,
             line_opacity: moment.line_opacity,
         });
-        let over = time >= splash::END || self.splash.skipped;
-        if self.stage.now() == Kind::Splash && over && self.home_ready() && !self.stopped() {
+        let waiting = self.stage.now() == Kind::Splash && self.home_ready() && !self.stopped();
+        if waiting && time >= splash::END.saturating_sub(HEAD_START) && !door.get_home_behind() {
+            self.show_home();
+            door.set_home_behind(true);
+        }
+        if waiting && (time >= splash::END || self.splash.skipped) {
             self.nav.open(Screen::Home);
+            door.set_home_behind(false);
             if self.kind() == Kind::Home {
                 self.home.arrive();
                 self.place_home();
