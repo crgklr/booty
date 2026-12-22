@@ -37,13 +37,15 @@ These are what the source does, checked by the judge, and probably not what its 
 
 ## Allowed by PARITY.md
 
-13. **A crash, hang or full memory is a typed error.** `Error::Limit` answers these inputs, and only these
-    (`limits.py` decides from the input alone, and the judge counts them in a column of their own):
+13. **A crash, hang or full memory is a typed error.** `Error::Limit` answers these inputs, and only these.
+    For the first two `limits.py` decides from the input alone, and the judge counts them in a column of their own:
     - a whole number past 2^127, or a decimal of 1.7e38 or more, that is to become one
     - in a definition file: a range of more than 2^20 values, a 4-byte setting that copies another (4,294,967,296 rules
       in the source), hexadecimal labels longer than 1,024 digits
     - more than 16 MiB of changes laid over one file (`MAX_CHANGED`); the source keeps a Python dictionary entry per byte.
       The judge never reaches this one. A unit test does.
+    - replacing a settings program of more than 16 MiB that something else follows, for the same reason; and sizes no
+      real file has (a file of 2^63 bytes, a search for more zeros than a 64-bit number can count). Neither is tested.
 14. **Errors in reading.** The source takes any error while looking for attached settings as "there are none"
     (`eeprom_info`, `get_eeprom`). The port does the same for errors about the data, but reports a file that cannot be
     read as `Error::Io`. Not compared: the judge has no failing disk.

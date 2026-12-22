@@ -124,6 +124,9 @@ class Make:
         }
         for steps in fixed.values(): yield {"op": "file_bytes", "image": {"hex": bytes(3 * block).hex()}, "steps": steps}
         yield {"op": "file_bytes", "image": {"hex": bytes(3 * block + 77).hex()}, "steps": [["search", 0, "ff", None, None], ["search", 0, "00ff", 50, None], ["set_at", 0, 3 * block + 70, 255], ["search", 0, "00ff", 50, None]]}
+        # The first read stops at the end of the file, missing what was added after it, so the search has to go back for more.
+        for size in (block, block + 9, 2 * block - 10, 2 * block):
+            for start in (None, 5, size - 30): yield {"op": "file_bytes", "image": {"hex": bytes(size).hex()}, "steps": [["append", 0, "00" * 40 + "ff" + "00" * 9], ["search", 0, "00ff", start, None], ["search", 0, "ff01", start, None]]}
         for steps in fixed.values(): yield {"op": "file_bytes", "image": {"hex": bytes(range(8)).hex()}, "steps": steps}
         yield {"op": "file_bytes", "image": {"hex": ""}, "steps": [["len", 0], ["slice", 0, None, None, None], ["slice", 0, None, None, -1], ["at", 0, 0], ["at", 0, -1], ["search", 0, "00", None, None], ["search", 0, "", None, None], ["append", 0, ""], ["append", 0, "01"], ["at", 0, 0], ["write_back", 0], ["handle", 0]]}
         while True:
