@@ -43,7 +43,7 @@ impl ReadInside for Lines {
 
 const JAPAN: booty_proto::Region = booty_proto::Region::Japan;
 
-const TWO: &str = "SHARED TITLE\npadding that makes this the known file\nUNLOCK FREE PLAY MUTE";
+const TWO: &str = "SHARED TITLE\npadding that makes this the known file\nUNLOCK FREE PLAY MUTE SETTINGS";
 
 /// Games: 1 Alpha, 2 Shared Title, 3 Shared Title Pro (known by fingerprint), 4 The Beta (NAOMI 2), 5 1945.
 fn catalog(path: &Path) {

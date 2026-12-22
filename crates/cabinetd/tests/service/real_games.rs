@@ -111,6 +111,21 @@ fn marvel_vs_capcom_2_arrives_unlocked_even_after_a_broken_connection_and_at_pow
 }
 
 #[test]
+fn settings_the_owner_saved_reach_the_image() {
+    let Some((_folder, library)) = library() else { return };
+    let key = GameKey::Catalog(146);
+    let rows = by_source();
+    let mut own = rows.iter().filter(|row| row.game == 146 && row.options.settings.contains_key("Difficulty"));
+    assert_eq!(own.clone().count(), 2, "one with new values, one with a value there is no more");
+    assert!(own.all(|row| {
+        library.set_options(&key, &row.options).unwrap();
+        let game = request(&library, 146);
+        let mut image = GameFiles.prepare(&game, &known_cabinet(), &Arc::default()).unwrap();
+        game.options == row.options && booty_netdimm::crc(&mut image.open().unwrap()).unwrap() == row.crc
+    }));
+}
+
+#[test]
 fn every_choice_for_every_game_gives_what_the_original_tools_build() {
     let Some((_folder, library)) = library() else { return };
     let rows = by_source();
