@@ -252,6 +252,8 @@ pub mod tests {
             needs: Needs::default(),
             publisher: None,
             players: None,
+            play_style: None,
+            highlight: None,
             modes: None,
             release_date: None,
             description: None,

@@ -3,7 +3,7 @@
 use crate::{
     catalog::{Catalog, CatalogError, ClipPart, CropEntry, CropUse, Entry, Media, MediaKind, SplashEntry},
     folder::{self, Found, ScanError, ScanReport, ScanStep},
-    model::{Clip, Colors, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf},
+    model::{Clip, Colors, Credit, Filter, Game, GameFile, GameKey, GamePage, Image, Needs, Picture, SystemShelf},
     names,
     owner::{Cabinet, Contents, FileFacts, Owner, OwnerError, OwnerHealth, Play, PlayId, PlayResult},
     reader::{ReadInside, Takes},
@@ -339,6 +339,8 @@ impl Library {
             needs: Needs::default(),
             publisher: None,
             players: None,
+            play_style: None,
+            highlight: None,
             modes: None,
             release_date: None,
             description: None,
@@ -357,6 +359,8 @@ impl Library {
             page.needs = entry.needs.clone();
             page.publisher = entry.publisher.clone();
             page.players = entry.players;
+            page.play_style = entry.play_style.clone();
+            page.highlight = entry.highlight.clone();
             page.modes = entry.modes.clone();
             page.release_date = entry.release_date.clone();
             page.description = entry.description.clone();
@@ -393,6 +397,11 @@ impl Library {
             Some(Picture { image, crop: s.crop })
         };
         entries.filter_map(picture).take(most).collect()
+    }
+
+    /// Who gave the text, facts, pictures, video and tools, most important first.
+    pub fn credits(&self) -> Vec<Credit> {
+        self.catalog.credits.clone()
     }
 
     // ---- favorites
