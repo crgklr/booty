@@ -113,6 +113,16 @@ pub enum PeekPoke {
     Long = 3,
 }
 
+/// The part of [`Info`] that does not depend on the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Identity {
+    pub firmware_version: Version,
+    /// In megabytes, as the firmware reports it.
+    pub memory_size: u16,
+    /// In bytes.
+    pub available_game_memory: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Info {
     pub current_game_crc: u32,

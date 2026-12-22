@@ -73,7 +73,7 @@ fn a_real_timeout_ends_the_wait() {
 #[test]
 fn power_off_refuses_and_power_on_comes_back() {
     let cabinet = Cabinet::start("127.0.0.1:0", Behavior::default()).unwrap();
-    assert_eq!(dimm(&cabinet).identify().unwrap(), Version::V3_17);
+    assert_eq!(dimm(&cabinet).identify().unwrap().firmware_version, Version::V3_17);
     cabinet.power(false);
     std::thread::sleep(Duration::from_millis(50));
     assert!(matches!(dimm(&cabinet).identify(), Err(Error::Connect(_) | Error::Send(_) | Error::Receive(_))));

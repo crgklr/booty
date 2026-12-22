@@ -1,7 +1,7 @@
 //! Ported from `netdimm/netdimm.py` in DragonMinded's public domain netboot tools (commit 7283a49).
 //! The notes on what each packet does are that author's findings.
 
-use crate::{CrcStatus, Error, Info, Network, Packet, PeekPoke, Result, Stream, Target, Tcp, Version};
+use crate::{CrcStatus, Error, Identity, Info, Network, Packet, PeekPoke, Result, Stream, Target, Tcp, Version};
 use des::{
     Des,
     cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray},
@@ -217,8 +217,8 @@ impl<N: Network> NetDimm<N> {
 
     /// Not in the original: ask only the first question of [`NetDimm::info`], to tell a NetDIMM from anything else
     /// that listens on the same port. The rest of `info` can take long while a game runs.
-    pub fn identify(&mut self) -> Result<Version> {
-        self.connection(|dimm| Ok(Version::from_wire(half(&dimm.ask_information()?, 2))))
+    pub fn identify(&mut self) -> Result<Identity> {
+        self.connection(|dimm| dimm.ask_information().map(|(identity, _)| identity))
     }
 
     /// Send a game of `total` bytes, read from `data` as it goes. Follow with [`NetDimm::reboot`] to start it.
@@ -500,15 +500,21 @@ impl<N: Network> NetDimm<N> {
         self.upload(1, u64::from(CRC_CONTROL), &[0; 16], true)
     }
 
-    fn ask_information(&mut self) -> Result<Vec<u8>> {
+    /// Who is there, and the checksum of its game.
+    fn ask_information(&mut self) -> Result<(Identity, u32)> {
         self.send_packet(0x18, 0, &[])?;
-        self.expect(0x18, 12, "get info")
+        // The first two bytes have always been 0x0C. Perhaps a protocol version.
+        let answer = self.expect(0x18, 12, "get info")?;
+        let identity = Identity {
+            firmware_version: Version::from_wire(half(&answer, 2)),
+            available_game_memory: u64::from(half(&answer, 4)) << 20,
+            memory_size: half(&answer, 6),
+        };
+        Ok((identity, word(&answer, 8)))
     }
 
     fn get_information(&mut self) -> Result<Info> {
-        // The first two bytes have always been 0x0C. Perhaps a protocol version.
-        let answer = self.ask_information()?;
-        let crc = word(&answer, 8);
+        let (identity, crc) = self.ask_information()?;
 
         let mut game_crc_status = match self.register(CRC_STATUS)? {
             0 | 1 => CrcStatus::Checking,
@@ -527,9 +533,9 @@ impl<N: Network> NetDimm<N> {
             current_game_crc: crc,
             current_game_size,
             game_crc_status,
-            memory_size: half(&answer, 6),
-            firmware_version: Version::from_wire(half(&answer, 2)),
-            available_game_memory: u64::from(half(&answer, 4)) << 20,
+            memory_size: identity.memory_size,
+            firmware_version: identity.firmware_version,
+            available_game_memory: identity.available_game_memory,
             control_address: self.host_control_read()?,
         })
     }
