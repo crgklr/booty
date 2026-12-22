@@ -165,6 +165,7 @@ impl Drop for Played {
 struct Hurried {
     tcp: Tcp,
     hurry: u32,
+    small_buffer: Option<usize>,
 }
 
 struct HurriedLink(TcpLink, u32);
@@ -173,7 +174,11 @@ impl Network for Hurried {
     type Stream = HurriedLink;
 
     fn connect(&self, ip: &str, timeout: Option<Duration>) -> io::Result<HurriedLink> {
-        self.tcp.connect(ip, timeout.map(|timeout| timeout / self.hurry)).map(|link| HurriedLink(link, self.hurry))
+        let link = self.tcp.connect(ip, timeout.map(|timeout| timeout / self.hurry))?;
+        if let Some(size) = self.small_buffer {
+            socket2::SockRef::from(&link).set_send_buffer_size(size)?;
+        }
+        Ok(HurriedLink(link, self.hurry))
     }
 
     fn now(&self) -> Duration {
@@ -490,7 +495,9 @@ fn replay(case: &Value) -> Value {
 
 fn tcp(case: &Value) -> Value {
     let hurry = case["hurry"].as_u64().unwrap() as u32;
-    run_case(case, Hurried { tcp: Tcp::new(case["port"].as_u64().unwrap() as u16), hurry }, || Value::Null)
+    let tcp = Tcp::new(case["port"].as_u64().unwrap() as u16);
+    let small_buffer = case["small_buffer"].as_u64().map(|size| size as usize);
+    run_case(case, Hurried { tcp, hurry, small_buffer }, || Value::Null)
 }
 
 fn serve(cases: impl Iterator<Item = Value>) {
@@ -520,10 +527,13 @@ fn serve(cases: impl Iterator<Item = Value>) {
             if let Some(size) = world["game"].as_u64() {
                 cabinet.insert_game(&(0..size).map(|n| (n * 7 % 251) as u8).collect::<Vec<_>>());
             }
-            cabinet.power(!flag(world, "off"));
-            cabinet
+            (cabinet, flag(world, "off"))
         })
         .collect();
+    // Only now, or another cabinet could be given the port that this one no longer listens on.
+    cabinets.iter().filter(|(_, off)| *off).for_each(|(cabinet, _)| cabinet.power(false));
+    std::thread::sleep(Duration::from_millis(50));
+    let cabinets: Vec<_> = cabinets.into_iter().map(|(cabinet, _)| cabinet).collect();
     println!("{}", json!(cabinets.iter().map(|cabinet| cabinet.address().port()).collect::<Vec<_>>()));
     io::stdin().read_to_end(&mut Vec::new()).unwrap();
     for cabinet in cabinets {

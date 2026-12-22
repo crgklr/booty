@@ -35,7 +35,9 @@ class Clock:
         self.steps += 1
         # Nothing the original can finish takes this long. If it could, the judge would report a miss.
         took = self.now - self.began
-        if took > 5000 or (took > 300 and self.steps > 100_000):
+        # Rust gives up after 100 useless packets. That can be over an hour with slow answers, and 200,000 steps when
+        # they come one byte at a time. This has to be longer.
+        if took > 50_000 or (took > 300 and self.steps > 500_000):
             raise Hang()
 
 

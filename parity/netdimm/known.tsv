@@ -1,3 +1,4 @@
 # Cases that differ on purpose, and which entry in deviations.md says why.
 env timeout '99999999999999999999'	8
 send in halves	1
+tcp slow reader and small buffer	1

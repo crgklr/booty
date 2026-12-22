@@ -190,9 +190,17 @@ class Runner:
 
 
 def plain_numbers(log):
-    """Python writes 1e-05 where Rust writes 1e-5, and the last digits of a sum depend on how it was added up."""
-    return [[re.sub(r"in (\S+) seconds|took (\S+) seconds", lambda m: f"{float(m[1] or m[2]):.6f}", text), newline]
-            for text, newline in log]
+    """Take the measured times out of the lines and put them behind: [text, newline, times]."""
+    timed = re.compile(r"(?<=in )\S+(?= seconds)|(?<=took )\S+(?= seconds)")
+    return [line if len(line) == 3 else [timed.sub("#", line[0]), line[1], [float(time) for time in timed.findall(line[0])]]
+            for line in log]
+
+
+def same_log(one, other):
+    """Times may differ by a microsecond: the two languages add up small numbers differently."""
+    return len(one) == len(other) and all(
+        a[:2] == b[:2] and len(a[2]) == len(b[2]) and all(abs(x - y) <= 1e-6 for x, y in zip(a[2], b[2]))
+        for a, b in zip(one, other))
 
 
 def run_case(case):

@@ -72,7 +72,7 @@ enum Stop {
     Final(Problem),
 }
 
-/// A connection to the cabinet for one purpose.
+/// For one connection only. As in the original, a `NetDimm` that once failed to connect never works again.
 pub fn connect(cabinet: &Cabinet, port: u16, timeout: Option<i64>) -> NetDimm {
     let target = match cabinet.system {
         System::Naomi | System::Naomi2 | System::Atomiswave => Target::Naomi,
@@ -263,8 +263,8 @@ impl Job {
     /// Wait. When canceled, take the sent game off the cabinet again.
     fn cancelable(&self, time: Duration) -> Result<(), Stop> {
         self.wait(time).inspect_err(|_| {
-            let mut dimm = connect(&self.cabinet, self.config.port, Some(SHORT_TIMEOUT));
-            let wiped = dimm.wipe_current_game().and_then(|()| dimm.reboot());
+            let dimm = || connect(&self.cabinet, self.config.port, Some(SHORT_TIMEOUT));
+            let wiped = dimm().wipe_current_game().and_then(|()| dimm().reboot());
             if let Err(error) = wiped {
                 log::warn!("could not take the canceled game off the cabinet: {}", with_cause(&error));
             }

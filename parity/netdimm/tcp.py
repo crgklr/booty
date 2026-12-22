@@ -14,6 +14,7 @@ import original
 from cases import OPERATIONS
 
 HURRY = 10
+SMALL_BUFFER = 8192
 here = threading.local()
 
 
@@ -25,6 +26,8 @@ class HurriedSocket(real_socket.socket):
 
     def connect(self, address):
         assert address == ("127.0.0.1", 10703)
+        if here.small_buffer:
+            self.setsockopt(real_socket.SOL_SOCKET, real_socket.SO_SNDBUF, SMALL_BUFFER)
         super().connect((address[0], here.port))
 
 
@@ -54,14 +57,30 @@ def cases(rng):
     for how in ("kind", "short", "cut"):
         yield case(f"send spoiled {how}", [send, *after], {"spoil": [0, how]})
     yield case("slow reader", {"op": "send", "data": rng.randbytes(14_000_000).hex()}, {"slow_start": 400})
+    # Here the original loses bytes: see known.tsv.
+    yield case("slow reader and small buffer", {"op": "send", "data": rng.randbytes(2_000_000).hex()},
+               {"slow_start": 400}, small_buffer=SMALL_BUFFER)
 
 
 def run_original(case, port, outcomes):
-    here.port = port
+    here.port, here.small_buffer = port, "small_buffer" in case
     runner = original.Runner(case)
     steps = runner.run(case["ops"])
     outcomes[case["id"]] = {"steps": steps, "progress": runner.progress, "log": original.plain_numbers(runner.log),
                             "version": runner.dimm.version.value}
+
+
+def game_size(connections):
+    """How much of a game arrived in whole, readable packets."""
+    size = 0
+    for wire in map(bytes.fromhex, connections):
+        while len(wire) >= 4:
+            length = wire[0] | wire[1] << 8
+            # The control registers are written the same way, at the top of the address space.
+            if wire[3] == 0x04 and len(wire) >= 4 + length and wire[11] != 0xFF:
+                size += length - 10
+            wire = wire[4 + length:]
+    return size
 
 
 def run(rust, seed):
@@ -111,4 +130,10 @@ def run(rust, seed):
             if value != ours[key]:
                 misses[ident] = f"tcp {key}: original {json.dumps(value)[:300]} | rust {json.dumps(ours[key])[:300]}"
                 break
+        if "small_buffer" in case:
+            lost = [game_size(received["received"]) for received in (theirs[ident], ours)]
+            size = len(case["ops"][0]["data"]) // 2
+            print(f"{ident}: of {size} bytes, {lost[0]} arrived from the original and {lost[1]} from Rust")
+            if lost[1] != size:
+                misses[f"{ident} in Rust"] = "bytes were lost"
     return misses, len(every)

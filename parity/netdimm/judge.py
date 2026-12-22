@@ -114,7 +114,7 @@ def differences(expected, got):
     got["log"] = original.plain_numbers(got["log"])
     expected = json.loads(json.dumps(expected))
     for key in expected:
-        if expected[key] != got.get(key):
+        if not (original.same_log(expected[key], got[key]) if key == "log" else expected[key] == got.get(key)):
             return f"{key}: original {json.dumps(expected[key])[:300]} | rust {json.dumps(got.get(key))[:300]}"
     return None
 
@@ -225,6 +225,7 @@ def main():
             difference = differences(outcomes[ident], replies.get(ident))
         if difference:
             misses[ident] = difference
+    misses |= tcp_misses
     known_differences = read_table("known.tsv")
     for ident in known_differences:
         # A listed difference must stay a difference, and is never counted as a match.
@@ -232,7 +233,6 @@ def main():
     listed = {ident for ident, difference in misses.items() if difference == "listed"}
     for ident in listed:
         del misses[ident]
-    misses |= tcp_misses
 
     counter = coverage.Coverage(data_file=os.path.join(folder.name, "counts"), branch=True)
     counter.combine(counts)

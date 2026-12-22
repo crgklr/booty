@@ -3,6 +3,7 @@
 use std::{
     io::{self, Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs},
+    os::fd::{AsFd, BorrowedFd},
     time::{Duration, Instant},
 };
 
@@ -61,6 +62,13 @@ impl Network for Tcp {
 
 #[derive(Debug)]
 pub struct TcpLink(TcpStream);
+
+/// For socket options.
+impl AsFd for TcpLink {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.0.as_fd()
+    }
+}
 
 fn resolve(ip: &str, port: u16) -> io::Result<SocketAddr> {
     // An address in numbers never needs a lookup, so nothing is asked of the network.

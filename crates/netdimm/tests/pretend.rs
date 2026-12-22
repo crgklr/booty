@@ -132,3 +132,82 @@ fn an_endless_answer_is_cut_off() {
     assert!(matches!(dimm.receive_chunk(0, 100), Err(Error::TooMuchData)));
     assert!(taken.get() < 20 << 20);
 }
+
+/// A real connection with a small send buffer. Counts how often the system took only part of what it was given.
+struct SmallBuffer {
+    tcp: Tcp,
+    partial: Rc<Cell<usize>>,
+}
+
+struct SmallBufferLink(TcpLink, Rc<Cell<usize>>);
+
+impl Network for SmallBuffer {
+    type Stream = SmallBufferLink;
+    fn connect(&self, ip: &str, timeout: Option<Duration>) -> io::Result<SmallBufferLink> {
+        let link = self.tcp.connect(ip, timeout)?;
+        socket2::SockRef::from(&link).set_send_buffer_size(8192)?;
+        Ok(SmallBufferLink(link, self.partial.clone()))
+    }
+    fn now(&self) -> Duration {
+        self.tcp.now()
+    }
+}
+
+impl Stream for SmallBufferLink {
+    fn set_timeout(&mut self, timeout: Duration) -> io::Result<()> {
+        self.0.set_timeout(timeout)
+    }
+}
+
+impl Read for SmallBufferLink {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buffer)
+    }
+}
+
+impl Write for SmallBufferLink {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        let taken = self.0.write(data)?;
+        self.1.set(self.1.get() + usize::from(taken < data.len()));
+        Ok(taken)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// The original loses bytes here (deviations.md, 1).
+#[test]
+fn a_slow_receiver_and_a_small_buffer_lose_nothing() {
+    let behavior = Behavior { keep_data: true, slow_start: Duration::from_millis(1500), ..Default::default() };
+    let cabinet = Cabinet::start("127.0.0.1:0", behavior).unwrap();
+    let partial = Rc::new(Cell::new(0));
+    // It stops listening for longer than this timeout, in the middle of a packet.
+    let network = SmallBuffer { tcp: Tcp::new(cabinet.address().port()), partial: partial.clone() };
+    let settings = Settings { timeout: Some(1), ..Default::default() };
+    let mut sender = NetDimm::on(network, "127.0.0.1", settings);
+    let data = game(2_000_000);
+    // Without the first exchange, which would wait for an answer.
+    let options = SendOptions { disable_now_loading: true, ..Default::default() };
+    sender.send(&mut data.as_slice(), data.len() as u64, options, &mut go_on).unwrap();
+    assert!(partial.get() > 0, "nothing was ever taken in part, so this proves nothing");
+    cabinet.change(|behavior| behavior.slow_start = Duration::ZERO);
+    let (mut dimm, mut back) = (dimm(&cabinet), Vec::new());
+    dimm.reboot().unwrap();
+    dimm.receive(&mut back, &mut |_, _| {}).unwrap();
+    let wrong = back.iter().zip(&data).position(|(a, b)| a != b);
+    assert_eq!((back.len(), wrong), (data.len(), None));
+}
+
+/// When the receiver stops altogether, a packet that went out in part is an error, never a success.
+#[test]
+fn a_receiver_that_stops_is_an_error() {
+    let deaf = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let network = SmallBuffer { tcp: Tcp::new(deaf.local_addr().unwrap().port()), partial: Rc::default() };
+    let settings = Settings { timeout: Some(1), ..Default::default() };
+    let mut sender = NetDimm::on(network, "127.0.0.1", settings);
+    let options = SendOptions { disable_now_loading: true, ..Default::default() };
+    let data = game(20_000_000);
+    let result = sender.send(&mut data.as_slice(), data.len() as u64, options, &mut go_on);
+    assert!(matches!(result, Err(Error::Send(_))), "{result:?}");
+}
