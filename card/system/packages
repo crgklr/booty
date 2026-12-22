@@ -1,0 +1,37 @@
+# What the system is made of, beyond Debian's essential set. One a line; Raspberry Pi's own come from its archive.
+linux-image-rpi-v8
+raspi-firmware
+systemd
+systemd-sysv
+udev
+kmod
+util-linux
+mount
+passwd
+busybox-static
+# Checking the sections
+dosfstools
+e2fsprogs
+# Verifying a new Booty
+minisign
+# Drawing without a desktop
+libegl1
+libgles2
+libgbm1
+libgl1-mesa-dri
+libdrm2
+libinput10
+libudev1
+libxkbcommon0
+libfontconfig1
+# Clips
+gstreamer1.0-tools
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-libav
+gstreamer1.0-gl
+# Brightness, on screens that take it over HDMI
+ddcutil
+# Development only, off unless a file on the card turns it on
+openssh-server

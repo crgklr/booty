@@ -1,0 +1,4 @@
+# HDMI screens need nothing here.
+#
+# A small screen on the Pi's pins needs one line, which starts with dtoverlay=
+# Put it below, then start the Pi again.

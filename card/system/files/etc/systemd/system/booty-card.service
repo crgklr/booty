@@ -1,0 +1,10 @@
+[Unit]
+Description=Check and open the card's sections
+RequiresMountsFor=/tmp
+After=systemd-tmpfiles-setup.service systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/booty/card-start
+TimeoutStartSec=5min

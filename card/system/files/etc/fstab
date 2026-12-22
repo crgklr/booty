@@ -1,0 +1,6 @@
+# The system itself is mounted, read-only, by the start code. /data and /games are mounted by booty-card,
+# which checks them first and carries on without them if it must.
+tmpfs /tmp            tmpfs nosuid,nodev,size=64m,mode=1777 0 0
+tmpfs /var/tmp        tmpfs nosuid,nodev,size=16m,mode=1777 0 0
+tmpfs /var/log        tmpfs nosuid,nodev,noexec,size=16m,mode=0755 0 0
+tmpfs /var/lib/systemd tmpfs nosuid,nodev,noexec,size=4m,mode=0755 0 0

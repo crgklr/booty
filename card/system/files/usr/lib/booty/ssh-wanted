@@ -1,0 +1,11 @@
+#!/bin/sh
+# Remote login is on only if ssh-keys.txt, holding public keys, is on the PI-SYSTEM drive.
+# Windows hides endings, so ssh-keys.txt.txt is taken too.
+set -u
+root=$(findmnt -no SOURCE /)
+mount -t vfat -o ro,nosuid,nodev,noexec "${root%5}1" /boot || exit 1
+cat /boot/ssh-keys.txt* 2>/dev/null | tr -d '\r' >/run/booty-ssh/keys
+umount /boot
+[ -s /run/booty-ssh/keys ] || exit 1
+key=/data/system/ssh_host_ed25519_key
+[ -s "$key" ] || ssh-keygen -q -t ed25519 -N '' -f "$key"

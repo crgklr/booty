@@ -1,0 +1,7 @@
+# Read by app-start and app-check: write the state whole, or not at all.
+save_state() {
+  printf 'use="%s"\ngood="%s"\ntries="%s"\nbad="%s"\nseen="%s"\n' "$use" "$good" "$tries" "$bad" "$seen" >"$store/state.tmp"
+  sync "$store/state.tmp"
+  mv "$store/state.tmp" "$store/state"
+  sync "$store"
+}

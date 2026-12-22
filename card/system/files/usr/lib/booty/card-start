@@ -1,0 +1,62 @@
+#!/bin/sh
+# Get the card's sections ready, in order: make BOOTY fill the card, open /data, open /games.
+# Whatever is wrong, finish: Booty starts and says so. The result is in /run/booty/card.json:
+#   games  ok | damaged (readable, some files may be bad) | unreadable
+#   data   ok | temporary (nothing will be remembered after the power goes)
+#   start  how many times this card has been started
+#   logs   true if logs were copied to the Logs folder
+set -u
+say() { echo "$*"; }
+
+root=$(findmnt -no SOURCE /)
+part=${root%5}
+disk=${part%p}
+
+# The owner's data
+data=ok
+e2fsck -p "${part}6" || { [ $? -le 1 ] || e2fsck -y "${part}6"; }
+if ! mount -t ext4 -o noatime,nodev,nosuid,noexec "${part}6" /data; then
+  say "/data cannot be opened, so nothing will be remembered"
+  data=temporary
+  mount -t tmpfs -o size=64m,nodev,nosuid,noexec tmpfs /data
+fi
+chown root:booty /data
+chmod 1770 /data # each program keeps its own files and cannot touch the other's
+mkdir -p -m 0700 /data/system
+start=$(($(cat /data/system/starts 2>/dev/null || echo 0) + 1))
+echo "$start" >/data/system/starts.tmp && sync /data/system/starts.tmp && mv /data/system/starts.tmp /data/system/starts
+echo "$start" >/run/booty-start
+
+# The shared section. Only ever written here, before anything uses it.
+games=ok logs=false
+eval "$(/usr/lib/booty/booty-shared grow "$disk")"
+if [ -n "${sectors:-}" ]; then
+  say "BOOTY: $((sectors / 2048)) MiB, grown: $grown, $state"
+  resizepart "$disk" 2 "$sectors"
+fi
+if [ "${state:-}" = dirty ]; then
+  # 1 means it found faults and fixed them all.
+  if timeout 200 fsck.vfat -a "${part}2" || [ $? = 1 ]; then
+    /usr/lib/booty/booty-shared clean "$disk"
+  else
+    games=damaged
+  fi
+fi
+open() { mount -t "$1" -o "$2,nosuid,nodev,noexec,umask=022,iocharset=utf8" "${part}2" /games; }
+if open vfat ro; then
+  if [ -d /games/Logs ] && umount /games && open vfat rw; then
+    cp /data/system/logs/* /games/Logs/ && logs=true
+    umount /games && open vfat ro
+    mountpoint -q /games || games=unreadable
+  elif ! mountpoint -q /games; then
+    open vfat ro || games=unreadable
+  fi
+elif ! open exfat ro; then
+  say "BOOTY cannot be opened"
+  games=unreadable
+fi
+
+printf '{"games":"%s","data":"%s","start":%s,"logs":%s}\n' "$games" "$data" "$start" "$logs" >/run/booty/card.json.new
+chmod 0644 /run/booty/card.json.new
+mv /run/booty/card.json.new /run/booty/card.json
+exit 0

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Keep the end of this start's log on the card, for the last ten starts. At most 256 KiB each.
+set -u
+logs=/data/system/logs
+mkdir -p "$logs"
+file=$logs/$(printf 'start-%06d.txt' "$(cat /run/booty-start)")
+journalctl -b -q --no-pager -o short-monotonic | tail -c 262144 >"$logs/new.tmp"
+if cmp -s "$logs/new.tmp" "$file"; then
+  rm "$logs/new.tmp"
+else
+  sync "$logs/new.tmp"
+  mv "$logs/new.tmp" "$file"
+fi
+ls "$logs" | grep '^start-' | head -n -10 | while read -r old; do rm "$logs/$old"; done

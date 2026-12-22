@@ -1,0 +1,18 @@
+# The card's own small programs. Kept apart from the app's workspace: they have no dependencies.
+[workspace]
+resolver = "3"
+members = ["shared", "standins"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+strip = true

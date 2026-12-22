@@ -1,0 +1,83 @@
+#!/bin/sh
+# Choose which Booty to run. The one in the system is always there to go back to; newer ones live in
+# /data/system/app and are opened over /opt/booty.
+#
+# A new one arrives as <anything>.booty on the BOOTY drive. It is copied, its signature checked, and it is
+# then on trial: app-check keeps it once it has run for a minute. If it crashes, or three starts in a row
+# never get that far, the last good one comes back and that version is not tried again.
+#
+# State, one `name=value` a line: use (version), good (the one before), tries (starts so far on trial, or
+# `kept`), bad (versions never to try again), seen (update files already looked at).
+set -u
+store=/data/system/app
+mkdir -p "$store"
+use= good= tries=kept bad= seen=
+. "$store/state" 2>/dev/null || true
+. /usr/lib/booty/app-state
+
+factory=$(cat /opt/booty/VERSION)
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+
+go_back() {
+  echo "Booty $use does not run: $1. Going back to ${good:-$factory}"
+  bad="$bad $use" use=$good good= tries=kept
+  save_state
+}
+
+# An update left on the card is looked at once.
+present=
+for file in /games/*.booty; do
+  [ -f "$file" ] || continue
+  name=$(stat -c '%s-%Y-%n' "$file" | tr -c 'A-Za-z0-9.\n-' _)
+  present="$present $name"
+  case " $seen " in *" $name "*) continue ;; esac
+  rm -f "$store"/new.*
+  if tar -xOf "$file" app.squashfs | head -c 200M >"$store/new.squashfs" &&
+    tar -xOf "$file" app.squashfs.minisig | head -c 4096 >"$store/new.minisig" &&
+    version=$(minisign -VQm "$store/new.squashfs" -x "$store/new.minisig" -p /usr/lib/booty/update.pub) &&
+    expr "$version" : '[0-9][0-9.]*$' >/dev/null; then
+    case " $bad " in
+      *" $version "*) echo "$file is Booty $version, which did not run before" ;;
+      *)
+        if newer "$version" "${use:-$factory}"; then
+          echo "$file is Booty $version: trying it"
+          sync "$store/new.squashfs" && mv "$store/new.squashfs" "$store/$version.squashfs" && sync "$store"
+          [ "$tries" = kept ] && good=$use
+          use=$version tries=0
+        else
+          echo "$file is Booty $version, which is not newer"
+        fi
+        ;;
+    esac
+  else
+    echo "$file is not a whole, genuine Booty update"
+  fi
+  rm -f "$store"/new.*
+  seen="$seen $name"
+  save_state
+done
+[ "$seen" = "$present" ] || { seen=$present && save_state; }
+
+if [ -n "$use" ] && [ "$tries" != kept ]; then
+  if [ "$tries" -ge 3 ]; then
+    go_back "it never got through its first minute"
+  else
+    tries=$((tries + 1))
+    save_state
+    : >/run/booty-app-on-trial
+  fi
+fi
+
+while [ -n "$use" ]; do
+  mount -t squashfs -o ro,loop,nosuid,nodev "$store/$use.squashfs" /opt/booty && break
+  rm -f /run/booty-app-on-trial
+  go_back "its file cannot be opened"
+done
+[ -n "$use" ] || rm -f /run/booty-app-on-trial
+
+# Keep only what may still be needed.
+for file in "$store"/*.squashfs; do
+  case $file in "$store/$use.squashfs" | "$store/$good.squashfs") ;; *) rm -f "$file" ;; esac
+done
+echo "running Booty $(cat /opt/booty/VERSION)"
+exit 0

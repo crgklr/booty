@@ -1,0 +1,5 @@
+build/
+keys/
+*.img
+*.xz
+*.key

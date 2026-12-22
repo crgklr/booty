@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep a small copy of this start's log
+RequiresMountsFor=/var/log
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/booty/keep-logs
+Nice=19
+IOSchedulingClass=idle

@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep a new Booty if it runs, go back if it does not
+ConditionPathExists=/run/booty-app-on-trial
+After=booty-door.service booty-cabinetd.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/booty/app-check

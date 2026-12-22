@@ -1,0 +1,52 @@
+[Unit]
+Description=Booty door
+Wants=booty-app.service
+After=booty-app.service booty-cabinetd.service systemd-udev-trigger.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStartPre=-/usr/bin/cp /usr/lib/booty/gstreamer.registry /run/booty-door/gstreamer.registry
+ExecStart=/opt/booty/bin/booty-door
+Restart=always
+RestartSec=1
+User=booty-door
+Group=booty
+UMask=0027
+RuntimeDirectory=booty-door
+Environment=BOOTY_CATALOG=/opt/booty/booty.db BOOTY_MEDIA=/games/Art BOOTY_GAMES=/games/Games
+Environment=BOOTY_DATA=/data BOOTY_SOCKET=/run/booty/cabinet.sock RUST_LOG=info
+Environment=GST_REGISTRY=/run/booty-door/gstreamer.registry XDG_CACHE_HOME=/run/booty-door XDG_RUNTIME_DIR=/run/booty-door
+# The screen's console, so the kernel's text never shows and a keyboard cannot type behind Booty.
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+TTYPath=/dev/tty1
+
+ProtectSystem=strict
+ReadWritePaths=/data
+InaccessiblePaths=-/data/system -/boot
+DevicePolicy=closed
+DeviceAllow=/dev/tty0 rw
+DeviceAllow=/dev/tty1 rw
+DeviceAllow=char-drm rw
+DeviceAllow=char-input rw
+DeviceAllow=char-video4linux rw
+DeviceAllow=char-media rw
+DeviceAllow=char-dma_heap rw
+DeviceAllow=char-i2c rw
+DeviceAllow=char-alsa rw
+# Netlink tells it when the touchscreen is plugged in.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native

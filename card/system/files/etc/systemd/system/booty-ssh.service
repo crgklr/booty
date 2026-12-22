@@ -1,0 +1,12 @@
+[Unit]
+Description=Remote login for development, only if ssh-keys.txt is on the card
+After=booty-door.service systemd-networkd.service
+
+[Service]
+Type=exec
+ExecCondition=/usr/lib/booty/ssh-wanted
+ExecStart=/usr/sbin/sshd -D -e -f /usr/lib/booty/sshd_config
+RuntimeDirectory=sshd booty-ssh
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=5

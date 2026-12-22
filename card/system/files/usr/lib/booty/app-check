@@ -1,0 +1,26 @@
+#!/bin/sh
+# Runs only while a new Booty is on trial. A minute without a crash and it is kept; otherwise go back.
+set -u
+store=/data/system/app
+. "$store/state"
+. /usr/lib/booty/app-state
+crashes() { systemctl show -P NRestarts "$1"; }
+
+sleep 60
+if [ "$(crashes booty-cabinetd)" -gt 0 ]; then
+  why="its cabinet service stops"
+elif [ "$(crashes booty-door)" -gt 0 ]; then
+  # Without a screen no door can run, old or new, so that says nothing about this one.
+  grep -qx connected /sys/class/drm/*/status || exit 0
+  why="its screens stop"
+else
+  echo "Booty $use runs: keeping it"
+  tries=kept
+  save_state
+  exit 0
+fi
+echo "Booty $use does not run: $why. Going back to ${good:-the one in the system}"
+bad="$bad $use" use=$good good= tries=kept
+save_state
+/usr/lib/booty/keep-logs
+systemctl reboot

@@ -1,0 +1,23 @@
+# Read by the Raspberry Pi before anything else starts. One card for the Pi 3, 4 and 5.
+arm_64bit=1
+kernel=kernel8.img
+auto_initramfs=1
+boot_delay=0
+disable_splash=1
+disable_poe_fan=1
+
+# The screen, touch and video, through the kernel's own drivers
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+disable_fw_kms_setup=1
+disable_overscan=1
+dtparam=i2c_arm=off
+dtparam=watchdog=on
+
+# Booty never uses these
+dtoverlay=disable-wifi
+dtoverlay=disable-bt
+camera_auto_detect=0
+
+# A small screen on the pins: see that file
+include screen.txt

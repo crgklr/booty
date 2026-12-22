@@ -1,0 +1,8 @@
+ListenAddress 10.77.0.1
+HostKey /data/system/ssh_host_ed25519_key
+AuthorizedKeysFile /run/booty-ssh/keys
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+Subsystem sftp internal-sftp

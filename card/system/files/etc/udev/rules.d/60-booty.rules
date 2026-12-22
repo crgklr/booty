@@ -1,0 +1,4 @@
+# What the door needs without being root.
+SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660"
+SUBSYSTEM=="i2c-dev", GROUP="i2c", MODE="0660"
+KERNEL=="tty0", GROUP="booty-console", MODE="0660"

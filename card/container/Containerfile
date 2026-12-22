@@ -1,0 +1,17 @@
+# Everything needed to build and test the card, on an ordinary 64-bit PC. Debian 13, as on the Pi.
+FROM docker.io/library/debian:trixie
+RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-install-recommends \
+    build-essential pkgconf curl ca-certificates cmake nasm \
+    mmdebstrap debian-archive-keyring gpg arch-test systemd procps openssl qemu-user-static qemu-system-arm openssh-client \
+    squashfs-tools dosfstools mtools e2fsprogs fdisk util-linux xz-utils zstd minisign file cpio kmod \
+    binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu g++-aarch64-linux-gnu libc6-dev-arm64-cross \
+    libgstreamer1.0-dev:arm64 libgstreamer-plugins-base1.0-dev:arm64 libfontconfig-dev:arm64 libxkbcommon-dev:arm64 \
+    libudev-dev:arm64 libinput-dev:arm64 libdrm-dev:arm64 libgbm-dev:arm64 libegl-dev:arm64 libgles-dev:arm64 \
+    && rm -rf /var/lib/apt/lists/*
+# The same compiler as the project's build box.
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/cache/cargo PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN curl -sSf https://sh.rustup.rs | CARGO_HOME=/opt/cargo sh -s -- -y --profile minimal \
+    --default-toolchain 1.100.1 --target aarch64-unknown-linux-gnu --component clippy,rustfmt
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+    CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++ \
+    PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_LIBDIR_aarch64_unknown_linux_gnu=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig

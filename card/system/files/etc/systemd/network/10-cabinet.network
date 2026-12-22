@@ -1,0 +1,15 @@
+# The wired port talks to the NetDIMM and to nothing else: no way out, no names, nothing to wait for.
+[Match]
+Type=ether
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+Address=10.77.0.1/24
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+LLMNR=no
+MulticastDNS=no
+ConfigureWithoutCarrier=yes
+IgnoreCarrierLoss=yes

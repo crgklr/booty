@@ -1,0 +1,10 @@
+[Unit]
+Description=Choose which Booty to run, taking a new one from the card if there is one
+Requires=booty-card.service
+After=booty-card.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/booty/app-start
+TimeoutStartSec=2min

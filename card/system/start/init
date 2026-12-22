@@ -1,0 +1,42 @@
+#!/bin/busybox sh
+# The first thing Linux runs: find the card, name its two hidden sections, start the system in the first.
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs dev /dev
+/bin/busybox --install -s /bin
+
+for word in $(cat /proc/cmdline); do
+  case $word in
+    booty.card=*) card=${word#*=} ;;
+    booty.system=*) system=${word#*=} ;;
+    booty.data=*) data=${word#*=} ;;
+  esac
+done
+
+give_up() {
+  echo "Booty's card cannot be read: $1. Write the card again, or try another card." >/dev/tty1
+  sleep 60
+  reboot -f
+}
+
+insmod /squashfs.ko || give_up "no squashfs"
+
+# The card is found by its signature, so it does not matter which slot or USB port it is in.
+tries=0
+until boot=$(grep -ls "^PARTUUID=$card-01" /sys/class/block/*/uevent); do
+  tries=$((tries + 1))
+  [ $tries -lt 300 ] || give_up "it was not found"
+  sleep 0.1
+done
+boot=${boot%/uevent}
+boot=$(basename "$(readlink -f "$boot")")
+disk=/dev/${boot%1}
+part=$disk
+disk=${disk%p}
+
+addpart "$disk" 5 "${system%+*}" "${system#*+}" || give_up "no system section"
+addpart "$disk" 6 "${data%+*}" "${data#*+}"
+mount -t squashfs -o ro "${part}5" /root || give_up "the system section is damaged"
+umount /sys /proc
+mount -o move /dev /root/dev
+exec switch_root /root /sbin/init

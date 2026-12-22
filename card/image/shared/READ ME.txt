@@ -1,0 +1,8 @@
+Put your game files in the Games folder.
+Then eject the card, put it back in the Raspberry Pi and turn it on.
+
+Games   Your game files. Folders inside it are fine.
+Art     Pictures and clips. Booty works without them.
+
+To update Booty, copy the new .booty file here, beside this one.
+If something goes wrong, make a folder here named Logs. Booty fills it the next time it starts.
