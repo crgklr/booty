@@ -3,8 +3,15 @@ name = "booty-rom"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+description = "What a game file is, and how to prepare it for sending"
 
 [lints]
 workspace = true
 
 [dependencies]
+crc32fast = "1"
+sha1 = "0.10"
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
