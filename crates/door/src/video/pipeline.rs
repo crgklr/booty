@@ -8,13 +8,15 @@ use gstreamer_app::{AppSink, AppSinkCallbacks};
 use gstreamer_video as gst_video;
 use std::{
     path::PathBuf,
-    sync::{Arc, mpsc},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     thread,
     time::{Duration, Instant},
 };
 
 /// A hardware decoder that has shown nothing by now never will.
 const PATIENCE: Duration = Duration::from_secs(3);
+/// Nor will one that stops for this long in the middle of a clip go on. Pictures come thirty times a second.
+const STALL: Duration = Duration::from_secs(2);
 
 pub enum Order {
     Play(Playlist),
@@ -38,9 +40,21 @@ struct Playing {
     pipeline: gst::Pipeline,
     playlist: Playlist,
     at: usize,
-    /// When to give up on the hardware decoder. Cleared once it works.
-    deadline: Option<Instant>,
+    /// When the last picture came, or the clip began. `None` when the video hardware is not used.
+    alive: Option<Arc<Mutex<Instant>>>,
     started: bool,
+}
+
+impl Playing {
+    /// When to give up on the hardware decoder, unless a picture comes first.
+    fn deadline(&self) -> Option<Instant> {
+        let last = *lock(self.alive.as_ref()?);
+        Some(last + if self.started { STALL } else { PATIENCE })
+    }
+}
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Drop for Playing {
@@ -69,14 +83,14 @@ impl Worker {
         };
         thread::Builder::new().name("video".into()).spawn(move || {
             loop {
-                let wait = worker.playing.as_ref().and_then(|p| p.deadline);
+                let wait = worker.playing.as_ref().and_then(Playing::deadline);
                 let order = match wait.map(|deadline| deadline.saturating_duration_since(Instant::now())) {
                     None => inbox.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
                     Some(left) => inbox.recv_timeout(left),
                 };
                 match order {
                     Ok(order) => worker.obey(order),
-                    Err(mpsc::RecvTimeoutError::Timeout) => worker.give_up("the video hardware shows nothing"),
+                    Err(mpsc::RecvTimeoutError::Timeout) => worker.look_after(),
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
             }
@@ -93,24 +107,32 @@ impl Worker {
         }
     }
 
+    /// The time is up, unless pictures came meanwhile.
+    fn look_after(&mut self) {
+        let deadline = self.playing.as_ref().and_then(Playing::deadline);
+        if deadline.is_some_and(|deadline| deadline <= Instant::now()) {
+            self.give_up("the video hardware shows nothing");
+        }
+    }
+
     fn clear(&mut self) {
         self.count += 1;
         self.playing = None;
-        *self.slot.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *lock(&self.slot) = None;
     }
 
     fn begin(&mut self, playlist: Playlist, at: usize) {
         self.clear();
         let Some(clip) = playlist.clips.get(at).cloned() else { return };
-        let deadline = self.hardware().map(|_| Instant::now() + PATIENCE);
-        let pipeline = self.build(&clip, &playlist).unwrap_or_else(|e| {
+        let alive = self.hardware().map(|_| Arc::new(Mutex::new(Instant::now())));
+        let pipeline = self.build(&clip, &playlist, alive.clone()).unwrap_or_else(|e| {
             log::warn!("{e:#}");
             // Stands in for the one that could not be made, so there is one way to give up.
             gst::Pipeline::new()
         });
         // Paused first: the first picture is the one at the clip's start, and only a seek gets there.
         let failed = pipeline.children().is_empty() || pipeline.set_state(gst::State::Paused).is_err();
-        self.playing = Some(Playing { pipeline, playlist, at, deadline, started: false });
+        self.playing = Some(Playing { pipeline, playlist, at, alive, started: false });
         if failed {
             self.give_up("it cannot be played");
         }
@@ -123,6 +145,13 @@ impl Worker {
         let (mut playlist, at) = (playing.playlist.clone(), playing.at);
         log::warn!("{}: {why}", playlist.clips[at].path.display());
         let was_hardware = self.hardware().is_some();
+        if was_hardware && let Some(stuck) = self.playing.take() {
+            // Stopping hardware that hangs may hang too, and must not hold up the clip.
+            let stopping = thread::Builder::new().name("video stop".into()).spawn(move || drop(stuck));
+            if let Err(e) = stopping {
+                log::warn!("no thread to stop a clip on: {e}");
+            }
+        }
         self.clear();
         if was_hardware {
             log::warn!("clips are decoded by the processor from now on");
@@ -144,7 +173,10 @@ impl Worker {
         match message.view() {
             // Every seek ends in one of these too, and only the first starts the clip.
             MessageView::AsyncDone(_) if !playing.started => {
-                (playing.started, playing.deadline) = (true, None);
+                playing.started = true;
+                if let Some(alive) = &playing.alive {
+                    *lock(alive) = Instant::now();
+                }
                 self.rewind();
                 if let Some(playing) = &self.playing
                     && let Err(e) = playing.pipeline.set_state(gst::State::Playing)
@@ -152,6 +184,7 @@ impl Worker {
                     log::warn!("a clip did not start: {e}");
                 }
             }
+            // Not a sign of life: a decoder that lost its pictures still comes to the end.
             MessageView::Eos(_) => {
                 if playing.playlist.clips.len() == 1 {
                     self.rewind();
@@ -182,7 +215,12 @@ impl Worker {
         }
     }
 
-    fn build(&self, clip: &Clip, playlist: &Playlist) -> anyhow::Result<gst::Pipeline> {
+    fn build(
+        &self,
+        clip: &Clip,
+        playlist: &Playlist,
+        alive: Option<Arc<Mutex<Instant>>>,
+    ) -> anyhow::Result<gst::Pipeline> {
         let decoder = match self.hardware() {
             Some(decoder) => decoder.to_owned(),
             // Two threads: enough for these clips, and the drawing thread keeps cores of its own.
@@ -219,21 +257,26 @@ impl Worker {
         };
         frames.set_max_buffers(1);
         frames.set_drop(true);
-        self.deliver(&frames, clip.path.clone());
+        self.deliver(&frames, clip.path.clone(), alive);
+        #[cfg(feature = "dev")]
+        crate::dev::stall_decoder(&pipeline);
         self.listen(&pipeline)?;
         Ok(pipeline)
     }
 
     /// Puts each new frame in the slot.
-    fn deliver(&self, frames: &AppSink, clip: PathBuf) {
+    fn deliver(&self, frames: &AppSink, clip: PathBuf, alive: Option<Arc<Mutex<Instant>>>) {
         let (slot, new_frame, shared) = (self.slot.clone(), self.new_frame.clone(), self.shared.clone());
         let take = move |sample: gst::Sample| {
+            if let Some(alive) = &alive {
+                *lock(alive) = Instant::now();
+            }
             let waiting = match &shared {
                 Some(shared) => shared.frame(&sample).map(Waiting::Texture),
                 None => pixels(&sample).map(Waiting::Pixels),
             };
             if let Some(waiting) = waiting {
-                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some((clip.clone(), waiting));
+                *lock(&slot) = Some((clip.clone(), waiting));
                 new_frame();
             }
             Ok(gst::FlowSuccess::Ok)

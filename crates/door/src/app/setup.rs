@@ -8,13 +8,42 @@ use booty_proto::{Now, Region, Request};
 const LOOK_AGAIN: Duration = Duration::from_secs(3);
 const DONE: &str = "1";
 
-#[derive(Default)]
 pub struct SetupScreen {
     searching: bool,
     searched: Option<Instant>,
-    address: Option<String>,
-    /// What the new cabinet is set to.
+    pub address: Option<String>,
+    /// The owner typed the address, so nothing says yet that a cabinet is there.
+    typed: bool,
+    /// What the new cabinet is, and what it is set to.
+    pub system: System,
     pub region: Region,
+}
+
+impl Default for SetupScreen {
+    fn default() -> Self {
+        Self {
+            searching: false,
+            searched: None,
+            address: None,
+            typed: false,
+            system: System::Naomi,
+            region: Region::default(),
+        }
+    }
+}
+
+impl SetupScreen {
+    pub fn typed(&mut self, address: String) {
+        (self.address, self.typed) = (Some(address), true);
+    }
+
+    fn found(&mut self, addresses: Vec<String>) {
+        self.searching = false;
+        // The owner knows better than a search that was still running.
+        if !self.typed {
+            self.address = addresses.into_iter().next().or(self.address.take());
+        }
+    }
 }
 
 pub fn connect(door: &Door) {
@@ -32,6 +61,12 @@ pub fn connect(door: &Door) {
             app.show_setup();
         });
     });
+    view.on_set_system(|n| {
+        with_app(|app| {
+            app.setup.system = owner::SYSTEMS.get(n as usize).copied().unwrap_or(System::Naomi);
+            app.show_setup();
+        });
+    });
     view.on_type_address(|| with_app(App::type_address));
     view.on_start(|| {
         with_app(|app| {
@@ -43,7 +78,7 @@ pub fn connect(door: &Door) {
 }
 
 impl App {
-    fn has_no_cabinet(&self) -> bool {
+    pub(super) fn has_no_cabinet(&self) -> bool {
         matches!(self.state.as_ref().map(|s| &s.now), Some(Now::NoCabinet))
     }
 
@@ -64,9 +99,8 @@ impl App {
     }
 
     pub(super) fn found(&mut self, addresses: Vec<String>) {
-        self.setup.searching = false;
+        self.setup.found(addresses);
         self.checked();
-        self.setup.address = addresses.into_iter().next().or(self.setup.address.take());
         self.refresh();
     }
 
@@ -93,9 +127,14 @@ impl App {
             None => SetupStep::Looking,
         });
         view.set_address(self.setup.address.clone().unwrap_or_default().into());
+        view.set_typed(self.setup.typed);
+        view.set_systems(owner::system_names());
+        view.set_system(owner::system_place(self.setup.system));
         view.set_regions(door.global::<Say>().invoke_regions());
         view.set_region(owner::region_place(self.setup.region));
-        let painting = Self::painting(Some(System::Naomi), 900, 600);
+        // The system's name stands below it once there is one to choose.
+        let height = if self.setup.address.is_some() { 500 } else { 600 };
+        let painting = Self::painting(Some(self.setup.system), 900, height);
         view.set_painting(self.pictures.get(&painting).unwrap_or_default());
         view.set_games(self.stock.games.len() as i32);
         let mut spines = Vec::new();
@@ -113,5 +152,22 @@ impl App {
             });
         }
         put(&view.get_spines(), spines, |m| view.set_spines(m));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_address_is_not_replaced_by_a_late_search() {
+        let mut setup = SetupScreen::default();
+        setup.found(vec!["10.77.0.2".into()]);
+        assert_eq!(setup.address.as_deref(), Some("10.77.0.2"));
+        setup.found(Vec::new());
+        assert_eq!(setup.address.as_deref(), Some("10.77.0.2"));
+        setup.typed("10.77.0.9".into());
+        setup.found(vec!["10.77.0.2".into()]);
+        assert_eq!((setup.address.as_deref(), setup.typed), (Some("10.77.0.9"), true));
     }
 }

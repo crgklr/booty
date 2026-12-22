@@ -254,6 +254,7 @@ impl App {
         let still = if large { self.first_frame(n, 800, 600) } else { slint::Image::default() };
         let maker = walls::maker(&game);
         BookFace {
+            needs: self.lacking(n),
             game: n as i32,
             main_caps: game.main_title.to_uppercase().into(),
             rest_caps: rest.to_uppercase().into(),

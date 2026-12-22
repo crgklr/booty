@@ -1,5 +1,5 @@
 import { Theme, Ink, Face } from "../theme.slint";
-import { Words, Down, Side } from "../parts/words.slint";
+import { Words, Down, Side, PlayWords } from "../parts/words.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
 export struct BookFace {
@@ -19,6 +19,8 @@ export struct BookFace {
     accent-text: color,
     foot: image,
     still: image,
+    // What the cabinet lacks, in place of PLAY.
+    needs: string,
 }
 
 export struct BookPlace {
@@ -137,16 +139,13 @@ component Book inherits Rectangle {
             y: 600px;
             width: 200px;
             height: 200px;
-            background: Theme.white.mix(root.face.accent, root.play-flash);
-            property <length> size: 152px / max(0.1, Ink.width(@tr("PLAY"), Face.poster));
-            Words {
+            background: Theme.white.mix(root.face.needs == "" ? root.face.accent : Theme.ink, root.play-flash);
+            PlayWords {
                 x: 100px;
-                y: 100px - parent.size * Theme.cap / 2;
-                text: @tr("PLAY");
-                face: Face.poster;
-                size: parent.size;
-                side: Side.center;
-                color: root.play-flash > 0.5 ? Theme.ink : root.face.accent-text;
+                y: 100px;
+                room: 152px;
+                needs: root.face.needs;
+                color: root.play-flash > 0.5 ? Theme.ink : root.face.needs == "" ? root.face.accent-text : Theme.white;
             }
         }
     }

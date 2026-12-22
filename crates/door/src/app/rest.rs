@@ -59,6 +59,8 @@ pub fn connect(door: &Door) {
 impl App {
     /// Once a second.
     pub(super) fn tick(&mut self) {
+        #[cfg(feature = "dev")]
+        crate::dev::freeze(self.began.elapsed());
         self.keep_looking();
         self.watch_silence();
         self.watch_quiet();

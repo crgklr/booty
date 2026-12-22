@@ -19,6 +19,7 @@ mod walls;
 
 use crate::{
     Clip, Door, Ink, Kind, Look, Motion, Say,
+    alive::Alive,
     cabinet::{Heard, Service},
     ink,
     meter::Meter,
@@ -71,6 +72,16 @@ pub fn run() -> anyhow::Result<()> {
     with_app(|app| (app.service, app.store) = (Some(service), Some(store)));
     let clock = Timer::default();
     clock.start(TimerMode::Repeated, Duration::from_secs(1), || with_app(App::tick));
+    let heart = Timer::default();
+    if let Some(every) = APP.with_borrow(|app| Some(app.as_ref()?.borrow().alive.as_ref()?.every)) {
+        heart.start(TimerMode::Repeated, every, || {
+            with_app(|app| {
+                if app.alive.as_mut().is_some_and(Alive::beat) {
+                    app.redraw();
+                }
+            });
+        });
+    }
     let result = door.run();
     APP.take();
     Ok(result?)
@@ -150,6 +161,11 @@ fn draw(door: &Door) -> anyhow::Result<()> {
                     }
                 }
                 RenderingState::AfterRendering => {
+                    with_app(|app| {
+                        if let Some(alive) = &mut app.alive {
+                            alive.drawn();
+                        }
+                    });
                     if let Some(text) = meter.as_mut().and_then(Meter::after) {
                         log::info!("{text}");
                         door.set_meter(text.into());
@@ -194,6 +210,8 @@ struct App {
     owner: owner::OwnerScreens,
     setup: setup::SetupScreen,
     rest: rest::RestScreen,
+    /// Set when systemd checks on the door.
+    alive: Option<Alive>,
     /// Holds a screen still for its picture.
     #[cfg(feature = "dev")]
     jump: Option<crate::dev::Jump>,
@@ -251,6 +269,7 @@ impl App {
             owner: owner::OwnerScreens::default(),
             setup: setup::SetupScreen::default(),
             rest: rest::RestScreen::new()?,
+            alive: Alive::from_environment(),
             #[cfg(feature = "dev")]
             jump: crate::dev::jump()?,
         };

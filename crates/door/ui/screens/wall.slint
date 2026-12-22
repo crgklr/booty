@@ -1,6 +1,6 @@
 import { Theme, Ink, Face } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
-import { Words, Down, Poster, Side } from "../parts/words.slint";
+import { Words, Down, Poster, Side, PlayWords } from "../parts/words.slint";
 import { Block, Button, Booty, Heart } from "../parts/block.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
@@ -42,6 +42,8 @@ export global FavoritesView {
     in property <image> cover;
     in property <string> main;
     in property <string> facts;
+    // What the cabinet lacks, in place of PLAY.
+    in property <string> needs;
     callback open(int);
     callback more;
     callback play;
@@ -165,11 +167,10 @@ export component Favorites inherits Rectangle {
             y: 600px;
             width: 300px;
             height: 200px;
-            fill: one.look.accent;
-            text-color: one.look.accent-text;
+            fill: FavoritesView.needs == "" ? one.look.accent : Theme.ink;
+            text-color: FavoritesView.needs == "" ? one.look.accent-text : Theme.white;
             tapped => { FavoritesView.play(); }
-            property <length> size: 252px / max(0.1, Ink.width(@tr("PLAY"), Face.poster));
-            Words { x: 150px; y: 100px - play.size * Theme.cap / 2; text: @tr("PLAY"); face: Face.poster; size: play.size; side: Side.center; color: play.now-color; }
+            PlayWords { x: 150px; y: 100px; room: 252px; needs: FavoritesView.needs; color: play.now-color; }
         }
     }
     if root.count > 1: Rectangle {

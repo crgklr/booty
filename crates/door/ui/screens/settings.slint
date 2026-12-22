@@ -14,6 +14,9 @@ export global SettingsView {
     // Cabinet.
     in property <string> name;
     in property <string> system;
+    in property <[string]> systems;
+    // Position of its own, or -1.
+    in property <int> system-place;
     in property <string> address;
     in property <bool> vertical;
     in property <bool> key-chip;
@@ -28,6 +31,7 @@ export global SettingsView {
     callback set-vertical(bool);
     callback set-key-chip(bool);
     callback set-region(int);
+    callback set-system(int);
     callback check;
 
     // Power-on.
@@ -75,41 +79,58 @@ component Line inherits Block {
 
 component CabinetPane inherits Rectangle {
     property <color> fill: Theme.peach;
+    // Six lines share the 400 px between the name and the connection.
+    pure function top(n: int) -> length { 200px + round(400 * n / 6) * 1px }
+    pure function tall(n: int) -> length { root.top(n + 1) - root.top(n) }
     Image { x: 600px; y: 0px; width: 200px; height: 200px; source: SettingsView.painting; }
     Fitted { x: Theme.margin; y: 42px; text: SettingsView.name.to-uppercase(); room: 500px; largest: 100px; }
     Words { x: Theme.margin; y: 134px; text: SettingsView.system; }
-    Line { y: 200px; label: @tr("Name"); value: SettingsView.name; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; tapped => { SettingsView.change-name(); } }
-    Line { y: 280px; label: @tr("Address"); value: SettingsView.address; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; tapped => { SettingsView.change-address(); } }
-    Line { y: 360px; label: @tr("Monitor"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Line { y: root.top(0); tall: root.tall(0); label: @tr("Name"); value: SettingsView.name; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; tapped => { SettingsView.change-name(); } }
+    Line { y: root.top(1); tall: root.tall(1); label: @tr("Address"); value: SettingsView.address; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; tapped => { SettingsView.change-address(); } }
+    Line { y: root.top(2); tall: root.tall(2); label: @tr("System"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Choices {
+        x: 180px;
+        y: root.top(2);
+        width: 620px;
+        height: root.tall(2);
+        options: SettingsView.systems;
+        chosen: SettingsView.system-place;
+        size: 30px;
+        edge: 6px;
+        fill: root.fill;
+        text-color: Theme.ink;
+        choose(n) => { SettingsView.set-system(n); }
+    }
+    Line { y: root.top(3); tall: root.tall(3); label: @tr("Monitor"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; }
     Choices {
         x: 400px;
-        y: 360px;
+        y: root.top(3);
         width: 400px;
-        height: 80px;
+        height: root.tall(3);
         options: [@tr("Horizontal"), @tr("Vertical")];
         chosen: SettingsView.vertical ? 1 : 0;
         fill: root.fill;
         text-color: Theme.ink;
         choose(n) => { SettingsView.set-vertical(n == 1); }
     }
-    Line { y: 440px; label: @tr("Zero key chip"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; }
+    Line { y: root.top(4); tall: root.tall(4); label: @tr("Zero key chip"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
     Choices {
         x: 400px;
-        y: 440px;
+        y: root.top(4);
         width: 400px;
-        height: 80px;
+        height: root.tall(4);
         options: [@tr("Yes"), @tr("No")];
         chosen: SettingsView.key-chip ? 0 : 1;
         fill: root.fill;
         text-color: Theme.ink;
         choose(n) => { SettingsView.set-key-chip(n == 0); }
     }
-    Line { y: 520px; label: @tr("Region"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 0); text-color: Theme.ink; }
+    Line { y: root.top(5); tall: root.tall(5); label: @tr("Region"); enabled: false; fill: Theme.step(root.fill, Theme.ink, 1); text-color: Theme.ink; }
     Choices {
         x: 180px;
-        y: 520px;
+        y: root.top(5);
         width: 620px;
-        height: 80px;
+        height: root.tall(5);
         options: SettingsView.regions;
         chosen: SettingsView.region;
         size: 30px;
@@ -118,7 +139,7 @@ component CabinetPane inherits Rectangle {
         text-color: Theme.ink;
         choose(n) => { SettingsView.set-region(n); }
     }
-    for n in 4: Rectangle { x: 0px; y: 278px + n * 80px; width: 800px; height: 4px; background: root.fill; }
+    for n in 5: Rectangle { x: 0px; y: root.top(n + 1) - 2px; width: 800px; height: 4px; background: root.fill; }
     BigButton { x: 0px; y: 600px; width: 580px; height: 200px; enabled: false; text: SettingsView.connection; more: SettingsView.on-it; most: 70px; fill: Theme.ink; }
     Button { x: 580px; y: 600px; width: 220px; height: 200px; text: @tr("Check again"); size: 36px; fill: Theme.yellow; text-color: Theme.ink; tapped => { SettingsView.check(); } }
 }
@@ -233,9 +254,10 @@ component AboutPane inherits Rectangle {
     property <color> fill: Theme.char(0.18);
     Image { x: 0px; y: 0px; width: 800px; height: 300px; source: SettingsView.arcade; }
     Fitted { x: Theme.margin; y: 324px; text: "THE FIRST BITE"; room: 420px; color: Theme.peach; }
-    Words { x: Theme.margin; y: 412px; text: @tr("Made and painted by Craig Keller."); color: Theme.white; }
-    Words { x: Theme.margin; y: 450px; text: @tr("Cabinet tools by DragonMinded. Game facts from IGDB."); color: Theme.white; }
-    Line { y: 500px; tall: 98px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
+    Words { x: Theme.margin; y: 402px; text: @tr("Made and painted by Craig Keller."); color: Theme.white; }
+    Words { x: Theme.margin; y: 440px; text: @tr("Cabinet tools by DragonMinded."); color: Theme.white; }
+    Words { x: Theme.margin; y: 478px; text: @tr("Game facts from IGDB. Art and video from ScreenScraper."); color: Theme.white; }
+    Line { y: 518px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
     Rectangle { x: 0px; y: 598px; width: 800px; height: 4px; background: root.fill; }
     Button { x: 0px; y: 602px; width: 800px; height: 198px; text: @tr("Shut down"); fill: Theme.step(root.fill, Theme.white, 0); tapped => { SettingsView.shut-down(); } }
 }
