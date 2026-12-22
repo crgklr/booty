@@ -77,6 +77,10 @@ fn catalog(path: &Path) {
            (1,1,'cover','media/igdb/cover.jpg','igdb','a',300,400,NULL,0,1),(2,1,'screenshot','media/igdb/second.jpg','igdb','b',640,480,NULL,0,0),
            (3,1,'screenshot','media/igdb/first.jpg','igdb','c',640,480,NULL,1,1),(4,1,'gameplay','media/screenscraper/1.mp4','screenscraper','1',640,480,30.5,0,1),
            (5,1,'logo','media/screenscraper/gone.png','screenscraper','1',9,9,NULL,0,1);
+         INSERT INTO page_words VALUES(1,'3 on 3 tag',NULL),(4,NULL,'It floats.');
+         INSERT INTO roster_words VALUES(1,1,0,'C'),(1,0,1,'B'),(1,0,0,'A');
+         INSERT INTO credits VALUES(1,'Pictures Inc.','https://example.com'),(2,'A Friend',NULL);
+         INSERT INTO credit_gives VALUES(1,'video'),(1,'words'),(2,'tools');
          INSERT INTO crops VALUES(1,'foot',1,0.25,0,0.75,1,'rule');
          INSERT INTO clips VALUES(4,1500,29000,'rule','media/posters/one.jpg',640,480);
          INSERT INTO splash VALUES(1,5,1,0,0,1,1,'hand'),(2,1,3,0,0,1,1,'hand'),(3,1,5,0,0,1,1,'rule'),(4,1,1,0,0.25,1,0.75,'rule'),(5,4,1,0,0,1,1,'rule');",
@@ -213,6 +217,28 @@ fn the_splash_shows_installed_games_once_each_picture_in_order() {
     assert_eq!(names(9), ["first.jpg", "cover.jpg"]);
     assert_eq!(names(1), ["first.jpg"]);
     assert_eq!(library.splash(9)[1].crop, Crop { left: 0.0, top: 0.25, right: 1.0, bottom: 0.75 });
+}
+
+#[test]
+fn a_page_has_its_hand_written_words() {
+    let booty = Booty::new(&[("a.bin", "ALPHA"), ("b.bin", "BETA"), ("old1945.bin", "?")]);
+    let (library, _) = booty.scanned();
+    let words = |id| {
+        let page = library.page(&GameKey::Catalog(id), JAPAN).unwrap().unwrap();
+        (page.play_style, page.highlight)
+    };
+    let roster = vec![vec!["A".into(), "B".into()], vec!["C".into()]];
+    assert_eq!(words(1), (Some("3 on 3 tag".into()), Some(Highlight::Roster(roster))));
+    assert_eq!(words(4), (None, Some(Highlight::Line("It floats.".into()))));
+    assert_eq!(words(5), (None, None));
+}
+
+#[test]
+fn credits_say_who_gave_what() {
+    let credits = Booty::new(&[]).open().credits();
+    assert_eq!((credits[0].name.as_str(), credits[0].url.as_deref()), ("Pictures Inc.", Some("https://example.com")));
+    assert_eq!(credits[0].gave, [Gave::Words, Gave::Video]);
+    assert_eq!((credits[1].url.as_deref(), credits[1].gave.as_slice()), (None, &[Gave::Tools][..]));
 }
 
 #[test]
