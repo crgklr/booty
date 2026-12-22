@@ -140,15 +140,18 @@ good, damaged and crashing updates.
 
 QEMU runs the real kernel, start code, system and services. It does not run the Pi's firmware, so `bootcode.bin`,
 `start.elf` and `config.txt` are unproven. It has no graphics processor, HDMI, video decoder or real network port, its
-watchdog fires the moment it is armed, and its timing means nothing. Its card slot sometimes loses a single-sector
-write when busy, which the USB route does not, so the one test that writes to BOOTY from the Pi goes through USB.
+watchdog fires the moment it is armed, and its timing means nothing. Its card slot
+sometimes loses a write to BOOTY when busy, and once the kernel's card driver crashed there. The same writes through a
+USB card reader have not failed, so the one test that writes to BOOTY from the Pi goes that way. We take it for QEMU's
+fault, because every Raspberry Pi OS card is written this way by this driver, but only a real Pi 3 can settle it.
 
 On the real Pi, in this order:
 
 1. It starts, and nothing shows before the splash. Time from power to splash, with a stopwatch.
 2. Picture at 1280x800, touch, and clips playing through the hardware decoder.
 3. BOOTY fills a real card, and opens on Windows and a Mac before and after. Eject it, and also pull it out.
-4. Twenty power cuts, some in the first ten seconds. The `Logs` folder works.
+4. Twenty power cuts, some in the first ten seconds. The `Logs` folder works, ten starts in a row, and BOOTY is still
+   sound on a computer afterwards.
 5. The NetDIMM answers at 10.77.0.2 over the real cable.
 6. The watchdog: `echo c > /proc/sysrq-trigger` over SSH restarts it (first `sysctl kernel.sysrq=1`).
 7. The screen goes dark when idle, and `ddcutil detect` says whether it can be dimmed.

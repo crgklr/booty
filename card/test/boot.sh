@@ -38,8 +38,7 @@ check "after the plug is pulled /data needs only its journal replayed" sh -c "e2
 [ "$(number_at $card 474)" = $((67108864 - SHARED_START_MIB * 2048)) ] && ok "BOOTY fills the card" || fail "BOOTY did not grow"
 
 # The second start is from a USB card reader, and with a Logs folder, which makes the Pi write to BOOTY. The two go
-# together here because QEMU's card slot now and then loses such a write when it is busy: the kernel's own driver
-# reports it in a state it cannot be in. The same kernel, card and writes through USB are always right.
+# together here because QEMU's card slot now and then loses such a write when it is busy. See README.md.
 shared mmd $card ::Logs
 log=$work/boot2.log
 socket=usb pi_on $log
