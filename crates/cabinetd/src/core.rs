@@ -245,11 +245,6 @@ impl<W: World> Core<W> {
             Request::SetCabinet { cabinet } => self.set_cabinet(cabinet, now),
             Request::Send { game } => self.send(game, now),
             Request::Cancel => self.cancel(now),
-            Request::FinishedPlaying => {
-                self.in_use_until = None;
-                self.save(now);
-                Ok(vec![])
-            }
             Request::Find => self.find(client),
             Request::SetPowerOn { power_on } => self.set_power_on(power_on, now),
         };

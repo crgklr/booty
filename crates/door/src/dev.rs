@@ -225,7 +225,7 @@ impl<H: Fn(Heard)> Pretend<H> {
                 Some(name) => (self.heard)(Heard::Refused(problem(name).unwrap_or(Problem::CannotReach))),
                 None => self.send(game, inbox),
             },
-            Request::Cancel | Request::FinishedPlaying => self.tell(Now::Empty),
+            Request::Cancel => self.tell(Now::Empty),
             Request::Find => {
                 thread::sleep(Duration::from_secs(3));
                 (self.heard)(Heard::Found(vec!["192.168.1.50".into()]));
