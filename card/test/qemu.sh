@@ -49,3 +49,14 @@ until_says() {
 }
 take_data() { dd if=$card of=$work/data.ext4 bs=1M skip=$DATA_START_MIB count=$DATA_MIB conv=sparse status=none; }
 data_file() { debugfs -R "cat $1" $work/data.ext4 2>/dev/null; }
+# Lets the tests log in to the card, as a developer would.
+remote_login() {
+  ssh-keygen -q -t ed25519 -N '' -f $work/key <<<y >/dev/null 2>&1
+  mcopy -o -i "$card@@$((BOOT_START_MIB * 1048576))" $work/key.pub ::ssh-keys.txt
+}
+# Runs a command there, as soon as login is open.
+pi() {
+  until on_pi true || ! kill -0 $pi_pid 2>/dev/null; do sleep 3; done
+  on_pi "$@"
+}
+on_pi() { ssh -q -i $work/key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=60 root@127.0.0.1 "$@"; }

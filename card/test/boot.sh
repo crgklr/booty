@@ -3,16 +3,13 @@
 . test/qemu.sh
 boot_files
 new_card
-ssh-keygen -q -t ed25519 -N '' -f $work/key <<<y >/dev/null 2>&1
-mcopy -o -i "$card@@$((BOOT_START_MIB * 1048576))" $work/key.pub ::ssh-keys.txt
+remote_login
 head -c 2000000 /dev/urandom >$work/game.bin
 shared mcopy $card $work/game.bin "::Games/A game.bin"
 log=$work/boot1.log
 pi_on $log
 if until_says $log 'stand-in door ready' 900; then ok "the first start reaches the door"; else fail "no door"; tail -40 $log; pi_off; finish; fi
 until_says $log 'Server listening' 300 && ok "ssh-keys.txt opens remote login" || fail "no remote login"
-pi() { ssh -q -i $work/key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=60 root@127.0.0.1 "$@"; }
-until pi true || ! kill -0 $pi_pid; do sleep 3; done
 
 grep -a -o 'CHECK [Fa].*' $log | sort -u | sed 's/^/        /'
 grep -aq 'CHECK FAILED' $log && fail "the stand-ins could not do something, or could do too much" || ok "$(grep -ac 'CHECK ok' $log) permission checks"
@@ -25,14 +22,26 @@ pi 'touch /etc/x /games/x' 2>/dev/null && fail "the system or BOOTY can be writt
 pi 'ps -eo user,comm | grep booty' | sed 's/^/        /'
 pi 'for i in booty-door booty-cabinetd; do systemctl kill -s KILL $i; done; sleep 20; systemctl is-active booty-door booty-cabinetd; systemctl show -P NRestarts booty-door booty-cabinetd' | tr '\n' ' ' | grep -q 'active active 1 *1' && ok "both programs come back when killed" || fail "restart"
 pi 'runuser -u booty-cabinet -- touch /run/booty-door/power-off' 2>/dev/null && fail "the cabinet service can turn the Pi off" || ok "only the door can turn the Pi off"
-restarts=$(pi 'systemctl kill -s STOP booty-door; systemctl show -P NRestarts booty-door')
-sleep 60
-[ "$(pi 'systemctl show -P NRestarts booty-door')" = "$restarts" ] && ok "a frozen door is given time" || fail "a door frozen for a minute was started again already"
-sleep 60
-[ "$(pi 'systemctl show -P NRestarts booty-door')" = $((restarts + 1)) ] && [ "$(pi 'systemctl is-active booty-door')" = active ] && ok "then it is started again" || fail "a frozen door stays"
-pi 'journalctl -b -u booty-door | grep -i watchdog' | head -3 | sed 's/^/        /'
-sleep 100
-[ "$(pi 'systemctl show -P NRestarts booty-door')" = $((restarts + 1)) ] && ok "a door that says it is alive is left alone" || fail "a healthy door was started again"
+# A door that is frozen, then one that cannot draw for minutes on end, as when the screen is unplugged.
+door_restarts() { pi 'systemctl show -P NRestarts booty-door'; }
+cabinet=$(pi 'systemctl show -P MainPID -P NRestarts booty-cabinetd')
+before=$(door_restarts)
+pi 'systemctl kill -s STOP booty-door'
+sleep 40
+[ "$(door_restarts)" = "$before" ] && ok "a frozen door is given time" || fail "a frozen door was started again too soon"
+sleep 45
+[ "$(door_restarts)" = $((before + 1)) ] && ok "then it is started again" || fail "a frozen door stays"
+pi 'touch /run/booty/cannot-draw'
+sleep 400
+silent=$(door_restarts)
+[ "$silent" -ge $((before + 6)) ] && ok "a door that cannot draw is started again each time ($((silent - before - 1)) times)" || fail "it was given up after $silent"
+pi 'rm /run/booty/cannot-draw'
+sleep 70
+silent=$(door_restarts)
+sleep 130
+[ "$(door_restarts)" = "$silent" ] && [ "$(pi 'systemctl is-active booty-door')" = active ] && ok "and stays once it can draw" || fail "it does not come back"
+[ "$(pi 'systemctl show -P MainPID -P NRestarts booty-cabinetd')" = "$cabinet" ] && ok "the cabinet service never noticed" || fail "the cabinet service was started again too"
+pi 'systemctl show -p Restart -p StartLimitIntervalUSec booty-door; journalctl -b | grep -i "booty-door.*watchdog"' | head -4 | cut -c1-150 | sed 's/^/        /'
 pi 'cat /sys/class/watchdog/watchdog0/{identity,state,timeout}; systemctl show -p WatchdogDevice -p RuntimeWatchdogUSec' | sed 's/^/        /'
 pi 'systemd-analyze time; systemd-analyze blame | head -12; systemd-analyze critical-chain booty-door.service --no-pager' | sed 's/^/        /'
 pi 'systemctl list-units --type=service --state=running,exited --no-legend --plain | cut -d" " -f1' | tr '\n' ' ' | sed 's/^/        /'; echo

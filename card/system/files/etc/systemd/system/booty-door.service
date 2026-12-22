@@ -12,9 +12,10 @@ ExecStartPre=-/usr/bin/cp /usr/lib/booty/gstreamer.registry /run/booty-door/gstr
 ExecStart=/opt/booty/bin/booty-door
 Restart=always
 RestartSec=1
-# The door tells systemd that it is alive. If it has not for this long it is frozen, and is started again. The time
-# also covers its start, which is slow on a Pi 3.
-WatchdogSec=90
+# The door says that it is alive when it has drawn a frame. After this long without a word it is started again, as often
+# as it takes: without a screen it may never draw. The first word comes with the first frame, so this must be longer
+# than the slowest start on a Pi 3, which is not measured yet.
+WatchdogSec=60
 NotifyAccess=main
 User=booty-door
 Group=booty

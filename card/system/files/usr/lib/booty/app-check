@@ -1,27 +1,43 @@
 #!/bin/sh
 # Runs only while a new Booty is on trial. If neither program stops in this time it is kept; otherwise go back.
-# The time is a little longer than a frozen door is given (WatchdogSec in booty-door.service).
+# The time is longer than a silent door is given (WatchdogSec in booty-door.service), so a frozen one counts as well.
 set -u
 store=/data/system/app
 . "$store/state"
 . /usr/lib/booty/app-state
-crashes() { systemctl show -P NRestarts "$1"; }
+stops() { systemctl show -P NRestarts "$1"; }
+# A small screen's driver may only know "unknown". "Writeback" is not a screen.
+screen() { grep -sLx disconnected /sys/class/drm/*/status | grep -qv Writeback; }
 
-sleep 100
-if [ "$(crashes booty-cabinetd)" -gt 0 ]; then
+screen=there
+for second in $(seq 100); do
+  sleep 1
+  # Its driver may need a while at the start.
+  [ "$second" -le 20 ] || screen || screen=missing
+done
+if [ "$(stops booty-cabinetd)" -gt 0 ]; then
   why="its cabinet service stops"
-elif [ "$(crashes booty-door)" -gt 0 ]; then
-  # Without a screen no door can run, old or new, so that says nothing about this one.
-  grep -qx connected /sys/class/drm/*/status || exit 0
-  why="its screens stop"
-else
+elif [ "$(stops booty-door)" -eq 0 ]; then
   echo "Booty $use runs: keeping it"
   tries=kept
   save_state
   exit 0
+elif [ $screen = missing ]; then
+  # Without a screen every door stops or falls silent, old or new, so this start says nothing about this one.
+  echo "Booty $use could not be tried without a screen: trying it again next time"
+  tries=$((tries - 1))
+  save_state
+  exit 0
+else
+  why="its screens stop"
 fi
 echo "Booty $use does not run: $why. Going back to ${good:-the one in the system}"
 bad="$bad $use" use=$good good= tries=kept
 save_state
+# A game on its way to the cabinet (port 10703) gets there first, unless that takes longer than any send should.
+for second in $(seq 600); do
+  grep -q ':29CF 01 ' /proc/net/tcp || break
+  sleep 1
+done
 /usr/lib/booty/keep-logs
 systemctl reboot

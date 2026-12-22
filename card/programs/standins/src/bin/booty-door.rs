@@ -50,7 +50,10 @@ fn main() {
     println!("stand-in door ready");
     loop {
         thread::sleep(Duration::from_secs(5));
-        let _ = alive();
+        // Nor does the real one say anything while it cannot draw.
+        if !Path::new("/run/booty/cannot-draw").exists() {
+            let _ = alive();
+        }
         // The test makes this file where the real door has its Shut Down button.
         if Path::new("/run/booty/press-shut-down").exists() {
             can("shut down", run("systemctl", &["poweroff"]));

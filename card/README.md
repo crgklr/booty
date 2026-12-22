@@ -116,8 +116,11 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 - The programs run as `booty-cabinet` and `booty-door`. Each can change only its own files in `/data`. The service has
   the 10.77.0.x network, may ping without being root, and has no screen; the door has the screen, touch and decoder and no network.
 - A program that stops is started again after a second, forever. If the whole Pi hangs, its watchdog restarts it.
-- The door must send systemd `WATCHDOG=1` at least every 90 seconds, starting with its first 90. If it does not, it is
-  frozen, and is stopped and started again. Every 10 seconds, from the thread that draws, is a good pace.
+- The door says that it is alive for each frame it is asked to draw (`WATCHDOG=1`, three times a minute). After 60 seconds
+  without a word it is stopped and started again. There is no limit to how often: with the screen unplugged it goes on
+  for as long as that lasts, and the door is back within about a minute of the screen. The cabinet service runs on
+  through all of it. **The first word comes with the first frame, so 60 seconds must be longer than the slowest cold
+  start on a Pi 3.** Nobody has measured that yet.
 - **Shut Down:** the door runs `systemctl poweroff` and gets our own small `systemctl`, which leaves a file in the door's
   own folder. `booty-power-off` sees it, keeps the log and turns the Pi off. The cabinet service cannot write there,
   and the door can ask for nothing else.
@@ -134,7 +137,8 @@ A `.booty` file holds a new `/opt/booty` and a signature. At start it is copied 
 against the key in the system, and it goes on trial. If it runs for 100 seconds without either program stopping or freezing
 it is kept. If one stops, or three starts in a row never get that far, the last good one comes back and that version is
 not tried again. The Booty in the read-only system is never replaced, so there is always one to go back to. A door
-that stops while no screen is connected does not count against an update.
+that stops or falls silent while no screen is connected does not count against an update, and that start is not one
+of the three. Before it starts the Pi again to go back, it waits for a game that is on its way to the cabinet.
 
 An update replaces Booty, not the system under it. A new system means writing the card again, which erases BOOTY and
 `/data`, so favorites would be lost: copy the games off first.
@@ -222,5 +226,7 @@ On the real Pi, in this order:
 5. The NetDIMM answers at 10.77.0.2 over the real cable.
 6. The watchdog: `echo c > /proc/sysrq-trigger` over SSH restarts it (first `sysctl kernel.sysrq=1`).
 7. The screen goes dark when idle, and a test's log says whether `ddcutil` finds it. Shut Down turns the Pi off.
-8. Everything in `crates/door/PI-TEST.md`, as above. Watch that no healthy door is started again after 90 seconds.
+8. Everything in `crates/door/PI-TEST.md`, as above. For the door's 60 seconds: time ten
+   cold starts from `Starting booty-door` in the log to the splash. If the slowest is over 30 seconds, raise
+   `WatchdogSec` in `booty-door.service`, and the 100 seconds in `app-check` with it.
 9. The same card in a Pi 4 and a Pi 5, if there is one.
