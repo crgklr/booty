@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Stage } from "../stage.slint";
 import { Words, Side } from "words.slint";
 
@@ -11,6 +11,9 @@ export component Block inherits Rectangle {
     out property <color> now-color: root.lit > 0.5 ? (root.is-white ? Theme.white : Theme.ink) : root.text-color;
     out property <bool> hit: root.lit > 0.5;
     in property <bool> enabled <=> touch.enabled;
+    // Drawn once and kept as a picture until something in it changes, so a clip elsewhere costs it nothing. Not for a
+    // block that has a clip in it or changes its size as it moves: it would be made anew for every frame.
+    in property <bool> kept: true;
     callback tapped;
 
     property <bool> is-white: root.fill == Theme.white;
@@ -19,6 +22,7 @@ export component Block inherits Rectangle {
 
     background: (root.is-white ? Theme.ink : Theme.white).mix(root.fill, root.lit);
     clip: true;
+    cache-rendering-hint: Keep.pictures && root.kept && root.lit == 0;
 
     touch := TouchArea {
         // A finger that travels is swiping, and a swipe is never a tap.

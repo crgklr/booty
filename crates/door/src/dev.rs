@@ -11,6 +11,7 @@
 //! | `BOOTY_DEV_CABINET` | What the pretend service starts with; see [`Script`]. Not set: the real service is used |
 //! | `BOOTY_DEV_TROUBLE` | How its sends end: a problem's name, `connection_lost@64` to get that far, or `refuse:cannot_reach` |
 //! | `BOOTY_DEV_LINE` | Stands in for the one line on every game's page |
+//! | `BOOTY_DEV_PLAIN` | Set to anything, still blocks are drawn anew for every frame instead of being kept |
 //! | `BOOTY_DEV_SCREEN` | A screen to open at once; see `app/jump.rs` |
 
 #[cfg(not(debug_assertions))]

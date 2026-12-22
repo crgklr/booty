@@ -21,7 +21,19 @@ pub struct Show {
 }
 
 pub fn connect(door: &Door) {
+    // The B is there from the first frame, still empty, as it is in the picture that the card shows before the door runs.
+    door.set_splash(shown(slint::Image::default(), splash::at(Duration::ZERO)));
     door.on_skip_splash(|| with_app(|app| app.splash.skipped = true));
+}
+
+fn shown(art: slint::Image, moment: splash::Moment) -> SplashMoment {
+    SplashMoment {
+        art,
+        b_scale: moment.b_scale,
+        bite_scale: moment.bite_scale,
+        bite_opacity: moment.bite_opacity,
+        line_opacity: moment.line_opacity,
+    }
 }
 
 impl App {
@@ -59,13 +71,7 @@ impl App {
         let moment = splash::at(time);
         self.flip(moment.flip);
         let art = self.splash.cuts.get(self.splash.showing).cloned().and_then(|cut| self.pictures.get(&cut));
-        door.set_splash(SplashMoment {
-            art: art.unwrap_or_default(),
-            b_scale: moment.b_scale,
-            bite_scale: moment.bite_scale,
-            bite_opacity: moment.bite_opacity,
-            line_opacity: moment.line_opacity,
-        });
+        door.set_splash(shown(art.unwrap_or_default(), moment));
         let waiting = self.stage.now() == Kind::Splash && self.home_ready() && !self.stopped();
         if waiting && time >= splash::END.saturating_sub(HEAD_START) && !door.get_home_behind() {
             self.show_home();

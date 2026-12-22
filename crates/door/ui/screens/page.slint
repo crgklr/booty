@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
 import { Words, Named, Side } from "../parts/words.slint";
 import { Block, Button, BigButton, Choices, Heart, Stepper } from "../parts/block.slint";
@@ -152,6 +152,9 @@ export component Page inherits Rectangle {
             Rectangle {
                 x: -240px * (1 - PageView.face);
                 width: 480px;
+                background: root.look.field;
+                // The options' blocks are each kept by themselves.
+                cache-rendering-hint: Keep.pictures && !PageView.turned;
                 if !PageView.turned: FightCard { }
                 if PageView.turned: SwipeGestureHandler {
                     width: 480px;

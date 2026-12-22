@@ -67,6 +67,8 @@ pub fn run() -> anyhow::Result<()> {
     APP.set(Some(app));
     connect(&door);
     with_app(|app| ink::connect(app.ink.clone(), &door.global::<Ink>()));
+    #[cfg(feature = "dev")]
+    door.global::<crate::Keep>().set_pictures(std::env::var_os("BOOTY_DEV_PLAIN").is_none());
     draw(&door)?;
     prepare_video()?;
     let service = listen()?;

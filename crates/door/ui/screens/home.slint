@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Words, Down, Side } from "../parts/words.slint";
 import { Block } from "../parts/block.slint";
 import { Gameplay } from "../parts/gameplay.slint";
@@ -94,6 +94,7 @@ component SystemBlock inherits Block {
 
     fill: root.face.fill;
     text-color: root.face.text-color;
+    kept: false;
 
     Rectangle {
         x: root.spine ? root.closed-width - root.turned : 0px;
@@ -113,7 +114,7 @@ component SystemBlock inherits Block {
             }
         }
         // Pulled out: its name, and a game being played.
-        Rectangle {
+        about := Rectangle {
             y: 512px + (root.spine ? 0px : root.foot * (1 - max(0, root.place.open * 2 - 1)));
             height: root.foot;
             background: root.background;
@@ -121,28 +122,36 @@ component SystemBlock inherits Block {
             property <length> size: min(100px / Theme.cap, (root.name-room - 2 * Theme.margin) / max(0.1, Ink.width(root.face.name, Face.poster)));
             property <length> name-y: (self.height - self.size * Theme.cap - 24px - Theme.body-size * Theme.cap) / 2;
             property <length> facts-y: self.name-y + self.size * Theme.cap + 24px;
-            Words {
-                x: Theme.margin;
-                y: parent.name-y;
-                text: root.face.name;
-                face: Face.poster;
-                size: parent.size;
-                color: root.now-color;
-            }
-            Words {
-                x: Theme.margin;
-                y: parent.facts-y;
-                text: root.face.first-year == 0
-                    ? @tr("{n} game" | "{n} games" % root.face.games)
-                    : @tr("{n} game, {}–{}" | "{n} games, {}–{}" % root.face.games, root.face.first-year, root.face.last-year);
-                color: root.now-color;
-            }
-            Words {
-                x: root.name-room - Theme.margin;
-                y: parent.facts-y;
-                text: @tr("More");
-                side: Side.right;
-                color: root.now-color;
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: root.name-room;
+                height: parent.height;
+                background: root.background;
+                cache-rendering-hint: Keep.pictures;
+                Words {
+                    x: Theme.margin;
+                    y: about.name-y;
+                    text: root.face.name;
+                    face: Face.poster;
+                    size: about.size;
+                    color: root.now-color;
+                }
+                Words {
+                    x: Theme.margin;
+                    y: about.facts-y;
+                    text: root.face.first-year == 0
+                        ? @tr("{n} game" | "{n} games" % root.face.games)
+                        : @tr("{n} game, {}–{}" | "{n} games, {}–{}" % root.face.games, root.face.first-year, root.face.last-year);
+                    color: root.now-color;
+                }
+                Words {
+                    x: root.name-room - Theme.margin;
+                    y: about.facts-y;
+                    text: @tr("More");
+                    side: Side.right;
+                    color: root.now-color;
+                }
             }
             if root.has-gameplay: Gameplay {
                 x: root.name-room;
@@ -159,6 +168,8 @@ component SystemBlock inherits Block {
             x: 0px;
             width: root.closed-width;
             height: root.foot;
+            background: root.background;
+            cache-rendering-hint: Keep.pictures;
             property <length> size: (root.closed-width - 2 * Theme.margin) / max(0.1, Ink.width(root.face.name, Face.poster));
             property <length> name-y: (self.height - self.size * Theme.cap - 24px - Theme.body-size * Theme.cap) / 2;
             Words {
@@ -180,6 +191,8 @@ component SystemBlock inherits Block {
     if root.spine && root.place.open < 0.34: Rectangle {
         x: -root.turned;
         width: root.closed-width;
+        background: root.background;
+        cache-rendering-hint: Keep.pictures;
         Down {
             x: parent.width / 2 + 36px * Theme.cap;
             y: Theme.margin;

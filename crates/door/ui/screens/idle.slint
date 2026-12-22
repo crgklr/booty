@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
 import { Words, Down } from "../parts/words.slint";
 import { Gameplay } from "../parts/gameplay.slint";
@@ -30,6 +30,7 @@ export component Idle inherits Rectangle {
         width: 213px;
         height: 587px;
         background: root.look.field;
+        cache-rendering-hint: Keep.pictures;
         property <bool> two: IdleView.name.length > 1;
         property <length> size: min(108px, 480px / max(0.1, Ink.width(IdleView.name[0], Face.poster)),
             480px / max(0.1, Ink.width(IdleView.name[1], Face.poster)));

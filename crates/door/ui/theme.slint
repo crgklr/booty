@@ -20,6 +20,14 @@ export enum Face { poster, poster75, poster88, poster100, poster112, wide, secon
 // A cut of poster lettering and the size at which some words fill their space.
 export struct Fit { face: Face, size: length }
 
+// Slint draws every part of the screen again for each frame, and a clip makes thirty a second. A block that is still is
+// drawn once into a picture and kept, which is a fraction of the work. A kept box that holds turned lettering needs a
+// color of its own, or its picture is cut short.
+export global Keep {
+    // Off only to compare, in a development build.
+    in property <bool> pictures: true;
+}
+
 export global Theme {
     out property <color> ink: #141014;
     out property <color> white: #ffffff;

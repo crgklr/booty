@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Words, Down, Side, PlayWords } from "../parts/words.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
@@ -75,6 +75,9 @@ component Book inherits Rectangle {
     property <float> play-flash: root.lit == Lit.play ? 1 : 0;
     animate play-flash { duration: root.lit == Lit.play ? 0ms : 110ms; }
 
+    // Keeping a picture of what changes with every frame would only add work, just when a finger waits for its answer.
+    property <bool> flashing: root.flash + root.more-flash + root.play-flash > 0;
+
     // The spine turns away to the left over the first third of the way open.
     property <length> turned: 96px * min(1, root.place.open * 3);
 
@@ -111,7 +114,7 @@ component Book inherits Rectangle {
             y: 600px;
             width: 800px;
             height: 200px;
-            cache-rendering-hint: true;
+            cache-rendering-hint: Keep.pictures && !root.flashing;
             background: root.background;
             Words {
                 x: Theme.margin;
@@ -164,7 +167,7 @@ component Book inherits Rectangle {
         width: 96px;
         height: 800px;
         // Kept like the row. Without a color of its own the kept picture would end where the unturned title does.
-        cache-rendering-hint: true;
+        cache-rendering-hint: Keep.pictures && !root.flashing;
         background: root.background;
         SpineTitle {
             width: 96px;
@@ -217,7 +220,7 @@ export component Shelf inherits Rectangle {
         property <float> flash: root.lit == Lit.back ? 1 : 0;
         animate flash { duration: root.lit == Lit.back ? 0ms : 110ms; }
         background: Theme.white.mix(Theme.ink, self.flash);
-        cache-rendering-hint: true;
+        cache-rendering-hint: Keep.pictures && self.flash == 0;
         SpineTitle {
             width: 96px;
             main: root.title;

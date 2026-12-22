@@ -1,4 +1,4 @@
-import { Theme, Face } from "../theme.slint";
+import { Theme, Face, Keep } from "../theme.slint";
 import { Words, Side } from "../parts/words.slint";
 
 export component Splash inherits Rectangle {
@@ -44,15 +44,19 @@ export component Splash inherits Rectangle {
     }
     // The words drop out of the way first, so Home never slides over them.
     Rectangle {
-        y: 600px + 200px * min(1, root.leaving * 5);
-        height: 200px;
+        y: 636px + 200px * min(1, root.leaving * 5);
+        height: 164px;
+        // Lettering this large is costly. Once it has landed it is kept, while the art above goes on flipping. The box
+        // starts below the B, and has the color behind it so that the words are kept exactly where they are.
+        background: Theme.splash-yellow;
+        cache-rendering-hint: Keep.pictures && root.bite-scale == 1 && root.line-opacity == 1;
         Words {
             x: 640px;
             // Scaling from the middle of the capitals keeps the slam in place.
             transform-origin: { x: 0px, y: 122px * Theme.cap / 2 };
             transform-scale-x: root.bite-scale;
             transform-scale-y: root.bite-scale;
-            y: 622px + 122px * Theme.above-cap - 600px;
+            y: 622px + 122px * Theme.above-cap - 636px;
             opacity: root.bite-opacity;
             visible: root.bite-opacity > 0;
             text: @tr("THE FIRST BITE");
@@ -63,7 +67,7 @@ export component Splash inherits Rectangle {
         }
         Words {
             x: 640px;
-            y: 747px + 29px * Theme.above-cap - 600px;
+            y: 747px + 29px * Theme.above-cap - 636px;
             opacity: root.line-opacity;
             visible: root.line-opacity > 0;
             text: @tr("A NETBOOT LOADER FOR NAOMI ARCADE SYSTEMS BY CRAIG KELLER");

@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
 import { Words, Down, Poster, Side, PlayWords } from "../parts/words.slint";
 import { Block, Button, Booty, Heart } from "../parts/block.slint";
@@ -94,6 +94,7 @@ export component Wall inherits Rectangle {
             fill: cover.field;
             text-color: cover.text-color;
             enabled: cover.turned > 0;
+            kept: false;
             tapped => { WallView.open(cover.game, parent.x, parent.y, parent.width, parent.height); }
             if cover.turned > 0: Image {
                 property <bool> hit: touch.hit;
@@ -149,19 +150,28 @@ export component Favorites inherits Rectangle {
     if root.count == 1: one := Block {
         property <Look> look: FavoritesView.look;
         property <length> size: min(93px, 652px / max(0.1, Ink.width(FavoritesView.main, Face.poster)));
-        property <length> top: 600px + (200px - self.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
+        property <length> top: (200px - self.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
         x: -1000px * root.away;
         y: 0px;
         width: 1000px;
         height: 800px;
+        kept: false;
         fill: self.look.field;
         text-color: self.look.text-color;
         tapped => { FavoritesView.more(); }
         Gameplay { x: 0px; y: 0px; width: 800px; height: 600px; game: one.look.game; still: FavoritesView.still; }
         Image { x: 800px; y: 0px; width: 200px; height: 600px; source: FavoritesView.cover; image-fit: cover; }
-        Words { x: Theme.margin; y: one.top; text: FavoritesView.main; face: Face.poster; size: one.size; color: one.now-color; }
-        Words { x: Theme.margin; y: one.top + one.size * Theme.cap + 24px; text: FavoritesView.facts; color: one.now-color; }
-        Words { x: 676px; y: one.top + one.size * Theme.cap + 24px; text: @tr("More"); side: Side.right; color: one.now-color; }
+        Rectangle {
+            x: 0px;
+            y: 600px;
+            width: 700px;
+            height: 200px;
+            background: one.background;
+            cache-rendering-hint: Keep.pictures;
+            Words { x: Theme.margin; y: one.top; text: FavoritesView.main; face: Face.poster; size: one.size; color: one.now-color; }
+            Words { x: Theme.margin; y: one.top + one.size * Theme.cap + 24px; text: FavoritesView.facts; color: one.now-color; }
+            Words { x: 676px; y: one.top + one.size * Theme.cap + 24px; text: @tr("More"); side: Side.right; color: one.now-color; }
+        }
         play := Block {
             x: 700px;
             y: 600px;

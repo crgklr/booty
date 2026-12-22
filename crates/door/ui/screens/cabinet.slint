@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
 import { Words, Fitted, Poster, Paragraph, Side } from "../parts/words.slint";
 import { Block, Button, BigButton, Booty } from "../parts/block.slint";
@@ -69,19 +69,26 @@ component Meter inherits Rectangle {
     property <length> number-tall: CabinetView.count == "" ? 0px : self.number * Theme.cap + 26px;
     property <length> tall: self.number-tall + CabinetView.note.length * 34px;
     property <length> top: root.inside ? 680px - root.level + Theme.margin : 680px - root.level - Theme.margin - self.tall;
-    if CabinetView.count != "": Words {
-        x: Theme.margin;
+    Rectangle {
+        x: 0px;
         y: root.top;
-        text: CabinetView.count;
-        face: Face.poster;
-        size: root.number;
-        color: root.words;
-    }
-    for line[n] in CabinetView.note: Words {
-        x: Theme.margin;
-        y: root.top + root.number-tall + n * 34px;
-        text: line;
-        color: root.words;
+        width: root.width;
+        height: root.tall;
+        cache-rendering-hint: Keep.pictures;
+        if CabinetView.count != "": Words {
+            x: Theme.margin;
+            y: 0px;
+            text: CabinetView.count;
+            face: Face.poster;
+            size: root.number;
+            color: root.words;
+        }
+        for line[n] in CabinetView.note: Words {
+            x: Theme.margin;
+            y: root.number-tall + n * 34px;
+            text: line;
+            color: root.words;
+        }
     }
     property <int> beat;
     Timer { interval: 180ms; running: CabinetView.busy; triggered => { root.beat = mod(root.beat + 1, 4); } }
@@ -409,6 +416,7 @@ export component CancelQuestion inherits Rectangle {
         width: 480px;
         height: 600px;
         background: Theme.tone(root.look.field, Theme.white, root.look.text-color == Theme.white ? 0.35 : 0);
+        cache-rendering-hint: Keep.pictures;
         Rectangle { x: 0px; y: 600px - root.level; height: root.level; background: root.look.accent; }
         Words { x: Theme.margin; y: root.top; text: "\{CabinetView.percent}%"; face: Face.poster; size: 190px; color: root.words; }
         Words {

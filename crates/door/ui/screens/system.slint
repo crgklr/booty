@@ -1,4 +1,4 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "../theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
 import { Words, Named, Side } from "../parts/words.slint";
 import { Block, Button, Booty } from "../parts/block.slint";
@@ -43,6 +43,7 @@ export component System inherits Rectangle {
         width: 380px;
         height: 600px;
         background: SystemView.fill;
+        cache-rendering-hint: Keep.pictures;
         name := Named { x: Theme.margin; y: 32px; text: SystemView.name; room: 332px; color: SystemView.text-color; }
         Words { x: Theme.margin; y: name.y + name.tall + 20px; text: SystemView.years; color: SystemView.text-color; }
         for line[n] in SystemView.about: Words {
@@ -76,6 +77,7 @@ export component System inherits Rectangle {
             height: 200px;
             animate x, width { duration: 240ms; easing: ease-out; }
             fill: SystemView.fill;
+            kept: false;
             tapped => { SystemView.pick(pick.game); }
             Image {
                 x: (parent.width - self.width) / 2;
