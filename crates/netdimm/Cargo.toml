@@ -8,3 +8,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+des = "0.8"
+# The real zlib, not a rewrite of it: compressed messages must be the same bytes the original sends.
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true

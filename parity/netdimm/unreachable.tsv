@@ -1,0 +1,15 @@
+# What no case can reach in the original, and why. Items first, then branches as line->line.
+netdimm.py:NetDimm.crc.raise#1	The type of the argument rules it out. Rust takes any reader.
+netdimm.py:NetDimm.__read.raise#1	Every read follows a send, which fails first without a connection.
+netdimm.py:NetDimm.__validate_address.raise#3	The enum has only the three sizes handled above it.
+message.py:receive_packet.raise#1	The loop it follows runs only while something is missing, so it always finds the spot.
+message.py:receive_packet.raise#2	The loop before it ends only when every byte is there.
+message.py:send_packet.raise#2	The two conditions above it cover every case. The original says so too.
+netdimm.py:105->110	Leads to a raise that the argument's type rules out.
+netdimm.py:291->292	Every read follows a send, which fails first without a connection.
+netdimm.py:425->431	The enum has only the three sizes handled above it.
+netdimm.py:699->702	The only caller always passes a callback, if need be one that does nothing.
+netdimm.py:712->714	The only caller always passes a callback, if need be one that does nothing.
+message.py:149->158	The loop always finds the missing spot and breaks.
+message.py:170->171	Every byte is there when the loop above ends.
+message.py:208->213	The two conditions above it cover every case.
