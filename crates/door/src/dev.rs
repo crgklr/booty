@@ -14,18 +14,12 @@
 #[cfg(not(debug_assertions))]
 compile_error!("the `dev` feature must never be in a release build");
 
-use crate::{
-    cabinet::{Heard, Service},
-    stock::Stock,
-};
+use crate::cabinet::{Heard, Service};
 use anyhow::{Context, anyhow};
-use booty_library::{Crop, GameKey, Image, Inside, Library, Picture, Places, PlainReader, ReadInside, ReadProblem};
+use booty_library::{GameKey, Inside, Library, Places, PlainReader, ReadInside, ReadProblem};
 use booty_proto::{Cabinet, Game, Now, PowerOn, Problem, Request, State, System};
-use serde::Deserialize;
 use std::{
-    collections::HashMap,
-    env,
-    fs,
+    env, fs,
     path::{Path, PathBuf},
     sync::{Arc, mpsc},
     thread,
@@ -85,32 +79,15 @@ fn is_big() -> bool {
     which() == "big"
 }
 
-#[derive(Deserialize)]
-struct Look {
-    stills: HashMap<i64, PathBuf>,
-    splash: Vec<(PathBuf, f32, f32, f32, f32)>,
-}
-
-/// The pictures the design's shelf shows and the ones flipping in its splash, until the catalog holds them.
-pub fn dress(stock: &mut Stock) {
-    let look: Look = serde_json::from_str(include_str!("../dev/look.json")).expect("dev/look.json is in the program");
-    let media = Places::from_env().media;
-    let image = |path: PathBuf| Image { path: media.join(path), width: 1, height: 1 };
-    for page in &mut stock.games {
-        if let GameKey::Catalog(id) = page.game.key
-            && let Some(still) = look.stills.get(&id)
-            && media.join(still).is_file()
-        {
-            page.gallery.insert(0, image(still.clone()));
-        }
-    }
-    let there = look.splash.into_iter().filter(|(path, ..)| media.join(path).is_file());
-    stock.splash = there
-        .map(|(path, left, top, width, height)| Picture {
-            image: image(path),
-            crop: Crop { left, top, right: left + width, bottom: top + height },
-        })
-        .collect();
+/// A video decoder that fails, to see the door go on without it: `BOOTY_DEV_DECODER` is `missing`, `failing` (after a
+/// second) or `silent`.
+pub fn broken_decoder() -> Option<&'static str> {
+    Some(match env::var("BOOTY_DEV_DECODER").ok()?.as_str() {
+        "missing" => "nosuchdecoder",
+        "failing" => "avdec_h264 ! identity error-after=30",
+        "silent" => "avdec_h264 ! valve drop=true",
+        _ => return None,
+    })
 }
 
 // ---- the cabinet service
@@ -183,11 +160,8 @@ pub fn cabinet(heard: impl Fn(Heard) + Send + 'static) -> anyhow::Result<Option<
         key_chip: true,
         skip_memory_check: false,
     };
-    let state = State {
-        cabinet: Some(cabinet).filter(|_| script.what != "none"),
-        power_on: PowerOn::Nothing,
-        now: Now::Empty,
-    };
+    let state =
+        State { cabinet: (script.what != "none").then_some(cabinet), power_on: PowerOn::Nothing, now: Now::Empty };
     let pretend = Pretend { state, heard, trouble: env::var("BOOTY_DEV_TROUBLE").ok(), failures: 0 };
     thread::spawn(move || pretend.run(&script, &inbox));
     Ok(Some(Service::new(requests)))
@@ -199,7 +173,7 @@ fn game(id: i64) -> Game {
 }
 
 fn sending(game: Game, percent: u64) -> Now {
-    Now::Sending { game, sent: TOTAL * percent / 100, total: TOTAL, bytes_per_second: 1 << 20 }
+    Now::Sending { game, sent: (TOTAL * percent).div_ceil(100), total: TOTAL, bytes_per_second: 1 << 20 }
 }
 
 impl<H: Fn(Heard)> Pretend<H> {
@@ -351,12 +325,5 @@ mod tests {
         assert_eq!((script.game, script.failures, script.percent, script.before), (Some(114), 2, Some(64), Some(146)));
         assert_eq!(script.problem, Some(Problem::ConnectionLost));
         assert!(read_script("failed:114:bad_luck").is_err());
-    }
-
-    #[test]
-    fn the_design_s_picks_can_be_read() {
-        let look: Look = serde_json::from_str(include_str!("../dev/look.json")).unwrap();
-        assert_eq!(look.splash.len(), 16);
-        assert!(look.stills.contains_key(&146));
     }
 }

@@ -96,7 +96,10 @@ impl App {
             "address" => self.type_address(),
             "name" => self.type_name(),
             "shutdown" => self.open(Screen::ShutDown),
-            "idle" => self.open_idle(),
+            "idle" => {
+                self.rest_for(Duration::from_secs(100));
+                self.open_idle();
+            }
             "setup" => self.open(Screen::Setup),
             other => log::error!("no screen called {other}"),
         }

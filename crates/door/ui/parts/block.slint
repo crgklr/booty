@@ -48,7 +48,8 @@ export component Block inherits Rectangle {
 export component Button inherits Block {
     in property <string> text;
     in property <length> size: 40px;
-    property <length> fitted: min(root.size, (root.width - 2 * Theme.margin) / max(0.1, Ink.width(root.text, Face.label)));
+    in property <length> edge: Theme.margin;
+    property <length> fitted: min(root.size, (root.width - 2 * root.edge) / max(0.1, Ink.width(root.text, Face.label)));
     Words {
         x: root.width / 2;
         y: (root.height - root.fitted * Theme.cap) / 2;

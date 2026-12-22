@@ -33,6 +33,7 @@ pub struct Service {
 }
 
 impl Service {
+    #[cfg(feature = "dev")]
     pub fn new(requests: mpsc::Sender<Request>) -> Self {
         Self { requests }
     }

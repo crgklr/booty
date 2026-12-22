@@ -69,6 +69,11 @@ impl App {
         self.rest.touched = Instant::now();
     }
 
+    #[cfg(feature = "dev")]
+    pub(super) fn rest_for(&mut self, time: Duration) {
+        self.rest.touched = self.rest.touched.checked_sub(time).unwrap_or(self.rest.touched);
+    }
+
     fn woken(&mut self) {
         self.touched();
         self.watch_quiet();
@@ -134,7 +139,7 @@ impl App {
         let view = door.global::<IdleView>();
         view.set_look(self.look(n));
         view.set_name(lines(self.ink.name_lines(&name)));
-        view.set_still(self.still(n, 1067, 800));
+        view.set_still(self.first_frame(n, 1067, 800));
     }
 
     /// The clip of this game has begun.

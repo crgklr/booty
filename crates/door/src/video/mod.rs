@@ -15,6 +15,7 @@ use pipeline::{Order, Worker};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex, mpsc},
+    time::Duration,
 };
 pub use texture::Shared;
 
@@ -23,11 +24,19 @@ pub fn prepare() -> anyhow::Result<()> {
     Ok(gstreamer::init()?)
 }
 
+/// The part of a file to play: from its first full picture to its last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Clip {
+    pub path: PathBuf,
+    pub start: Duration,
+    pub end: Duration,
+}
+
 /// What to play and how large it will be shown, in pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playlist {
     /// Played in order, then again from the first. One clip loops without a seam.
-    pub clips: Vec<PathBuf>,
+    pub clips: Vec<Clip>,
     pub width: u32,
     pub height: u32,
 }

@@ -81,7 +81,8 @@ impl App {
         self.page.game = Some(key.clone());
         self.page.card = Some(Flip::showing(false));
         if let Some(door) = self.door() {
-            let from = if self.stage.now() == Kind::Shelf { slam::OPEN_BOOK } else { Rect::new(0.0, 0.0, 800.0, 600.0) };
+            let from =
+                if self.stage.now() == Kind::Shelf { slam::OPEN_BOOK } else { Rect::new(0.0, 0.0, 800.0, 600.0) };
             let view = door.global::<PageView>();
             view.set_from_x(from.x);
             view.set_from_y(from.y);
@@ -100,7 +101,7 @@ impl App {
         let page = self.stock.games[n].clone();
         let (view, say) = (door.global::<PageView>(), door.global::<Say>());
         view.set_look(self.look(n));
-        view.set_still(self.still(n, 800, 600));
+        view.set_still(self.first_frame(n, 800, 600));
         view.set_favorite(page.game.favorite);
         let measure = self.ink.clone();
         let title = measure.name_lines(&page.game.main_title);
@@ -138,8 +139,12 @@ impl App {
 
     /// What a game asks for that a plain cabinet does not have, in one sentence.
     fn needs(&self, page: &GamePage, say: &Say<'_>) -> String {
-        let vertical = page.needs.fit.contains(&Need::VerticalMonitor) && self.stock.setting("monitor") != Some("vertical");
-        match (&page.needs.note, &page.needs.controls) {
+        let vertical =
+            page.needs.fit.contains(&Need::VerticalMonitor) && self.stock.setting("monitor") != Some("vertical");
+        // Every cabinet has a joystick and buttons.
+        let controls =
+            page.needs.controls.as_ref().filter(|_| page.needs.fit.iter().any(|n| *n != Need::VerticalMonitor));
+        match (&page.needs.note, controls) {
             (Some(note), _) if page.game.special => note.clone(),
             (_, Some(controls)) => say.invoke_needs_controls(controls.as_str().into()).into(),
             (Some(note), None) => note.clone(),
@@ -214,7 +219,8 @@ impl App {
         // A file that does not say what it is for is taken to be for the cabinet it is sent to.
         let own = self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map_or(System::Naomi, |c| c.system);
         let shown = choices(page);
-        let options = Options { unlock: page.options.unlock && shown.contains(&Choice::Unlock), ..page.options.clone() };
+        let options =
+            Options { unlock: page.options.unlock && shown.contains(&Choice::Unlock), ..page.options.clone() };
         Some(booty_proto::Game {
             id,
             title: page.game.title.clone(),
@@ -310,6 +316,13 @@ pub fn sentences(measure: &ink::Ink, text: &str, room: f32, most: usize) -> Vec<
         if text[end..].chars().next().is_some_and(|c| !c.is_whitespace()) {
             continue;
         }
+        // "Marvel vs. Capcom" is not over at "vs."
+        let word = text[..end - 1].rsplit(|c: char| !c.is_alphanumeric()).next().unwrap_or_default();
+        if word.len() < 2
+            || ["vs", "ver", "Vs", "Ver", "Dr", "Mr", "No", "St", "Vol", "Inc", "Co", "Ltd"].contains(&word)
+        {
+            continue;
+        }
         let wrapped = measure.wrap(&text[..end], room, 24.0);
         if wrapped.len() > most {
             break;
@@ -331,7 +344,7 @@ mod tests {
     #[test]
     fn only_whole_sentences_are_shown() {
         let sentences = |text, room, most| super::sentences(&ink::Ink::default(), text, room, most);
-        let text = "One short one. Version 2.5 is a longer one that takes some lines. The end!";
+        let text = "One short one. Marvel vs. Capcom 2.5 is long and takes some lines. The end!";
         assert_eq!(sentences(text, 400.0, 1), ["One short one."]);
         assert_eq!(sentences(text, 400.0, 9).join(" "), text);
         assert!(sentences("No end in sight", 400.0, 9).is_empty());

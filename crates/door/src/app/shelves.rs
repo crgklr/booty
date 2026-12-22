@@ -198,7 +198,7 @@ impl App {
         door.set_grow_y(rect.y);
         door.set_grow_width(rect.width);
         door.set_grow_height(rect.height);
-        let still = self.still(game, 800, 600);
+        let still = self.first_frame(game, 800, 600);
         door.set_grow_picture(still);
     }
 
@@ -251,14 +251,15 @@ impl App {
         // A game with no art stands on a detail of its own system, and shows the whole system when open.
         let bare = self.detail(game.system, 96, 200);
         let foot = self.pictures.get_or(game.foot.as_ref().map(|p| Cut::of(p, 96, 200)), bare);
-        let still = if large { self.still(n, 800, 600) } else { slint::Image::default() };
+        let still = if large { self.first_frame(n, 800, 600) } else { slint::Image::default() };
+        let maker = walls::maker(&game);
         BookFace {
             game: n as i32,
             main_caps: game.main_title.to_uppercase().into(),
             rest_caps: rest.to_uppercase().into(),
             main: game.main_title.into(),
             rest: rest.into(),
-            maker: game.developer.unwrap_or_default().into(),
+            maker: maker.into(),
             year: game.year.unwrap_or_default().into(),
             field: color(game.colors.field),
             text_color: color(game.colors.text),

@@ -3,8 +3,8 @@
 //! Each picture is made at exactly the size it is shown. Asking never waits: the answer is the picture if it is
 //! ready, and otherwise nothing for now, with a call when it arrives. A missing or damaged file stays nothing.
 
-use booty_library::{Crop, Image as Art, Picture, System};
 use anyhow::Context;
+use booty_library::{Crop, Image as Art, Picture, System};
 use fast_image_resize::{PixelType, ResizeOptions, Resizer, images::Image as Plane};
 use image::ImageReader;
 use slint::{Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};

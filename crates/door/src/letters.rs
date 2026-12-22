@@ -67,7 +67,7 @@ mod tests {
         let games = games([many("Alpha", 3), many("Samba", 9), many("Sega", 5), many("Shock", 8)].concat());
         let pages = pages(&games);
         let labels: Vec<_> = pages.iter().map(|(label, games)| (label.as_str(), games.clone())).collect();
-        assert_eq!(labels, [("A", 0..3), ("Sa–Se", 3..17), ("Sh", 17..25)]);
+        assert_eq!(labels, [("A", 0..3), ("Sa", 3..12), ("Se–Sh", 12..25)]);
     }
 
     #[test]
@@ -76,7 +76,10 @@ mod tests {
             let games = games((0..count).map(|n| format!("The Same {n}")));
             let pages = pages(&games);
             assert!(pages.iter().all(|(_, games)| (1..=SCREENFUL).contains(&games.len())));
-            assert_eq!(pages.iter().flat_map(|(_, games)| games.clone()).collect::<Vec<_>>(), (0..count).collect::<Vec<_>>());
+            assert_eq!(
+                pages.iter().flat_map(|(_, games)| games.clone()).collect::<Vec<_>>(),
+                (0..count).collect::<Vec<_>>()
+            );
         }
         assert!(pages(&[]).is_empty());
     }

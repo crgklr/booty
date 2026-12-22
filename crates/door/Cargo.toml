@@ -9,13 +9,12 @@ workspace = true
 
 [features]
 # Stand-ins for the library and the cabinet, and a way to jump to any screen. Never in a release build.
-dev = ["dep:serde"]
+dev = []
 
 [dependencies]
 booty-proto.workspace = true
 booty-library.workspace = true
 anyhow.workspace = true
-serde = { workspace = true, optional = true }
 serde_json.workspace = true
 log.workspace = true
 env_logger.workspace = true

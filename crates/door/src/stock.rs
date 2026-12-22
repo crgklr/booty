@@ -26,6 +26,9 @@ pub struct Stock {
     pub space: (u64, u64),
 }
 
+/// The splash holds for 36 pictures, and each may come twice.
+const SPLASH: usize = 24;
+
 /// The settings the door keeps with the owner's data.
 pub const SETTINGS: [&str; 6] = ["brightness", "idle_after", "dim_after", "off_after", "monitor", "set_up"];
 
@@ -46,8 +49,7 @@ impl Stock {
                 stock.settings.push((name, value));
             }
         }
-        #[cfg(feature = "dev")]
-        crate::dev::dress(&mut stock);
+        stock.splash = library.splash(SPLASH);
         Ok(stock)
     }
 
@@ -123,9 +125,9 @@ impl Stock {
     }
 }
 
-/// A picture of the game being played, shown until its clip starts and when it has none.
+/// A picture of the game being played, for where no clip runs.
 pub fn still(page: &GamePage) -> Option<&Image> {
-    page.gallery.first()
+    page.game.still.as_ref()
 }
 
 type Job = Box<dyn FnOnce(&Arc<Library>) + Send>;
@@ -239,6 +241,7 @@ pub mod tests {
                 foot: None,
                 square: None,
                 cover: None,
+                still: None,
                 clip: None,
                 favorite: false,
                 damaged: false,

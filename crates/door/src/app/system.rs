@@ -59,17 +59,19 @@ impl App {
             let foot = game.and_then(|g| g.foot.as_ref()).map(|p| Cut::of(p, closed.ceil() as u32, 200));
             let bare = self.detail(Some(system), closed.ceil() as u32, 200);
             let foot = self.pictures.get_or(foot, bare).unwrap_or_default();
-            picks.push(Pick { game: n as i32, foot, still: self.still(n, OPEN as u32, 200) });
+            picks.push(Pick { game: n as i32, foot, still: self.first_frame(n, OPEN as u32, 200) });
         }
         let view = door.global::<SystemView>();
         view.set_name(shelf.name.to_uppercase().into());
         view.set_fill(color(shelf.colors.field));
         view.set_text_color(color(shelf.colors.text));
+        view.set_accent(color(shelf.colors.accent));
+        view.set_accent_text(color(shelf.colors.accent_text));
         let painting = self.pictures.get(&Self::painting(Some(system), 900, 600));
         view.set_painting(painting.unwrap_or_default());
         let years = shelf.years.map(|(first, last)| door.global::<Say>().invoke_years(first.into(), last.into()));
         view.set_years(years.unwrap_or_default());
-        let about = page::sentences(&self.ink, shelf.description.as_deref().unwrap_or_default(), 332.0, 9);
+        let about = page::sentences(&self.ink, shelf.description.as_deref().unwrap_or_default(), 332.0, 11);
         view.set_about(lines(about));
         view.set_games(shelf.games as i32);
         put(&view.get_picks(), picks, |picks| view.set_picks(picks));

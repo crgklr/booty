@@ -88,7 +88,7 @@ component Loading inherits Rectangle {
     background: Theme.ink;
     Gameplay { x: 0px; y: 0px; width: 1067px; height: 800px; game: root.look.game; still: CabinetView.still; }
     TouchArea { clicked => { CabinetView.leave(); } }
-    Rectangle { x: 1067px; y: 0px; width: 213px; height: 680px; background: Theme.tone(root.look.field, Theme.white, 0.35); }
+    Rectangle { x: 1067px; y: 0px; width: 213px; height: 680px; background: Theme.tone(root.look.field, Theme.white, root.look.text-color == Theme.white ? 0.35 : 0); }
     Button {
         x: 1067px;
         y: 680px;

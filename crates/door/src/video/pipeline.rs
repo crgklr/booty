@@ -1,19 +1,20 @@
 //! The thread that owns the GStreamer pipeline.
 
-use super::{Playlist, Shared, Slot, Waiting};
+use super::{Clip, Playlist, Shared, Slot, Waiting};
 use anyhow::{Context, anyhow};
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app::{AppSink, AppSinkCallbacks};
 use gstreamer_video as gst_video;
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, mpsc},
     thread,
+    time::{Duration, Instant},
 };
 
-/// ScreenScraper's clips fade in from black and out to it. Left out, or every game would blink as its clip starts.
-const FADE: gst::ClockTime = gst::ClockTime::from_seconds(1);
+/// A hardware decoder that has shown nothing by now never will.
+const PATIENCE: Duration = Duration::from_secs(3);
 
 pub enum Order {
     Play(Playlist),
@@ -37,6 +38,8 @@ struct Playing {
     pipeline: gst::Pipeline,
     playlist: Playlist,
     at: usize,
+    /// When to give up on the hardware decoder. Cleared once it works.
+    deadline: Option<Instant>,
 }
 
 impl Drop for Playing {
@@ -64,8 +67,17 @@ impl Worker {
             count: 0,
         };
         thread::Builder::new().name("video".into()).spawn(move || {
-            while let Ok(order) = inbox.recv() {
-                worker.obey(order);
+            loop {
+                let wait = worker.playing.as_ref().and_then(|p| p.deadline);
+                let order = match wait.map(|deadline| deadline.saturating_duration_since(Instant::now())) {
+                    None => inbox.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+                    Some(left) => inbox.recv_timeout(left),
+                };
+                match order {
+                    Ok(order) => worker.obey(order),
+                    Err(mpsc::RecvTimeoutError::Timeout) => worker.give_up("the video hardware shows nothing"),
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                }
             }
         })?;
         Ok(orders)
@@ -89,23 +101,48 @@ impl Worker {
     fn begin(&mut self, playlist: Playlist, at: usize) {
         self.clear();
         let Some(clip) = playlist.clips.get(at).cloned() else { return };
-        match self.build(&clip, &playlist) {
-            Ok(pipeline) => {
-                // Paused first: the loop below needs a seek before the first frame is shown.
-                if let Err(e) = pipeline.set_state(gst::State::Paused) {
-                    log::warn!("{} cannot be played: {e}", clip.display());
-                }
-                self.playing = Some(Playing { pipeline, playlist, at });
-            }
-            Err(e) => log::warn!("{} cannot be played: {e:#}", clip.display()),
+        let deadline = self.hardware().map(|_| Instant::now() + PATIENCE);
+        let pipeline = self.build(&clip, &playlist).unwrap_or_else(|e| {
+            log::warn!("{e:#}");
+            // Stands in for the one that could not be made, so there is one way to give up.
+            gst::Pipeline::new()
+        });
+        // Paused first: the first picture is the one at the clip's start, and only a seek gets there.
+        let failed = pipeline.children().is_empty() || pipeline.set_state(gst::State::Paused).is_err();
+        self.playing = Some(Playing { pipeline, playlist, at, deadline });
+        if failed {
+            self.give_up("it cannot be played");
         }
+    }
+
+    /// Tries the clip that is playing again without the video hardware. If that was not it, the rest of the list goes
+    /// on without this clip.
+    fn give_up(&mut self, why: &str) {
+        let Some(playing) = &self.playing else { return };
+        let (mut playlist, at) = (playing.playlist.clone(), playing.at);
+        log::warn!("{}: {why}", playlist.clips[at].path.display());
+        let was_hardware = self.hardware().is_some();
+        self.clear();
+        if was_hardware {
+            log::warn!("clips are decoded by the processor from now on");
+            self.software = true;
+            self.begin(playlist, at);
+        } else {
+            playlist.clips.remove(at);
+            self.begin(playlist, 0);
+        }
+    }
+
+    fn hardware(&self) -> Option<&'static str> {
+        if self.software { None } else { hardware_decoder() }
     }
 
     fn hear(&mut self, message: &gst::Message) {
         use gst::MessageView;
-        let Some(playing) = &self.playing else { return };
+        let Some(playing) = &mut self.playing else { return };
         match message.view() {
             MessageView::AsyncDone(_) if playing.pipeline.current_state() == gst::State::Paused => {
+                playing.deadline = None;
                 // Segment seeks let a clip start again without emptying the decoder, so the loop has no gap.
                 self.rewind(gst::SeekFlags::FLUSH);
                 if let Some(playing) = &self.playing
@@ -123,19 +160,7 @@ impl Worker {
                 }
             }
             MessageView::Error(e) => {
-                let clip = playing.playlist.clips[playing.at].display();
-                log::warn!("{clip}: {} ({})", e.error(), e.debug().unwrap_or_default());
-                let (mut playlist, at) = (playing.playlist.clone(), playing.at);
-                let was_hardware = !self.software && hardware_decoder().is_some();
-                self.clear();
-                if was_hardware {
-                    self.software = true;
-                    self.begin(playlist, at);
-                } else {
-                    // The rest of the list goes on without it.
-                    playlist.clips.remove(at);
-                    self.begin(playlist, 0);
-                }
+                self.give_up(&format!("{} ({})", e.error(), e.debug().unwrap_or_default()));
             }
             _ => {}
         }
@@ -143,20 +168,21 @@ impl Worker {
 
     fn rewind(&self, extra: gst::SeekFlags) {
         let Some(playing) = &self.playing else { return };
-        let length = playing.pipeline.query_duration::<gst::ClockTime>().unwrap_or_default();
-        let (start, end) = if length > FADE * 4 { (FADE, length - FADE) } else { (gst::ClockTime::ZERO, length) };
-        // Starting on a whole picture means nothing has to be decoded and thrown away first.
-        let flags = gst::SeekFlags::SEGMENT | gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_AFTER | extra;
+        let clip = &playing.playlist.clips[playing.at];
+        let time = |at: Duration| gst::ClockTime::try_from(at).unwrap_or_default();
+        let (start, end) = (time(clip.start), time(clip.end));
+        // The start is a keyframe, so landing on it exactly costs nothing.
+        let flags = gst::SeekFlags::SEGMENT | gst::SeekFlags::ACCURATE | extra;
         if let Err(e) = playing.pipeline.seek(1.0, flags, gst::SeekType::Set, start, gst::SeekType::Set, end) {
             log::warn!("a clip did not loop: {e}");
         }
     }
 
-    fn build(&self, clip: &Path, playlist: &Playlist) -> anyhow::Result<gst::Pipeline> {
-        let decoder = match hardware_decoder() {
-            Some(name) if !self.software => format!("{name} capture-io-mode=dmabuf"),
+    fn build(&self, clip: &Clip, playlist: &Playlist) -> anyhow::Result<gst::Pipeline> {
+        let decoder = match self.hardware() {
+            Some(decoder) => decoder.to_owned(),
             // Two threads: enough for these clips, and the drawing thread keeps cores of its own.
-            _ => "avdec_h264 max-threads=2".to_owned(),
+            None => "avdec_h264 max-threads=2".to_owned(),
         };
         let tail = match &self.shared {
             Some(_) => "glsinkbin name=screen".to_owned(),
@@ -170,7 +196,7 @@ impl Worker {
         // Only the picture is taken out of the file. The sound is never decoded.
         let text = format!("filesrc name=file ! qtdemux name=d d.video_0 ! queue ! h264parse ! {decoder} ! {tail}");
         let pipeline = gst::parse::launch(&text)?.downcast::<gst::Pipeline>().map_err(|_| anyhow!("not a pipeline"))?;
-        pipeline.by_name("file").context("no file source")?.set_property("location", clip);
+        pipeline.by_name("file").context("no file source")?.set_property("location", &clip.path);
         let frames = match &self.shared {
             Some(_) => {
                 let caps = gst_video::VideoCapsBuilder::new()
@@ -189,7 +215,7 @@ impl Worker {
         };
         frames.set_max_buffers(1);
         frames.set_drop(true);
-        self.deliver(&frames, clip.to_path_buf());
+        self.deliver(&frames, clip.path.clone());
         self.listen(&pipeline)?;
         Ok(pipeline)
     }
@@ -234,8 +260,11 @@ impl Worker {
 
 /// The Pi's H.264 decoder. GStreamer lists it only when the hardware is there.
 fn hardware_decoder() -> Option<&'static str> {
-    const NAME: &str = "v4l2h264dec";
-    gst::ElementFactory::find(NAME).map(|_| NAME)
+    #[cfg(feature = "dev")]
+    if let Some(broken) = crate::dev::broken_decoder() {
+        return Some(broken);
+    }
+    gst::ElementFactory::find("v4l2h264dec").map(|_| "v4l2h264dec capture-io-mode=dmabuf")
 }
 
 fn pixels(sample: &gst::Sample) -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {

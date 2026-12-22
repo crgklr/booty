@@ -91,10 +91,8 @@ impl App {
         if failed && !was_failed || self.is_working(&state) {
             self.loading.forget();
         }
-        if let Now::Loaded { game, .. } = &state.now {
-            self.stock.recent = self.stock.find_sent(game).or(self.stock.recent);
-        }
         self.state = Some(state);
+        self.note_loaded();
         // A failure comes to the front, wherever its owner wandered off to meanwhile.
         let typing = matches!(self.nav.now(), Screen::Splash | Screen::Address | Screen::Name | Screen::ShutDown);
         if failed && !was_failed && !typing {
@@ -105,11 +103,13 @@ impl App {
         self.settle_cabinet();
     }
 
+    /// The game on the cabinet is the one played last, before the owner's history says so.
+    pub(super) fn note_loaded(&mut self) {
+        self.stock.recent = self.loaded_game().or(self.stock.recent);
+    }
+
     fn is_working(&self, state: &State) -> bool {
-        matches!(
-            state.now,
-            Now::Starting { .. } | Now::Preparing { .. } | Now::Sending { .. } | Now::Checking { .. }
-        )
+        matches!(state.now, Now::Starting { .. } | Now::Preparing { .. } | Now::Sending { .. } | Now::Checking { .. })
     }
 
     /// After the splash: a failure that happened before the door started is still news.
@@ -145,7 +145,7 @@ impl App {
         if *self.nav.now() == Screen::Cabinet && view == View::Nothing {
             self.back();
         }
-        if *self.nav.now() == Screen::Cabinet && matches!(self.nav.find(Kind::Replace), Some(_)) {
+        if *self.nav.now() == Screen::Cabinet && self.nav.find(Kind::Replace).is_some() {
             self.nav.forget(Kind::Replace);
         }
         self.show_strip();
@@ -200,7 +200,8 @@ impl App {
                     self.show_trouble(&view, &game, &Problem::CannotReach, 1);
                 } else {
                     let stopping = self.trips.last.as_ref().is_some_and(|t| t.canceled);
-                    let note = if stopping { door.global::<Say>().invoke_stopping().to_string() } else { String::new() };
+                    let note =
+                        if stopping { door.global::<Say>().invoke_stopping().to_string() } else { String::new() };
                     self.show_meter(&view, &game, String::new(), &note);
                 }
             }
@@ -231,7 +232,7 @@ impl App {
     }
 
     fn show_meter(&mut self, view: &CabinetView<'_>, game: &Game, count: String, note: &str) {
-        view.set_still(self.sent_still(game, 1067, 800));
+        view.set_still(self.sent_first_frame(game, 1067, 800));
         view.set_count(count.into());
         view.set_note(lines(self.ink.wrap(note, NOTE, 28.0)));
         view.set_scene(CabinetScene::Loading);
@@ -271,16 +272,14 @@ impl App {
         let (Some(door), Some(plan)) = (self.door(), trouble::plan(problem, failures)) else { return };
         self.loading.meter = None;
         let say = door.global::<Say>();
-        let title = SharedString::from(&game.title);
+        let title = self.look_of(game).title;
         let trip = self.trips.last.as_ref().filter(|t| t.game == *game && self.loading.refused.is_none());
         let percent = trip.map_or(0, |t| t.percent.into());
         // Only the state may say what is on the cabinet, and only a send that began has cleared it.
         let cleared = trip.is_some_and(|t| t.cleared);
         let times = i32::try_from(failures).unwrap_or(i32::MAX);
         let (heading, mut text) = match problem {
-            Problem::CannotReach if self.loading.refused.is_none() => {
-                (say.invoke_reach_title(), vec![say.invoke_reach_later()])
-            }
+            Problem::CannotReach if cleared => (say.invoke_reach_title(), vec![say.invoke_reach_later()]),
             Problem::CannotReach => (say.invoke_reach_title(), vec![say.invoke_reach()]),
             Problem::MemoryCheckFailed => (say.invoke_check_title(), vec![say.invoke_check_failed(title.clone())]),
             Problem::NeedsPowerCycle => (say.invoke_power_title(), vec![say.invoke_power(title.clone())]),
@@ -300,6 +299,11 @@ impl App {
         };
         if cleared && !matches!(problem, Problem::NeedsPowerCycle) {
             text.push(say.invoke_cleared());
+        }
+        if plan.layout == TroubleLayout::Card
+            && let Some(Now::Loaded { game: there, .. }) = self.state.as_ref().map(|s| &s.now)
+        {
+            text.insert(1, say.invoke_still_on(self.look_of(there).title));
         }
         if plan.layout != TroubleLayout::Card {
             // One paragraph there; three on the card.
@@ -322,19 +326,26 @@ impl App {
             };
             Action { act, text, more }
         };
-        let shown = plan.acts.iter().enumerate().filter(|(n, act)| {
-            *n < 2 || **act != Act::None && (**act != Act::Address || address.is_some())
-        });
+        let shown = plan
+            .acts
+            .iter()
+            .enumerate()
+            .filter(|(n, act)| *n < 2 || **act != Act::None && (**act != Act::Address || address.is_some()));
         view.set_actions(model(shown.map(|(_, &act)| action(act)).collect()));
         view.set_title(heading);
         view.set_text(model(text));
         view.set_layout(plan.layout);
         match plan.layout {
-            TroubleLayout::Card => view.set_still(self.sent_still(game, 800, 600)),
+            TroubleLayout::Card => view.set_still(self.sent_first_frame(game, 800, 600)),
             TroubleLayout::Geese => view.set_geese(self.geese()),
             TroubleLayout::Waiting | TroubleLayout::Power => view.set_art(self.sent_poster(game, 380, 480)),
         }
         view.set_scene(CabinetScene::Trouble);
+    }
+
+    fn sent_first_frame(&mut self, game: &Game, width: u32, height: u32) -> slint::Image {
+        let n = self.stock.find_sent(game).unwrap_or(usize::MAX);
+        self.first_frame(n, width, height)
     }
 
     fn sent_poster(&mut self, game: &Game, width: u32, height: u32) -> slint::Image {
@@ -412,9 +423,10 @@ impl App {
             }
             _ => false,
         };
-        Some(game.filter(|_| plays).map_or(Reel { games: Vec::new(), at: 0, width: 1, height: 1 }, |n| {
-            Reel::one(n, 1067, 800)
-        }))
+        Some(
+            game.filter(|_| plays)
+                .map_or(Reel { games: Vec::new(), at: 0, width: 1, height: 1 }, |n| Reel::one(n, 1067, 800)),
+        )
     }
 
     /// What was sent, when, and how it ended, for the owner's history.

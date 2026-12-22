@@ -202,7 +202,7 @@ struct App {
 /// One clip the player was told to play, and whose it is.
 #[derive(Debug, Clone, PartialEq)]
 struct Playing {
-    clip: PathBuf,
+    clip: video::Clip,
     game: usize,
 }
 
@@ -272,6 +272,7 @@ impl App {
         }
         let open = self.shelf.open_game().and_then(|n| self.stock.game(n)).map(|g| g.key.clone());
         self.stock = stock;
+        self.note_loaded();
         self.nav.keep_games(|key| self.stock.find(key).is_some());
         self.home.restock(&self.stock);
         // The newest picture asked for is made first, so what is needed soonest is asked for last.
@@ -386,7 +387,7 @@ impl App {
 
     fn show(&mut self, kind: Kind) {
         match kind {
-            Kind::None | Kind::Splash | Kind::Cancel => {}
+            Kind::None | Kind::Splash => {}
             Kind::Home => self.show_home(),
             Kind::NoGames => self.show_geese(),
             Kind::Setup => self.show_setup(),
@@ -397,7 +398,7 @@ impl App {
             Kind::Shelf => self.redraw_shelf(),
             Kind::Page => self.show_page(),
             Kind::Replace => self.show_replace(),
-            Kind::Cabinet => self.show_cabinet(),
+            Kind::Cabinet | Kind::Cancel => self.show_cabinet(),
             Kind::Settings => self.show_settings(),
             Kind::ShutDown => self.show_shut_down(),
             Kind::Pick => self.show_pick(),
@@ -455,7 +456,7 @@ impl App {
     /// Puts the newest video frame on screen. True if there was one.
     fn show_clip_frame(&mut self) -> bool {
         let Some((clip, image)) = self.player.as_mut().and_then(video::Player::take) else { return false };
-        let game = self.playing.iter().find(|p| p.clip == clip).map(|p| p.game);
+        let game = self.playing.iter().find(|p| p.clip.path == clip).map(|p| p.game);
         let (Some(door), Some(game)) = (self.door(), game) else { return false };
         let shown = door.global::<Clip>();
         shown.set_frame(image);
@@ -495,7 +496,10 @@ impl App {
     /// Gives the player what the screen now wants.
     fn choose_clip(&mut self) {
         let Some(reel) = self.reel() else { return };
-        let clip = |&n: &usize| Some(Playing { clip: self.stock.game(n)?.clip.as_ref()?.path.clone(), game: n });
+        let clip = |&n: &usize| {
+            let clip = self.stock.game(n)?.clip.as_ref()?;
+            Some(Playing { clip: video::Clip { path: clip.path.clone(), start: clip.start, end: clip.end }, game: n })
+        };
         let first = reel.at.min(reel.games.len());
         let clips: Vec<Playing> = reel.games[first..].iter().chain(&reel.games[..first]).filter_map(clip).collect();
         let same = clips.len() == self.playing.len() && clips.iter().all(|c| self.playing.contains(c));
@@ -544,6 +548,31 @@ impl App {
         Cut::new(system.map_or(Source::Arcade, Source::Painting), WHOLE, width, height)
     }
 
+    /// What stands where a game's clip will play: the very frame it starts with, so nothing jumps when it does.
+    fn first_frame(&mut self, n: usize, width: u32, height: u32) -> slint::Image {
+        let clip = self.stock.game(n).and_then(|g| g.clip.as_ref());
+        let Some((clip, poster)) = clip.and_then(|c| Some((c, c.poster.as_ref()?))) else {
+            return self.still(n, width, height);
+        };
+        // Games made for a tall or a wide screen keep their shape.
+        let by =
+            (f64::from(width) / f64::from(clip.width.max(1))).min(f64::from(height) / f64::from(clip.height.max(1)));
+        let size = |side: u32| ((f64::from(side) * by).round() as u32).max(1);
+        let poster = Cut::whole(poster, size(clip.width), size(clip.height));
+        let bare = Self::painting(self.stock.game(n).and_then(|g| g.system), width, height);
+        self.pictures.get_or(Some(poster), bare).unwrap_or_default()
+    }
+
+    /// The game being played, filling a space of any shape. Its clip's first frame is always that; a picture may be
+    /// its title.
+    fn gameplay(&mut self, n: usize, width: u32, height: u32) -> slint::Image {
+        let poster = self.stock.game(n).and_then(|g| g.clip.as_ref()?.poster.as_ref());
+        match poster.map(|poster| Cut::whole(poster, width, height)) {
+            Some(cut) => self.pictures.get(&cut).unwrap_or_default(),
+            None => self.still(n, width, height),
+        }
+    }
+
     /// A picture of the game being played. A game with none shows its whole system.
     fn still(&mut self, n: usize, width: u32, height: u32) -> slint::Image {
         let Some(page) = self.stock.games.get(n) else {
@@ -587,7 +616,16 @@ fn color(c: booty_library::Color) -> slint::Color {
 }
 
 fn darker(c: slint::Color, by: f32) -> slint::Color {
-    let part = |v: u8| (f32::from(v) * (1.0 - by)).round() as u8;
+    toward(c, 0.0, by)
+}
+
+/// A step away from a block's words: darker under light ones, lighter under dark ones.
+fn step_away(fill: slint::Color, words: slint::Color, by: f32) -> slint::Color {
+    toward(fill, if words.green() > 128 { 0.0 } else { 255.0 }, by)
+}
+
+fn toward(c: slint::Color, end: f32, by: f32) -> slint::Color {
+    let part = |v: u8| (f32::from(v) + (end - f32::from(v)) * by).round() as u8;
     slint::Color::from_rgb_u8(part(c.red()), part(c.green()), part(c.blue()))
 }
 

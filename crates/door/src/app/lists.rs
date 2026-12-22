@@ -161,13 +161,12 @@ impl App {
         if set.system.is_some() {
             let label = match &set.genre {
                 Some(kind) => say.invoke_kind(kind.as_str().into()),
-                None if self.list.picking => say.invoke_all_kinds(),
-                None => say.invoke_games_word(self.list.members.len() as i32),
+                None => say.invoke_all_kinds(),
             };
             let all = self.stock.members(&Filter { system: set.system, ..Filter::default() }).len();
             let count = if set.genre.is_some() { self.list.members.len() } else { all };
             sides.push(side(label, count, fill, words));
-            sides.push(side(say.invoke_favorites(), self.stock.favorites.len(), darker(fill, 0.22), words));
+            sides.push(side(say.invoke_favorites(), self.stock.favorites.len(), step_away(fill, words, 0.22), words));
             view.set_side(if set.genre.is_some() || self.list.picking { 0 } else { -1 });
             let painting = self.detail(set.system, 200, 200);
             view.set_painting(self.pictures.get(&painting).unwrap_or_default());
@@ -204,7 +203,11 @@ impl App {
         let mut tiles = Vec::new();
         for (n, (kind, count)) in self.list.kinds.clone().into_iter().take(KINDS.len()).enumerate() {
             let games = self.stock.members(&Filter { system, genre: Some(kind.clone()), ..Filter::default() });
-            let shown = games.iter().copied().find(|&n| stock::still(&self.stock.games[n]).is_some()).or(games.first().copied());
+            let shown = games
+                .iter()
+                .copied()
+                .find(|&n| stock::still(&self.stock.games[n]).is_some())
+                .or(games.first().copied());
             let (fill, light) = KINDS[n];
             let words = if light { 0xffffff } else { 0x141014 };
             tiles.push(KindTile {
@@ -212,7 +215,7 @@ impl App {
                 count: count as i32,
                 fill: slint::Color::from_argb_encoded(0xff00_0000 | fill),
                 text_color: slint::Color::from_argb_encoded(0xff00_0000 | words),
-                still: shown.map(|n| self.still(n, 360, 180)).unwrap_or_default(),
+                still: shown.map(|n| self.gameplay(n, 360, 180)).unwrap_or_default(),
             });
         }
         put(&view.get_kinds(), tiles, |m| view.set_kinds(m));

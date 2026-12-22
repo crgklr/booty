@@ -106,12 +106,10 @@ mod tests {
     fn it_rests_in_steps_and_never_when_told_never() {
         let times = Times { gameplay: Some(Duration::from_secs(90)), dim: minutes(10), off: minutes(45) };
         let at = |n: u64, busy| rest(Duration::from_secs(n), times, busy);
-        assert_eq!([at(89, false), at(90, false), at(600, false), at(2700, false)], [
-            Rest::Awake,
-            Rest::Gameplay,
-            Rest::Dim,
-            Rest::Off
-        ]);
+        assert_eq!(
+            [at(89, false), at(90, false), at(600, false), at(2700, false)],
+            [Rest::Awake, Rest::Gameplay, Rest::Dim, Rest::Off]
+        );
         assert_eq!([at(90, true), at(600, true)], [Rest::Awake, Rest::Dim]);
         let never = Times { gameplay: None, dim: None, off: None };
         assert_eq!(rest(Duration::from_secs(1 << 30), never, false), Rest::Awake);

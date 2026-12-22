@@ -5,7 +5,6 @@ export global Say {
         year == 0 ? maker : maker == "" ? "\{year}" : @tr("maker, year" => "{}, {}", maker, year)
     }
     pure public function games(n: int) -> string { @tr("{n} game" | "{n} games" % n) }
-    pure public function games-word(n: int) -> string { @tr("under a large number" => "Game" | "Games" % n) }
     pure public function years(first: int, last: int) -> string {
         first == last ? @tr("Games from {}", first) : @tr("Games from {}–{}", first, last)
     }
@@ -37,7 +36,7 @@ export global Say {
     pure public function checking() -> string { @tr("The cabinet is checking the game") }
     pure public function stopping() -> string { @tr("Stopping") }
     pure public function time-left(seconds: int) -> string {
-        seconds < 90 ? @tr("{n} second" | "{n} seconds" % seconds) : @tr("{n} minute" | "{n} minutes" % round(seconds / 60))
+        seconds < 90 ? @tr("{n} second to go" | "{n} seconds to go" % seconds) : @tr("{n} minute to go" | "{n} minutes to go" % round(seconds / 60))
     }
 
     // Trouble. Titles come as lines.

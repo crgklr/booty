@@ -14,6 +14,8 @@ export global SystemView {
     in property <string> name;
     in property <color> fill;
     in property <color> text-color;
+    in property <color> accent;
+    in property <color> accent-text;
     in property <image> painting;
     in property <string> years;
     in property <[string]> about;
@@ -92,9 +94,9 @@ export component System inherits Rectangle {
         y: root.row-y;
         width: 380px;
         height: 200px;
-        fill: Theme.ink;
+        fill: SystemView.accent;
+        text-color: SystemView.accent-text;
         tapped => { SystemView.all(); }
-        property <length> tall: 76px + 26px + 30px * Theme.cap;
         Words {
             x: 190px;
             y: 41px;

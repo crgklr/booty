@@ -202,8 +202,8 @@ impl App {
         self.home.at.insert(system, at);
         let (width, height) = self.reel_size();
         let (now, next) = (self.home.reel[at], self.home.reel[(at + 1) % all]);
-        self.still(next, width, height);
-        let still = self.still(now, width, height);
+        self.first_frame(next, width, height);
+        let still = self.first_frame(now, width, height);
         door.set_reel_game(now as i32);
         door.set_reel_still(still);
     }

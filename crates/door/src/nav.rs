@@ -144,6 +144,7 @@ impl Stage {
     }
 
     /// Shows a screen with no movement.
+    #[cfg(any(test, feature = "dev"))]
     pub fn cut(&mut self, to: Kind) {
         (self.now, self.other, self.away) = (to, None, Spring::resting(0.0));
     }

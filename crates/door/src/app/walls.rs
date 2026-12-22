@@ -134,7 +134,7 @@ impl App {
         for &n in &favorites {
             let Some(page) = self.stock.games.get(n) else { continue };
             let (name, colors) = (page.game.main_title.clone(), page.game.colors);
-            let foot = page.game.cover.as_ref().map(|c| Cut::whole(&c.image, width.max(60), 400));
+            let foot = page.game.foot.as_ref().map(|p| Cut::of(p, width.max(60), 400));
             let bare = self.detail(page.game.system, width.max(60), 400);
             let mut lines = self.ink.name_lines(&name).into_iter();
             spines.push(Spine {
@@ -152,13 +152,21 @@ impl App {
             view.set_main(game.main_title.to_uppercase().into());
             view.set_facts(maker_and_year(&door.global::<Say>(), game));
             view.set_look(self.look(n));
-            view.set_still(self.still(n, 800, 600));
-            view.set_cover(self.poster(n, 200, 600));
+            view.set_still(self.first_frame(n, 800, 600));
+            let system = self.stock.game(n).and_then(|g| g.system);
+            let foot = self.stock.game(n).and_then(|g| g.foot.as_ref()).map(|p| Cut::of(p, 200, 600));
+            let bare = self.detail(system, 200, 600);
+            view.set_cover(self.pictures.get_or(foot, bare).unwrap_or_default());
         }
         put(&view.get_spines(), spines, |m| view.set_spines(m));
     }
 }
 
 pub fn maker_and_year(say: &Say<'_>, game: &booty_library::Game) -> SharedString {
-    say.invoke_maker_and_year(game.developer.clone().unwrap_or_default().into(), game.year.unwrap_or_default().into())
+    say.invoke_maker_and_year(maker(game).into(), game.year.unwrap_or_default().into())
+}
+
+/// Who made it. Capcom's own numbered studios mean nothing to a player.
+pub fn maker(game: &booty_library::Game) -> String {
+    game.developer.as_deref().unwrap_or_default().replace(" Production Studio 1", "")
 }

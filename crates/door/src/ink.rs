@@ -42,7 +42,8 @@ impl Ink {
         const CUTS: [Face; 6] =
             [Face::Poster, Face::Poster75, Face::Poster88, Face::Poster100, Face::Poster112, Face::Wide];
         let fits = CUTS.into_iter().map(|face| Fit { face, size: width / self.of(text, face).width.max(0.1) });
-        let mut widest = Fit { face: Face::Wide, size: most / CAP };
+        // A short word may stand a little taller, which looks better than a gap beside it.
+        let mut widest = Fit { face: Face::Wide, size: most * 1.2 / CAP };
         for fit in fits {
             if fit.size * CAP <= most {
                 return fit;
@@ -77,7 +78,8 @@ impl Ink {
             let (first, second) = halves(at);
             self.of(&first, Face::Poster).width.max(self.of(&second, Face::Poster).width)
         };
-        match (1..words.len()).min_by(|&a, &b| longest(a).total_cmp(&longest(b))) {
+        // "VS." belongs to the name before it, as on the games' own covers.
+        match (1..words.len()).filter(|&at| words[at] != "VS.").min_by(|&a, &b| longest(a).total_cmp(&longest(b))) {
             Some(at) => {
                 let (first, second) = halves(at);
                 vec![first, second]
@@ -161,8 +163,8 @@ mod tests {
         let long = ink.fit("CAPCOM VS.", 432.0, 92.0);
         assert_eq!(long.face, Face::Poster);
         let short = ink.fit("FISH", 432.0, 92.0);
-        assert!(short.face != Face::Poster && short.size * CAP <= 92.01, "{short:?}");
-        assert!(ink.fit("X", 432.0, 92.0).size * CAP <= 92.01);
+        assert!(short.face != Face::Poster && short.size * CAP <= 92.0 * 1.2 + 0.01, "{short:?}");
+        assert!(ink.fit("X", 432.0, 92.0).size * CAP <= 92.0 * 1.2 + 0.01);
     }
 
     #[test]
@@ -173,7 +175,7 @@ mod tests {
         assert_eq!(ink.name_lines("Ikaruga"), ["IKARUGA"]);
         assert!(ink.name_lines("").iter().all(String::is_empty));
         let lines = ink.wrap("They are on your shelf and ready to play.", 332.0, 28.0);
-        assert_eq!(lines, ["They are on your shelf", "and ready to play."]);
+        assert_eq!(lines, ["They are on your shelf and", "ready to play."]);
         assert!(ink.wrap("  ", 332.0, 28.0).is_empty());
     }
 

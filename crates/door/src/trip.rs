@@ -32,7 +32,11 @@ pub enum View {
     Playing(Game),
     /// Nothing is on the cabinet because the owner stopped the send.
     Canceled,
-    Failed { game: Game, problem: Problem, failures: u32 },
+    Failed {
+        game: Game,
+        problem: Problem,
+        failures: u32,
+    },
     /// The service cannot say yet what happened to a canceled send.
     Unsure,
     /// Nothing to show: no game on the cabinet and none on the way.
@@ -44,7 +48,10 @@ pub enum Stage {
     Starting,
     Preparing,
     /// Seconds left, when the speed is known.
-    Sending { percent: u8, seconds: Option<u32> },
+    Sending {
+        percent: u8,
+        seconds: Option<u32>,
+    },
     Checking,
 }
 

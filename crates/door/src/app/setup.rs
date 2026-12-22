@@ -95,7 +95,7 @@ impl App {
             let bare = self.detail(game.system, 96, 200);
             let foot = self.pictures.get_or(game.foot.as_ref().map(|p| Cut::of(p, 96, 200)), bare);
             spines.push(Slim {
-                main: game.main_title.into(),
+                main: game.main_title.to_uppercase().into(),
                 rest: rest.into(),
                 field: color(game.colors.field),
                 text_color: color(game.colors.text),

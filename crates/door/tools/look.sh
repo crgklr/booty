@@ -16,7 +16,15 @@ export DISPLAY=:9 RUST_LOG=${RUST_LOG:-warn,booty_door=info}
 until xdotool getdisplaygeometry >/dev/null 2>&1; do sleep 0.05; done
 xdotool mousemove 1279 799
 
-finish() { kill "${app:-}" 2>/dev/null || true; wait "${app:-}" 2>/dev/null || true; kill "$screen" 2>/dev/null || true; wait "$screen" 2>/dev/null || true; }
+# CABINET="--speed 30000000 ..." puts the real cabinet service and its pretend cabinet behind the door. A film's script
+# can type to it: echo off >/tmp/cabinet-in. Build it with: cargo build --profile look -p booty-cabinetd --example pretend_cabinet
+if [ -n "${CABINET:-}" ]; then
+    export BOOTY_SOCKET=/tmp/booty-pretend/cabinet.sock
+    mkfifo /tmp/cabinet-in
+    target/look/examples/pretend_cabinet $CABINET <>/tmp/cabinet-in >"shots/$name.cabinet.log" 2>&1 & cabinet=$!
+fi
+
+finish() { rm -rf /tmp/cabinet-in /tmp/booty-pretend; kill "${cabinet:-}" 2>/dev/null || true; kill "${app:-}" 2>/dev/null || true; wait "${app:-}" 2>/dev/null || true; kill "$screen" 2>/dev/null || true; wait "$screen" 2>/dev/null || true; }
 trap finish EXIT
 
 case $kind in

@@ -10,11 +10,8 @@ use booty_proto::{Cabinet, Now, PowerOn, Request};
 use std::process::Command;
 
 /// Choices in seconds. Zero is never.
-const TIMES: [(&str, [u64; 4]); 3] = [
-    ("idle_after", [60, 90, 180, 0]),
-    ("dim_after", [300, 600, 1200, 0]),
-    ("off_after", [1800, 2700, 5400, 0]),
-];
+const TIMES: [(&str, [u64; 4]); 3] =
+    [("idle_after", [60, 90, 180, 0]), ("dim_after", [300, 600, 1200, 0]), ("off_after", [1800, 2700, 5400, 0])];
 /// Which of them count until the owner chooses.
 const USUAL: [usize; 3] = [1, 1, 1];
 const PICKS: usize = 15;
@@ -187,7 +184,11 @@ impl App {
         let connected = !matches!(now, None | Some(Now::NoCabinet | Now::Unreachable { .. }));
         let words = if self.owner.checking { say.invoke_looking() } else { say.invoke_connected(connected) };
         view.set_connection(words);
-        let on_it = if let Some(Now::Loaded { game, .. }) = now { say.invoke_on_it(game.title.into()) } else { "".into() };
+        let on_it = if let Some(Now::Loaded { game, .. }) = now {
+            say.invoke_on_it(self.look_of(&game).title)
+        } else {
+            "".into()
+        };
         view.set_on_it(on_it);
 
         let power_on = self.state.as_ref().map(|s| s.power_on.clone()).unwrap_or_default();
@@ -201,7 +202,9 @@ impl App {
         view.set_one_title(one.map(|g| g.title.into()).unwrap_or_default());
         view.set_one_picture(self.square(chosen));
         let recent = self.stock.recent;
-        view.set_last_title(recent.and_then(|n| self.stock.game(n)).map(|g| g.title.as_str()).unwrap_or_default().into());
+        view.set_last_title(
+            recent.and_then(|n| self.stock.game(n)).map(|g| g.title.as_str()).unwrap_or_default().into(),
+        );
         view.set_last_picture(self.square(recent));
 
         view.set_brightness(self.brightness().into());
