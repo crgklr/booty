@@ -1,0 +1,12 @@
+[Unit]
+Description=Write down how the door does, while Test.txt is on the card
+ConditionPathExists=/run/booty-test.env
+After=booty-door.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/booty/test-measure
+Restart=on-failure
+RestartSec=10
+Environment=GST_REGISTRY=/run/booty-test/registry LC_ALL=C
+RuntimeDirectory=booty-test

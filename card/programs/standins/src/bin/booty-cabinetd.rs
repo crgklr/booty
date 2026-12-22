@@ -35,6 +35,7 @@ fn main() {
     cannot("write to the Games folder", fs::write(games.join("x"), "x"));
     cannot("write to the system", fs::write("/opt/booty/x", "x"));
     cannot("open the screen", fs::File::open("/dev/tty0"));
+    cannot("set the screen's brightness", fs::File::open("/dev/i2c-1"));
     cannot("read the card directly", fs::File::open("/dev/mmcblk0"));
     cannot("read Booty's own records", fs::read_dir(Path::new("/data/system")));
     println!("stand-in cabinet service ready");

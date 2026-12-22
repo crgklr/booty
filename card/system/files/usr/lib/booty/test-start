@@ -1,0 +1,13 @@
+#!/bin/sh
+# If Test.txt is on the BOOTY drive this start is a test: its lines, such as BOOTY_FPS=1, are set for the door, and
+# booty-test.service measures. Only these names are taken, so a file on the card cannot make the door load or run
+# anything. Windows hides endings, so Test.txt.txt is taken too.
+set -u
+[ -f /games/Test.txt ] || [ -f /games/Test.txt.txt ] || exit 0
+{
+  # Where the development build looks for games.
+  echo BOOTY_TEST_ROMS=/games/Games
+  cat /games/Test.txt /games/Test.txt.txt 2>/dev/null | tr -d '\r' |
+    grep -E '^(BOOTY_FPS|BOOTY_VIDEO|BOOTY_DEV_[A-Z]+|SLINT_KMS_ROTATION)=[A-Za-z0-9:@+,._-]+$'
+} >/run/booty-test.env
+echo "this start is a test: $(tr '\n' ' ' </run/booty-test.env)"

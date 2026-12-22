@@ -5,6 +5,7 @@ use std::{
     env, fmt,
     fs::{self, File},
     io::{self, Write},
+    os::unix::net::UnixDatagram,
     path::{Path, PathBuf},
 };
 
@@ -45,6 +46,12 @@ pub fn save(path: &Path, text: &str) -> io::Result<()> {
     file.sync_all()?;
     fs::rename(&temporary, path)?;
     File::open(path.parent().unwrap_or(Path::new("/")))?.sync_all()
+}
+
+/// Tells systemd that this program is not frozen.
+pub fn alive() -> io::Result<()> {
+    let systemd = env::var_os("NOTIFY_SOCKET").ok_or_else(|| io::Error::other("NOTIFY_SOCKET is not set"))?;
+    UnixDatagram::unbound()?.send_to(b"WATCHDOG=1", systemd).map(drop)
 }
 
 /// Opens every device whose name starts this way, and says how many there were.

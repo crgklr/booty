@@ -6,10 +6,15 @@ One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is B
 ./card.sh image                # with the real programs from this checkout
 ./card.sh image --stand-ins    # with small stand-ins, before the real ones are ready
 ./card.sh update 1.2.0         # a .booty file that updates a card already in use
+./card.sh update --test        # Test.booty, the development build, for a test on the Pi
+./card.sh art                  # build/Art, the pictures and clips to copy onto a card
 ./card.sh test                 # or: test programs | image | grow | repair | boot | cuts | update
 ```
 
-It needs podman, about 10 GB of disk and no root. Everything lands in `card/build`, which git ignores. The build
+The starting tests (boot, cuts, update) need the image with stand-ins, because they listen for what those say. If only
+the compressed image is left, the tests unpack it.
+
+It needs podman (and Python 3 for `art`), about 10 GB of disk and no root. Everything lands in `card/build`, which git ignores. The build
 runs in a container that sees this checkout and none of the computer's disks, and only ever writes to files.
 
 **Keep `card/keys/booty-update.key` safe.** The first build makes it. Only it can sign updates for cards written
@@ -21,6 +26,16 @@ from that image, and it is not in git. To keep it elsewhere, set `BOOTY_UPDATE_K
 2. Choose any Pi, then under the operating system **Use custom**, then `build/booty-<version>.img.xz`.
 3. Choose the card, **checking its size**, and write. If it asks about settings to apply, say no: Booty ignores them.
 4. Take the card out and put it back in. Copy games into `Games` on the BOOTY drive, eject, and move it to the Pi.
+
+## Pictures and clips
+
+Booty works without them, and they are not ours to pass on, so the image never has them. For a card of your own:
+
+1. `./card.sh art` copies the files the catalog names from `~/Code/booty-next/media` (or a folder given after `art`) into
+   `card/build/Art`, laid out as Booty looks for them: 1,851 files, 1.8 GB. It only reads the media folder, and checks each
+   file against the catalog's checksum where there is one (the clips' still pictures have none).
+2. Open `card/build/Art`, and copy the three folders inside it into `Art` on the BOOTY drive: `igdb`, `posters` and
+   `screenscraper`. Eject.
 
 Writing erases the whole card, favorites included. No script here writes to a card.
 
@@ -42,6 +57,8 @@ Files on the card a person may make or edit:
 | Where | What | Does |
 |---|---|---|
 | BOOTY | `Something.booty` | Updates Booty at the next start |
+| BOOTY | `Test.txt` | Makes each start a test while it is there: see below |
+| BOOTY | `Test.booty` | Runs instead of Booty while it is there: see below |
 | BOOTY | a folder named `Logs` | Is filled with the logs of the last ten starts, at each start while it exists |
 | PI-SYSTEM | `screen.txt` | One `dtoverlay=` line for a small screen on the pins. Part of `config.txt` |
 | PI-SYSTEM | `ssh-keys.txt` | Public keys, one a line. Turns on login as `root` at 10.77.0.1. Without it nothing listens |
@@ -99,21 +116,51 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 - The programs run as `booty-cabinet` and `booty-door`. Each can change only its own files in `/data`. The service has
   the 10.77.0.x network, may ping without being root, and has no screen; the door has the screen, touch and decoder and no network.
 - A program that stops is started again after a second, forever. If the whole Pi hangs, its watchdog restarts it.
+- The door must send systemd `WATCHDOG=1` at least every 90 seconds, starting with its first 90. If it does not, it is
+  frozen, and is stopped and started again. Every 10 seconds, from the thread that draws, is a good pace.
+- **Shut Down:** the door runs `systemctl poweroff` and gets our own small `systemctl`, which leaves a file in the door's
+  own folder. `booty-power-off` sees it, keeps the log and turns the Pi off. The cabinet service cannot write there,
+  and the door can ask for nothing else.
+- **Brightness:** only `booty-door` is in the group that may use `/dev/i2c-*`.
 - The wired port is 10.77.0.1/24. Set the NetDIMM to 10.77.0.2. The range is written in `10-cabinet.network` and again
   in `booty-cabinetd.service`; change both. There is no gateway, DNS, Wi-Fi or Bluetooth.
 - Logs are in memory. The last 256 KiB of each of the last ten starts is kept in `/data/system/logs`, written after 45
-  seconds and then every five minutes, so what happens in the last minutes before a cut can be missing.
+  seconds and then every five minutes, so what happens in the last minutes before a cut can be missing. Shut Down
+  keeps it first.
 
 ## Updates
 
 A `.booty` file holds a new `/opt/booty` and a signature. At start it is copied to `/data`, its signature is checked
-against the key in the system, and it goes on trial. If it runs for a minute without either program stopping it is
-kept. If one stops, or three starts in a row never reach a minute, the last good one comes back and that version is
+against the key in the system, and it goes on trial. If it runs for 100 seconds without either program stopping or freezing
+it is kept. If one stops, or three starts in a row never get that far, the last good one comes back and that version is
 not tried again. The Booty in the read-only system is never replaced, so there is always one to go back to. A door
 that stops while no screen is connected does not count against an update.
 
 An update replaces Booty, not the system under it. A new system means writing the card again, which erases BOOTY and
 `/data`, so favorites would be lost: copy the games off first.
+
+## Trying the door on the Pi
+
+This is how to do what `crates/door/PI-TEST.md` asks for without a login.
+
+1. On the BOOTY drive, make a folder named `Logs`, and a text file named `Test.txt` with one setting a line:
+
+       BOOTY_FPS=1
+       BOOTY_VIDEO=pixels
+
+   It takes `BOOTY_FPS`, `BOOTY_VIDEO`, `BOOTY_DEV_…` and `SLINT_KMS_ROTATION`, and ignores everything else.
+2. For the settings that start with `BOOTY_DEV_`, also copy `build/Test.booty` there (`./card.sh update --test` makes it,
+   signed with the same key). It is the door's development build, and plays the games in the top of the `Games` folder.
+   `BOOTY_DEV_LIBRARY=big` pretends that every game is there.
+3. Put the card in the Pi, turn it on, do the test, and use Shut Down. Or wait a minute and pull the plug.
+4. Turn the Pi on once more, wait for Home, and turn it off. The logs are copied at the start.
+5. In the computer, `Logs` has one text file for each start. During a test it holds the frame counter each second, and
+   about every ten seconds the temperature, `get_throttled`, and what the door and its threads cost in percent of one
+   core. At its beginning are the settings, whether `v4l2h264dec` is there, the devices, and what `ddcutil` finds.
+6. For another way, change `Test.txt` and go to 3. **At the end, delete `Test.txt` and `Test.booty`.** The usual Booty is
+   back at the next start; nothing of the test build is kept.
+
+A test's log is kept up to 4 MiB, which is some hours of the frame counter. The last ten starts are kept.
 
 ## Choices
 
@@ -139,13 +186,13 @@ There are no games, no downloaded pictures or clips, and no secrets: only the pu
 
 ## Notes for the door
 
-- **Turning the screen off when idle** has to be done by the door, because it owns the display: turn the HDMI output off
-  (DPMS) through the same device it draws with. Most HDMI panels then switch off their light. Nothing outside the door
-  can do this while it runs.
+- **Turning the screen off when idle:** only the door could switch the HDMI output off, because it owns the display, and
+  Slint gives it no way to. So Off is a black picture, with the light at 0 on screens that take it over HDMI.
 - **Brightness:** Waveshare's 10.1DP-CAPLCD and 10.1HP-CAPLCD take it over HDMI: `ddcutil setvcp 10 40` for 40%. The door
-  is allowed to run that and `ddcutil` is in the system. The older 10.1" HDMI LCD boards have buttons only. The model
+  does. The older 10.1" HDMI LCD boards have buttons only. The model
   is not known yet.
-- **Upside down in the door:** Slint reads `SLINT_KMS_ROTATION=180`.
+- **Upside down in the door:** Slint reads `SLINT_KMS_ROTATION=180`. Until there is a setting for it, try it with
+  `Test.txt`.
 - **Without a screen connected** Slint gives up, so the door stops and is tried again each second until there is one.
 
 If the picture is missing on the real screen although the Pi runs, add ` video=HDMI-A-1:1280x800M@60D` to the end of the
@@ -156,7 +203,7 @@ one line in `cmdline.txt` on PI-SYSTEM. That forces the mode when a screen is sl
 `./card.sh test` checks the image's sections and files; grows image files from 16 GB to 1 TB, cutting the power after
 every single write and killing the program 200 times at random; repairs sections pulled out too early; and starts the
 image in QEMU's Raspberry Pi 3B, pulling the plug during first starts, destroying each section in turn, and giving it
-good, damaged and crashing updates.
+good, damaged, crashing and test updates. It also freezes the door, shuts down from it, and reads `Test.txt`.
 
 QEMU runs the real kernel, start code, system and services. It does not run the Pi's firmware, so `bootcode.bin`,
 `start.elf` and `config.txt` are unproven. It has no graphics processor, HDMI, video decoder or real network port, its
@@ -174,5 +221,6 @@ On the real Pi, in this order:
    sound on a computer afterwards.
 5. The NetDIMM answers at 10.77.0.2 over the real cable.
 6. The watchdog: `echo c > /proc/sysrq-trigger` over SSH restarts it (first `sysctl kernel.sysrq=1`).
-7. The screen goes dark when idle, and `ddcutil detect` says whether it can be dimmed.
-8. The same card in a Pi 4 and a Pi 5, if there is one.
+7. The screen goes dark when idle, and a test's log says whether `ddcutil` finds it. Shut Down turns the Pi off.
+8. Everything in `crates/door/PI-TEST.md`, as above. Watch that no healthy door is started again after 90 seconds.
+9. The same card in a Pi 4 and a Pi 5, if there is one.

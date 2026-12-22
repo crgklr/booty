@@ -1,10 +1,12 @@
 #!/bin/sh
-# Keep the end of this start's log on the card, for the last ten starts. At most 256 KiB each.
+# Keep the end of this start's log on the card, for the last ten starts. At most 256 KiB each, or 4 MiB in a test.
 set -u
+most=262144
+[ ! -e /run/booty-test.env ] || most=4194304
 logs=/data/system/logs
 mkdir -p "$logs"
 file=$logs/$(printf 'start-%06d.txt' "$(cat /run/booty-start)")
-journalctl -b -q --no-pager -o short-monotonic | tail -c 262144 >"$logs/new.tmp"
+journalctl -b -q --no-pager -o short-monotonic | tail -c $most >"$logs/new.tmp"
 if cmp -s "$logs/new.tmp" "$file"; then
   rm "$logs/new.tmp"
 else

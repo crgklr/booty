@@ -3,7 +3,7 @@
 # /data/system/app and are opened over /opt/booty.
 #
 # A new one arrives as <anything>.booty on the BOOTY drive. It is copied, its signature checked, and it is
-# then on trial: app-check keeps it once it has run for a minute. If it crashes, or three starts in a row
+# then on trial: app-check keeps it once it has run for 100 seconds. If it crashes, or three starts in a row
 # never get that far, the last good one comes back and that version is not tried again.
 #
 # State, one `name=value` a line: use (version), good (the one before), tries (starts so far on trial, or
@@ -18,24 +18,37 @@ use= good= tries=kept bad= seen=
 factory=$(cat /opt/booty/VERSION)
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 
+# unpack <update file> <name>: its programs become $store/<name>.squashfs, and $version what it is signed as.
+unpack() {
+  tar -xOf "$1" app.squashfs | head -c 200M >"$store/$2.squashfs" &&
+    tar -xOf "$1" app.squashfs.minisig | head -c 4096 >"$store/new.minisig" &&
+    version=$(minisign -VQm "$store/$2.squashfs" -x "$store/new.minisig" -p /usr/lib/booty/update.pub)
+}
+
 go_back() {
   echo "Booty $use does not run: $1. Going back to ${good:-$factory}"
   bad="$bad $use" use=$good good= tries=kept
   save_state
 }
 
+# A test version runs only while Test.booty is on the card, and is never kept: nothing below is touched for it.
+rm -f "$store/test.squashfs"
+if [ -f /games/Test.booty ]; then
+  if unpack /games/Test.booty test && [ "$version" = test ]; then
+    mount -t squashfs -o ro,loop,nosuid,nodev "$store/test.squashfs" /opt/booty && echo "running the test version" && exit 0
+  fi
+  echo "Test.booty is not a whole, genuine test version"
+fi
+
 # An update left on the card is looked at once.
 present=
 for file in /games/*.booty; do
-  [ -f "$file" ] || continue
+  [ -f "$file" ] && [ "$file" != /games/Test.booty ] || continue
   name=$(stat -c '%s-%Y-%n' "$file" | tr -c 'A-Za-z0-9.\n-' _)
   present="$present $name"
   case " $seen " in *" $name "*) continue ;; esac
   rm -f "$store"/new.*
-  if tar -xOf "$file" app.squashfs | head -c 200M >"$store/new.squashfs" &&
-    tar -xOf "$file" app.squashfs.minisig | head -c 4096 >"$store/new.minisig" &&
-    version=$(minisign -VQm "$store/new.squashfs" -x "$store/new.minisig" -p /usr/lib/booty/update.pub) &&
-    expr "$version" : '[0-9][0-9.]*$' >/dev/null; then
+  if unpack "$file" new && expr "$version" : '[0-9][0-9.]*$' >/dev/null; then
     case " $bad " in
       *" $version "*) echo "$file is Booty $version, which did not run before" ;;
       *)
@@ -60,7 +73,7 @@ done
 
 if [ -n "$use" ] && [ "$tries" != kept ]; then
   if [ "$tries" -ge 3 ]; then
-    go_back "it never got through its first minute"
+    go_back "it never got through its trial"
   else
     tries=$((tries + 1))
     save_state

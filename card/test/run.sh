@@ -4,6 +4,7 @@
 set -uo pipefail
 cd /project/card
 [ $# -gt 0 ] || set -- programs image grow repair boot cuts update
+case "$*" in programs) ;; *) bash test/ready.sh "$@" || exit 1 ;; esac
 failed=0
 for part in "$@"; do
   echo "== $part"

@@ -1,0 +1,25 @@
+#!/bin/sh
+# During a test, write what crates/door/PI-TEST.md asks for into the log, beside the door's own frame counter. The log
+# is kept every minute, for the Logs folder on the BOOTY drive.
+set -u
+cp /usr/lib/booty/gstreamer.registry "$GST_REGISTRY"
+if gst-inspect-1.0 --exists v4l2h264dec; then echo "v4l2h264dec is there"; else echo "v4l2h264dec is missing"; fi
+ls -l /dev/video* /dev/dri /dev/i2c-* 2>&1
+lsmod | grep -E 'codec|v4l2|vc4|v3d'
+ddcutil detect --brief 2>&1
+
+round=0
+while :; do
+  heat=$(vcgencmd measure_temp 2>&1)
+  power=$(vcgencmd get_throttled 2>&1)
+  door=$(systemctl show -P MainPID booty-door)
+  # Percent of one core, over five seconds: the whole door, then its busiest threads.
+  work=$(top -b -H -d 5 -n 2 -w 200 -p "$door" 2>&1 | awk '
+    /^top/ { round++ }
+    round == 2 && $1 ~ /^[0-9]+$/ { all += $9; if ($9 >= 1) { name = $12; for (i = 13; i <= NF; i++) name = name " " $i; busy = busy ", " name " " $9 } }
+    END { printf "door %.0f%% of one core%s", all, busy }')
+  echo "$heat $power $work"
+  round=$((round + 1))
+  [ $((round % 6)) != 1 ] || systemctl start booty-logs.service
+  sleep 5
+done

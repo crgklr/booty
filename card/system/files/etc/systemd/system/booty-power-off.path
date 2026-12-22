@@ -1,0 +1,5 @@
+[Unit]
+Description=Wait for the door to ask for the power to go off
+
+[Path]
+PathExists=/run/booty-door/power-off

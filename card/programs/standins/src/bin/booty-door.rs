@@ -1,9 +1,10 @@
-use booty_standins::{can, cannot, devices, place, save};
+use booty_standins::{alive, can, cannot, devices, place, save};
 use std::{
     fs::{self, File},
     io::{BufRead, BufReader},
     net::UdpSocket,
     os::unix::net::UnixStream,
+    path::Path,
     process::Command,
     thread,
     time::Duration,
@@ -38,10 +39,31 @@ fn main() {
     cannot("write to the system", fs::write("/opt/booty/x", "x"));
     cannot("replace the cabinet service's file", fs::remove_file(data.join("cabinet.json")));
     cannot("read the card directly", File::open("/dev/mmcblk0"));
+    can("say that it is alive", alive());
+    can("run the brightness program", run("ddcutil", &["--version"]));
+    // There is no screen in the test, so this only shows what it says there.
+    println!("ddcutil detect: {:?}", Command::new("ddcutil").arg("detect").output());
+    cannot("ask systemd for anything but the power going off", run("systemctl", &["reboot"]));
+    let mut settings: Vec<_> = std::env::vars().filter(|(name, _)| WATCHED.contains(&&**name)).collect();
+    settings.sort();
+    println!("test settings: {settings:?}");
     println!("stand-in door ready");
     loop {
-        thread::sleep(Duration::from_secs(3600));
+        thread::sleep(Duration::from_secs(5));
+        let _ = alive();
+        // The test makes this file where the real door has its Shut Down button.
+        if Path::new("/run/booty/press-shut-down").exists() {
+            can("shut down", run("systemctl", &["poweroff"]));
+        }
     }
+}
+
+/// Set by Test.txt on the card, and two that it must not be able to set.
+const WATCHED: [&str; 5] = ["BOOTY_FPS", "BOOTY_DEV_SCREEN", "BOOTY_VIDEO", "LD_PRELOAD", "BOOTY_DATA"];
+
+fn run(program: &str, arguments: &[&str]) -> Result<(), String> {
+    let done = Command::new(program).args(arguments).output().map_err(|e| e.to_string())?;
+    if done.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&done.stderr).trim().to_string()) }
 }
 
 fn gstreamer(element: &str) -> Result<(), String> {

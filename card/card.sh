@@ -4,6 +4,8 @@
 #   ./card.sh image              the image, with the real programs from this checkout
 #   ./card.sh image --stand-ins  the same, with small stand-ins for the two programs
 #   ./card.sh update [version]   a .booty file that updates a card already in use
+#   ./card.sh update --test      Test.booty, the development build, for a test on the Pi
+#   ./card.sh art [media folder] card/build/Art, to copy onto the BOOTY drive
 #   ./card.sh test               everything that can be tested here; `test boot` and so on for one part
 #   ./card.sh clean              remove everything it made, except the signing key
 #
@@ -43,13 +45,15 @@ programs() {
     slot=${XDG_RUNTIME_DIR:-/tmp}/booty-build n=1
     until exec 9>"$slot-$n" && flock -n 9; do n=$((3 - n)) && sleep 1; done
     [ -f "$catalog" ] || { echo "no catalog at $catalog" >&2; exit 1; }
-    inside "-v $(dirname "$catalog"):/catalog:ro" image/build-programs.sh "/catalog/$(basename "$catalog")"
+    inside "-v $(dirname "$catalog"):/catalog:ro" image/build-programs.sh "/catalog/$(basename "$catalog")" "$@"
     exec 9>&-
   fi
 }
 
-podman image exists "$box" || nice podman build --cpu-quota 200000 --memory 2g -t "$box" "$here/container"
 mkdir -p "$build"
+case ${1:-} in
+  image | update | test) podman image exists "$box" || nice podman build --cpu-quota 200000 --memory 2g -t "$box" "$here/container" ;;
+esac
 case ${1:-} in
   image)
     make_key
@@ -60,8 +64,11 @@ case ${1:-} in
     ;;
   update)
     make_key
-    [ -d "$build/app" ] || programs
+    if [ "${2:-}" = --test ]; then programs --test; elif [ ! -d "$build/app" ]; then programs; fi
     inside "-v $(dirname "$key"):/keys:ro" image/build-update.sh "/keys/$(basename "$key")" "${2:-}"
+    ;;
+  art)
+    BOOTY_CATALOG=$catalog nice "$here/art.py" "${2:-$HOME/Code/booty-next/media}" "$build/Art"
     ;;
   test)
     shift
@@ -72,5 +79,5 @@ case ${1:-} in
     podman volume rm -f booty-card-cargo
     podman image rm -f "$box"
     ;;
-  *) sed -n '2,10s/^# \{0,1\}//p' "$0" && exit 2 ;;
+  *) sed -n '2,12s/^# \{0,1\}//p' "$0" && exit 2 ;;
 esac

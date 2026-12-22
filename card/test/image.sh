@@ -28,10 +28,12 @@ check "the system opens" unsquashfs -q -n -no-xattrs -d /tmp/tree -o $((SYSTEM_S
 tree=/tmp/tree
 awk -F: '$2 !~ /^[*!]/ {exit 1}' $tree/etc/shadow && ok "no account has a password" || fail "an account has a password"
 awk -F: '$7 !~ /nologin|false|sync/ && $1 != "root" {print; exit 1}' $tree/etc/passwd && ok "no account but root has a shell" || fail "an account has a shell"
+[ "$(grep '^i2c:' $tree/etc/group | cut -d: -f4)" = booty-door ] && ok "only the door may set the brightness" || fail "group i2c: $(grep '^i2c:' $tree/etc/group)"
+[ -x $tree/usr/bin/vcgencmd ] && [ -x $tree/usr/bin/top ] && ok "vcgencmd and top are there for tests" || fail "vcgencmd or top is missing"
 ls $tree/etc/ssh/ssh_host_* >/dev/null 2>&1 && fail "login keys are in the image" || ok "no login keys in the image"
 [ ! -e $tree/usr/sbin/NetworkManager ] && [ ! -e $tree/usr/sbin/wpa_supplicant ] && [ ! -e $tree/usr/lib/firmware/brcm ] && ok "no Wi-Fi" || fail "Wi-Fi parts are present"
 find $tree/etc/systemd/system -name '*.wants' | grep -q . && fail "something starts that booty.target does not name" || ok "only booty.target says what starts"
-check "the service files are right" systemd-analyze verify --root=$tree --man=no --recursive-errors=no booty.target booty-door.service booty-cabinetd.service
+check "the service files are right" systemd-analyze verify --root=$tree --man=no --recursive-errors=no booty.target booty-door.service booty-cabinetd.service booty-power-off.path booty-test.service
 
 # Every library the two programs ask for is in the system
 for program in $tree/opt/booty/bin/*; do

@@ -33,5 +33,8 @@ gstreamer1.0-libav
 gstreamer1.0-gl
 # Brightness, on screens that take it over HDMI
 ddcutil
+# Temperature and power, and what the door costs, in a test
+raspi-utils-core
+procps
 # Development only, off unless a file on the card turns it on
 openssh-server

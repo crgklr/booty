@@ -1,0 +1,5 @@
+#!/bin/sh
+# What the door runs when it says `systemctl poweroff`. The door may not talk to systemd, so it leaves a file in its
+# own folder, where only it can write, and booty-power-off.path does the rest. Nothing else can be asked for.
+[ "$*" = poweroff ] || { echo "the door can only ask for poweroff" >&2; exit 1; }
+: >/run/booty-door/power-off

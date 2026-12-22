@@ -1,12 +1,13 @@
 #!/bin/sh
-# Runs only while a new Booty is on trial. A minute without a crash and it is kept; otherwise go back.
+# Runs only while a new Booty is on trial. If neither program stops in this time it is kept; otherwise go back.
+# The time is a little longer than a frozen door is given (WatchdogSec in booty-door.service).
 set -u
 store=/data/system/app
 . "$store/state"
 . /usr/lib/booty/app-state
 crashes() { systemctl show -P NRestarts "$1"; }
 
-sleep 60
+sleep 100
 if [ "$(crashes booty-cabinetd)" -gt 0 ]; then
   why="its cabinet service stops"
 elif [ "$(crashes booty-door)" -gt 0 ]; then

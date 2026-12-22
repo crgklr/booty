@@ -6,5 +6,6 @@ After=booty-card.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+ExecStartPre=-/usr/lib/booty/test-start
 ExecStart=/usr/lib/booty/app-start
 TimeoutStartSec=2min

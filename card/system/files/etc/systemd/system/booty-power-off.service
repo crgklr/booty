@@ -1,0 +1,10 @@
+[Unit]
+Description=Turn the Pi off, as the door asked
+
+[Service]
+Type=oneshot
+# Gone first, or the path unit would ask again.
+ExecStart=/usr/bin/rm -f /run/booty-door/power-off
+# So the log's last minutes are not lost.
+ExecStart=-/usr/bin/systemctl start booty-logs.service
+ExecStart=/usr/bin/systemctl --no-block poweroff
