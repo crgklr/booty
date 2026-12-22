@@ -1,0 +1,78 @@
+import { Theme } from "../theme.slint";
+import { Stage, Kind } from "../stage.slint";
+import { Poster, Paragraph } from "../parts/words.slint";
+import { Booty, Button, BigButton, Block } from "../parts/block.slint";
+
+// Craig's Geese: two frames, 170 ms each, at full size. Nothing is ever drawn on top of him.
+export component Geese inherits Rectangle {
+    in property <[image]> frames;
+    width: 900px;
+    height: 800px;
+    clip: true;
+    background: #141519;
+    property <bool> second;
+    Timer {
+        interval: 170ms;
+        running: root.frames.length > 1;
+        triggered => { root.second = !root.second; }
+    }
+    for frame[n] in root.frames: Image {
+        x: 0px;
+        y: 0px;
+        width: 900px;
+        height: 800px;
+        source: frame;
+        visible: (n == 1) == root.second;
+    }
+}
+
+export component NoGames inherits Rectangle {
+    in property <[image]> geese;
+    callback settings;
+    callback shut-down;
+
+    x: 1280px * Stage.away-of(Kind.no-games);
+    width: 1280px;
+    height: 800px;
+    background: Theme.ink;
+    TouchArea { }
+    Geese { x: 0px; y: 0px; frames: root.geese; }
+    Booty { x: 900px; y: 0px; width: 190px; height: 200px; enabled: false; }
+    Button {
+        x: 1090px;
+        y: 0px;
+        width: 190px;
+        height: 200px;
+        text: @tr("Settings");
+        size: 36px;
+        fill: Theme.char(0.12);
+        tapped => { root.settings(); }
+    }
+    Rectangle {
+        x: 900px;
+        y: 200px;
+        width: 380px;
+        height: 400px;
+        background: Theme.red;
+        title := Poster { x: Theme.margin; y: 32px; lines: [@tr("ADD"), @tr("SOME GAMES")]; room: 332px; largest: 96px; color: Theme.white; }
+        Paragraph {
+            x: Theme.margin;
+            y: title.y + title.tall + 20px;
+            room: 332px;
+            size: 26px;
+            lead: 36px;
+            text: @tr("Copy your games onto Booty’s SD card with a computer. Booty finds them when it starts.");
+            color: Theme.white;
+        }
+    }
+    BigButton {
+        x: 900px;
+        y: 600px;
+        width: 380px;
+        height: 200px;
+        text: @tr("SHUT DOWN");
+        fill: Theme.yellow;
+        text-color: Theme.ink;
+        tapped => { root.shut-down(); }
+    }
+}

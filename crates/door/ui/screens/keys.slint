@@ -1,0 +1,203 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Stage, Kind } from "../stage.slint";
+import { Words, Down, Poster, Paragraph, Side } from "../parts/words.slint";
+import { Block, Button } from "../parts/block.slint";
+
+export global KeysView {
+    // An address in its four parts, and the one being typed.
+    in property <[string]> parts;
+    in property <int> part;
+    in property <bool> complete;
+    // A name.
+    in property <string> text;
+    callback key(string);
+    callback erase;
+    callback next;
+    callback pick-part(int);
+    callback cancel;
+    callback save;
+}
+
+component Key inherits Block {
+    in property <string> letter;
+    in property <length> size;
+    fill: Theme.char(0.10);
+    Words { x: root.width / 2; y: (root.height - root.size * Theme.cap) / 2; text: root.letter; face: Face.poster; size: root.size; side: Side.center; color: root.now-color; }
+}
+
+export component Address inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.address);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    Rectangle {
+        x: -480px * root.away;
+        y: 0px;
+        width: 480px;
+        height: 800px;
+        background: Theme.ink;
+        Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: @tr("CABINET ADDRESS"); face: Face.poster; size: 60px; color: Theme.white; }
+        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("../../assets/booty.png"); }
+        for part[n] in KeysView.parts: box := Block {
+            property <bool> hot: n == KeysView.part;
+            x: 96px;
+            y: n * 150px;
+            width: 384px;
+            height: 150px;
+            fill: self.hot ? Theme.white : Theme.step(Theme.peach, Theme.ink, n);
+            text-color: Theme.ink;
+            tapped => { KeysView.pick-part(n); }
+            Words { x: Theme.margin; y: 75px - 65px * Theme.cap; text: part; face: Face.poster; size: 130px; color: box.now-color; }
+            if box.hot: Rectangle {
+                x: Theme.margin + (part == "" ? 0px : Ink.width(part, Face.poster) * 130px + 12px);
+                y: 30px;
+                width: 8px;
+                height: 90px;
+                background: Theme.pink;
+            }
+        }
+        Button { x: 96px; y: 600px; width: 192px; height: 200px; text: @tr("Cancel"); size: 36px; fill: Theme.char(0.12); tapped => { KeysView.cancel(); } }
+        Button {
+            x: 288px;
+            y: 600px;
+            width: 192px;
+            height: 200px;
+            text: @tr("Save");
+            size: 36px;
+            enabled: KeysView.complete;
+            fill: KeysView.complete ? Theme.yellow : Theme.char(0.24);
+            text-color: KeysView.complete ? Theme.ink : Theme.char(0.55);
+            tapped => { KeysView.save(); }
+        }
+    }
+    for key[n] in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", ""]: Rectangle {
+        property <int> column: mod(n, 3);
+        property <int> line: floor(n / 3);
+        x: (self.column == 0 ? 480px : self.column == 1 ? 747px : 1013px) + 800px * root.away;
+        y: self.line * 200px;
+        width: self.column == 1 ? 266px : 267px;
+        height: 200px;
+        if key != "": Key { letter: key; size: 120px; fill: Theme.char(0.10 + 0.07 * mod(parent.line + parent.column, 2)); tapped => { KeysView.key(key); } }
+        if key == "": Button {
+            text: n == 9 ? @tr("Next") : @tr("Erase");
+            size: 44px;
+            fill: Theme.char(0.10 + 0.07 * mod(parent.line + parent.column, 2));
+            tapped => {
+                if (n == 9) { KeysView.next(); } else { KeysView.erase(); }
+            }
+        }
+    }
+}
+
+export component NameKeys inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.name);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    Rectangle {
+        x: 0px;
+        y: -300px * root.away;
+        width: 1280px;
+        height: 300px;
+        Rectangle {
+            x: 0px;
+            width: 896px;
+            background: Theme.white;
+            property <length> size: min(150px, 800px / max(0.1, Ink.width(KeysView.text, Face.poster)));
+            Words { x: Theme.margin; y: 40px; text: @tr("Cabinet name"); }
+            Words { x: Theme.margin; y: 122px; text: KeysView.text; face: Face.poster; size: parent.size; }
+            Rectangle {
+                x: Theme.margin + (KeysView.text == "" ? 0px : Ink.width(KeysView.text, Face.poster) * parent.size + 14px);
+                y: 112px;
+                width: 8px;
+                height: parent.size * Theme.cap + 20px;
+                background: Theme.pink;
+            }
+        }
+        Button { x: 896px; width: 192px; height: 300px; text: @tr("Cancel"); size: 36px; fill: Theme.char(0.24); tapped => { KeysView.cancel(); } }
+        Button {
+            x: 1088px;
+            width: 192px;
+            height: 300px;
+            text: @tr("Save");
+            size: 36px;
+            enabled: KeysView.complete;
+            fill: KeysView.complete ? Theme.yellow : Theme.char(0.24);
+            text-color: KeysView.complete ? Theme.ink : Theme.char(0.55);
+            tapped => { KeysView.save(); }
+        }
+    }
+    Rectangle {
+        x: 0px;
+        y: 300px + 500px * root.away;
+        width: 1280px;
+        height: 500px;
+        background: Theme.ink;
+        for line[r] in [
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+            ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+            ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+            ["Z", "X", "C", "V", "B", "N", "M"],
+        ]: Rectangle {
+            x: 0px;
+            y: r * 125px;
+            height: 125px;
+            for key[q] in line: Key {
+                x: q * 128px;
+                width: 128px;
+                height: 125px;
+                letter: key;
+                size: 72px;
+                fill: Theme.char(0.10 + 0.07 * mod(r + q, 2));
+                tapped => { KeysView.key(key); }
+            }
+        }
+        Button { x: 1152px; y: 250px; width: 128px; height: 125px; text: @tr("Erase"); size: 34px; fill: Theme.char(0.17); tapped => { KeysView.erase(); } }
+        Button { x: 896px; y: 375px; width: 384px; height: 125px; text: @tr("Space"); size: 36px; fill: Theme.char(0.17); tapped => { KeysView.key(" "); } }
+    }
+}
+
+export global PickView {
+    in property <[image]> covers;
+    callback pick(int);
+    callback back;
+}
+
+// Choosing the game that loads when the cabinet turns on.
+export component PickOne inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.pick);
+    in property <[string]> titles;
+    in property <int> pages;
+    callback turn-page;
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    background: Theme.ink.with-alpha(1 - root.away);
+    TouchArea { }
+    for cover[n] in PickView.covers: spot := Block {
+        property <length> top: round(floor(n / 5) * 800 / 3) * 1px;
+        x: mod(n, 5) * 200px + 1280px * min(1, root.away * (1 + n * 0.06));
+        y: self.top;
+        width: 200px;
+        height: round((floor(n / 5) + 1) * 800 / 3) * 1px - self.top;
+        fill: Theme.char(0.10 + 0.07 * mod(n, 2));
+        tapped => { PickView.pick(n); }
+        Image { x: 0px; y: 0px; width: 200px; height: parent.height; source: cover; }
+        if cover.width == 0: Rectangle {
+            for line[i] in Ink.name-lines(root.titles[n]): Words { x: 16px; y: 24px + i * 44px; text: line; face: Face.poster; size: min(48px, 168px / max(0.1, Ink.width(line, Face.poster))); color: spot.now-color; }
+        }
+    }
+    Rectangle {
+        x: 1000px + 280px * root.away;
+        y: 0px;
+        width: 280px;
+        height: 800px;
+        background: Theme.pink;
+        heading := Poster { x: Theme.margin; y: 32px; lines: [@tr("PICK"), @tr("A GAME")]; room: 232px; color: Theme.white; }
+        Paragraph { x: Theme.margin; y: heading.y + heading.tall + 14px; text: @tr("It loads each time the cabinet turns on."); room: 232px; color: Theme.white; }
+        if root.pages > 1: Button { y: 440px; height: 160px; text: @tr("More games"); fill: Theme.step(Theme.pink, Theme.white, 1); tapped => { root.turn-page(); } }
+        Button { y: 600px; height: 200px; text: @tr("Back"); fill: Theme.char(0.12); tapped => { PickView.back(); } }
+    }
+}

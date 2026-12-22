@@ -1,0 +1,14 @@
+# Answers the exam with the Rust port. Its own workspace, so nothing here ships with the app.
+[package]
+name = "exam-adapter"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# A copy of crates/netdimm made by prepare.sh: the same text, with the windows in opened/ added at the end.
+booty-netdimm = { path = "../../../.cache/exam/port" }
+serde_json = "1"
+socket2 = "0.6"
+
+[workspace]

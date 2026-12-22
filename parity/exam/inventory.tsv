@@ -1,0 +1,1014 @@
+file	line	kind	name	detail
+naomi/__init__.py	1	import	(module)	from naomi.eeprom import NaomiEEPRom, NaomiEEPRomException
+naomi/__init__.py	1	module	naomi/__init__.py	
+naomi/__init__.py	2	import	(module)	from naomi.generic_patch import force_freeplay, force_no_attract_sound
+naomi/__init__.py	3	import	(module)	from naomi.rom import NaomiRom, NaomiRomRegionEnum, NaomiRomVersionEnum, NaomiExecutable, NaomiRomSection, NaomiRomException
+naomi/__init__.py	4	import	(module)	from naomi.rom_patch import NaomiSettingsPatcher, NaomiSettingsPatcherException, get_default_trojan, add_or_update_trojan, add_or_update_section
+naomi/__init__.py	6	constant	__all__	['NaomiRom', 'NaomiRomRegionEnum', 'NaomiRomVersionEnum', 'NaomiExecutable', 'NaomiRomSection', 'NaomiRomException', 'NaomiEEPRom', 'NaomiEEPRomException', 'Nao...
+naomi/rom.py	1	import	(module)	import datetime
+naomi/rom.py	1	module	naomi/rom.py	
+naomi/rom.py	2	import	(module)	import struct
+naomi/rom.py	3	import	(module)	from enum import Enum
+naomi/rom.py	4	import	(module)	from typing import Dict, List, Union, cast
+naomi/rom.py	6	import	(module)	from arcadeutils import FileBytes
+naomi/rom.py	9	class	NaomiRomException	Exception
+naomi/rom.py	13	class	NaomiRomSection	
+naomi/rom.py	14	function	NaomiRomSection.__init__	(self, offset: int, length: int, load_address: int) -> None
+naomi/rom.py	19	function	NaomiRomSection.__repr__	(self) -> str
+naomi/rom.py	23	class	NaomiExecutable	
+naomi/rom.py	24	function	NaomiExecutable.__init__	(self, entrypoint: int, sections: List[NaomiRomSection]) -> None
+naomi/rom.py	28	function	NaomiExecutable.__repr__	(self) -> str
+naomi/rom.py	32	class	NaomiRomRegionEnum	Enum
+naomi/rom.py	33	member	NaomiRomRegionEnum.REGION_JAPAN	0
+naomi/rom.py	34	member	NaomiRomRegionEnum.REGION_USA	1
+naomi/rom.py	35	member	NaomiRomRegionEnum.REGION_EXPORT	2
+naomi/rom.py	36	member	NaomiRomRegionEnum.REGION_KOREA	3
+naomi/rom.py	37	member	NaomiRomRegionEnum.REGION_AUSTRALIA	4
+naomi/rom.py	40	class	NaomiRomVersionEnum	Enum
+naomi/rom.py	41	member	NaomiRomVersionEnum.VERSION_NAOMI_1	1
+naomi/rom.py	42	member	NaomiRomVersionEnum.VERSION_NAOMI_2	2
+naomi/rom.py	45	class	NaomiEEPROMDefaults	
+naomi/rom.py	46	function	NaomiEEPROMDefaults.__init__	(self, region: NaomiRomRegionEnum, apply_settings: bool, force_vertical: bool, force_silent: bool, chute: str, coin_setting: int, coin_1_rate: int, coin_2_rate: ...)
+naomi/rom.py	72	function	NaomiEEPROMDefaults.__repr__	(self) -> str
+naomi/rom.py	90	class	NaomiRom	
+naomi/rom.py	92	member	NaomiRom.HEADER_LENGTH	1280
+naomi/rom.py	94	function	NaomiRom.__init__	(self, data: Union[bytes, FileBytes]) -> None
+naomi/rom.py	99	function	NaomiRom.default	@staticmethod () -> 'NaomiRom'
+naomi/rom.py	103	property	NaomiRom.valid	@property (self) -> bool
+naomi/rom.py	110	private function	NaomiRom._raise_on_invalid	(self) -> None
+naomi/rom.py	112	error	NaomiRom._raise_on_invalid	raise NaomiRomException('Not a valid Naomi ROM!')
+naomi/rom.py	114	private function	NaomiRom._inject	(self, offset: int, data: bytes) -> None
+naomi/rom.py	117	error	NaomiRom._inject	raise Exception('Logic error!')
+naomi/rom.py	119	private function	NaomiRom._inject_str	(self, offset: int, string: str, pad_length: int) -> None
+naomi/rom.py	125	private function	NaomiRom._inject_uint32	(self, offset: int, value: int) -> None
+naomi/rom.py	126	layout	NaomiRom._inject_uint32	pack struct.pack('<I', value)
+naomi/rom.py	128	private function	NaomiRom._inject_uint16	(self, offset: int, value: int) -> None
+naomi/rom.py	129	layout	NaomiRom._inject_uint16	pack struct.pack('<H', value)
+naomi/rom.py	131	private function	NaomiRom._inject_uint8	(self, offset: int, value: int) -> None
+naomi/rom.py	132	layout	NaomiRom._inject_uint8	pack struct.pack('<B', value)
+naomi/rom.py	134	private function	NaomiRom._sanitize_str	(self, data: bytes) -> str
+naomi/rom.py	137	private function	NaomiRom._sanitize_uint32	(self, offset: int) -> int
+naomi/rom.py	138	layout	NaomiRom._sanitize_uint32	unpack struct.unpack('<I', self.data[offset:offset + 4])
+naomi/rom.py	140	private function	NaomiRom._sanitize_uint16	(self, offset: int) -> int
+naomi/rom.py	141	layout	NaomiRom._sanitize_uint16	unpack struct.unpack('<H', self.data[offset:offset + 2])
+naomi/rom.py	143	private function	NaomiRom._sanitize_uint8	(self, offset: int) -> int
+naomi/rom.py	144	layout	NaomiRom._sanitize_uint8	unpack struct.unpack('<B', self.data[offset:offset + 1])
+naomi/rom.py	147	property	NaomiRom.version	@property (self) -> NaomiRomVersionEnum
+naomi/rom.py	154	error	NaomiRom.version	raise Exception('Logic error!')
+naomi/rom.py	157	setter	NaomiRom.version	@version.setter (self, val: NaomiRomVersionEnum) -> None
+naomi/rom.py	164	error	NaomiRom.version	raise NaomiRomException(f'Invalid Naomi header version value {val}!')
+naomi/rom.py	167	property	NaomiRom.publisher	@property (self) -> str
+naomi/rom.py	172	setter	NaomiRom.publisher	@publisher.setter (self, val: str) -> None
+naomi/rom.py	177	property	NaomiRom.names	@property (self) -> Dict[NaomiRomRegionEnum, str]
+naomi/rom.py	189	setter	NaomiRom.names	@names.setter (self, val: Dict[NaomiRomRegionEnum, str]) -> None
+naomi/rom.py	210	property	NaomiRom.sequencetexts	@property (self) -> List[str]
+naomi/rom.py	225	setter	NaomiRom.sequencetexts	@sequencetexts.setter (self, val: List[str]) -> None
+naomi/rom.py	228	error	NaomiRom.sequencetexts	raise NaomiRomException('Expected list of eight strings for sequence texts!')
+naomi/rom.py	245	property	NaomiRom.defaults	@property (self) -> Dict[NaomiRomRegionEnum, NaomiEEPROMDefaults]
+naomi/rom.py	254	function	NaomiRom.defaults.get_text	(val: int) -> str
+naomi/rom.py	257	catch	NaomiRom.defaults.get_text	IndexError
+naomi/rom.py	283	setter	NaomiRom.defaults	@defaults.setter (self, val: Dict[NaomiRomRegionEnum, NaomiEEPROMDefaults]) -> None
+naomi/rom.py	289	error	NaomiRom.defaults	raise Exception(f'Logic error, region key {region} does not match defaults region value {defaults}!')
+naomi/rom.py	307	error	NaomiRom.defaults	raise NaomiRomException(f'Invalid chute type {defaults.chute} in defaults!')
+naomi/rom.py	318	error	NaomiRom.defaults	raise NaomiRomException('Invalid number of sequence texts for defaults, expected at most 8!')
+naomi/rom.py	346	error	NaomiRom.defaults	raise NaomiRomException(f'Not enough room in sequence text table for {text}!')
+naomi/rom.py	349	property	NaomiRom.date	@property (self) -> datetime.date
+naomi/rom.py	363	setter	NaomiRom.date	@date.setter (self, date: datetime.date) -> None
+naomi/rom.py	370	property	NaomiRom.serial	@property (self) -> bytes
+naomi/rom.py	375	setter	NaomiRom.serial	@serial.setter (self, serial: bytes) -> None
+naomi/rom.py	378	error	NaomiRom.serial	raise NaomiRomException('Serial length should be 4 bytes!')
+naomi/rom.py	380	error	NaomiRom.serial	raise NaomiRomException('Serial should start with B!')
+naomi/rom.py	384	property	NaomiRom.regions	@property (self) -> List[NaomiRomRegionEnum]
+naomi/rom.py	394	setter	NaomiRom.regions	@regions.setter (self, regions: List[NaomiRomRegionEnum]) -> None
+naomi/rom.py	403	property	NaomiRom.players	@property (self) -> List[int]
+naomi/rom.py	414	setter	NaomiRom.players	@players.setter (self, players: List[int]) -> None
+naomi/rom.py	420	error	NaomiRom.players	raise NaomiRomException(f'Number of players {player} not valid!')
+naomi/rom.py	425	property	NaomiRom.frequencies	@property (self) -> List[int]
+naomi/rom.py	437	setter	NaomiRom.frequencies	@frequencies.setter (self, frequencies: List[int]) -> None
+naomi/rom.py	443	error	NaomiRom.frequencies	raise NaomiRomException(f'Monitor frequency {frequency} not valid!')
+naomi/rom.py	451	property	NaomiRom.orientations	@property (self) -> List[str]
+naomi/rom.py	463	setter	NaomiRom.orientations	@orientations.setter (self, orientations: List[str]) -> None
+naomi/rom.py	469	error	NaomiRom.orientations	raise NaomiRomException(f'Monitor orientation {orientation} not valid!')
+naomi/rom.py	477	property	NaomiRom.servicetype	@property (self) -> str
+naomi/rom.py	482	setter	NaomiRom.servicetype	@servicetype.setter (self, servicetype: str) -> None
+naomi/rom.py	489	error	NaomiRom.servicetype	raise NaomiRomException(f'Service type {servicetype} not valid!')
+naomi/rom.py	491	private function	NaomiRom._get_sections	(self, startoffset: int) -> List[NaomiRomSection]
+naomi/rom.py	508	private function	NaomiRom._put_sections	(self, offset: int, sections: List[NaomiRomSection]) -> None
+naomi/rom.py	510	error	NaomiRom._put_sections	raise NaomiRomException('Cannot have more than 8 load sections in an executable!')
+naomi/rom.py	523	property	NaomiRom.main_executable	@property (self) -> NaomiExecutable
+naomi/rom.py	531	setter	NaomiRom.main_executable	@main_executable.setter (self, val: NaomiExecutable) -> None
+naomi/rom.py	537	property	NaomiRom.test_executable	@property (self) -> NaomiExecutable
+naomi/rom.py	545	setter	NaomiRom.test_executable	@test_executable.setter (self, val: NaomiExecutable) -> None
+naomi/eeprom.py	1	import	(module)	import struct
+naomi/eeprom.py	1	module	naomi/eeprom.py	
+naomi/eeprom.py	2	import	(module)	from typing import Any, Callable, Generic, Optional, TypeVar, Union, cast, overload
+naomi/eeprom.py	4	import	(module)	from arcadeutils import FileBytes
+naomi/eeprom.py	5	import	(module)	from naomi.rom import NaomiEEPROMDefaults
+naomi/eeprom.py	8	class	NaomiEEPRomException	Exception
+naomi/eeprom.py	12	type	BytesLike	TypeVar('BytesLike', bound=Union[bytes, FileBytes])
+naomi/eeprom.py	15	class	ArrayBridge	
+naomi/eeprom.py	16	function	ArrayBridge.__init__	(self, parent: 'NaomiEEPRom[Any]', valid_callback: Callable[[Union[bytes, FileBytes]], bool], name: str, length: int, offset1: int, offset2: int) -> None
+naomi/eeprom.py	25	property	ArrayBridge.valid	@property (self) -> bool
+naomi/eeprom.py	29	property	ArrayBridge.data	@property (self) -> bytes
+naomi/eeprom.py	33	setter	ArrayBridge.data	@data.setter (self, databytes: bytes) -> None
+naomi/eeprom.py	37	overload	ArrayBridge.__getitem__	 (self, key: int) -> int
+naomi/eeprom.py	41	overload	ArrayBridge.__getitem__	 (self, key: slice) -> bytes
+naomi/eeprom.py	44	function	ArrayBridge.__getitem__	(self, key: Union[int, slice]) -> Union[int, bytes]
+naomi/eeprom.py	47	error	ArrayBridge.__getitem__	raise NaomiEEPRomException(f'Cannot get bytes outside of {self.name} EEPRom section!')
+naomi/eeprom.py	58	error	ArrayBridge.__getitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	65	error	ArrayBridge.__getitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	67	error	ArrayBridge.__getitem__	raise NaomiEEPRomException(f'Cannot get bytes outside of {self.name} EEPRom section!')
+naomi/eeprom.py	72	error	ArrayBridge.__getitem__	raise NaomiEEPRomException(f'Cannot get bytes with stride != 1 for {self.name} EEPRom section!')
+naomi/eeprom.py	78	error	ArrayBridge.__getitem__	raise NotImplementedError('Not implemented!')
+naomi/eeprom.py	81	overload	ArrayBridge.__setitem__	 (self, key: int, val: int) -> None
+naomi/eeprom.py	85	overload	ArrayBridge.__setitem__	 (self, key: slice, val: bytes) -> None
+naomi/eeprom.py	88	function	ArrayBridge.__setitem__	(self, key: Union[int, slice], val: Union[int, bytes]) -> None
+naomi/eeprom.py	91	error	ArrayBridge.__setitem__	raise NaomiEEPRomException(f'Cannot set bytes outside of {self.name} EEPRom section!')
+naomi/eeprom.py	96	error	ArrayBridge.__setitem__	raise NaomiEEPRomException(f'Cannot change size of {self.name} EEPRom section when assigning!')
+naomi/eeprom.py	105	error	ArrayBridge.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	109	error	ArrayBridge.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	116	error	ArrayBridge.__setitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	123	error	ArrayBridge.__setitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	125	error	ArrayBridge.__setitem__	raise NaomiEEPRomException(f'Cannot set bytes outside of {self.name} EEPRom section!')
+naomi/eeprom.py	130	error	ArrayBridge.__setitem__	raise NaomiEEPRomException(f'Cannot set bytes with stride != 1 for {self.name} EEPRom section!')
+naomi/eeprom.py	134	error	ArrayBridge.__setitem__	raise NaomiEEPRomException(f'Cannot change size of {self.name} EEPRom section when assigning!')
+naomi/eeprom.py	136	error	ArrayBridge.__setitem__	raise NaomiEEPRomException(f'Cannot change size of {self.name} EEPRom section when assigning!')
+naomi/eeprom.py	148	error	ArrayBridge.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	151	error	ArrayBridge.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	154	class	NaomiEEPRom	Generic[BytesLike]
+naomi/eeprom.py	157	function	NaomiEEPRom.default	@staticmethod (serial: bytes, system_defaults: Optional[NaomiEEPROMDefaults]=None, game_defaults: Optional[bytes]=None) -> 'NaomiEEPRom[bytes]'
+naomi/eeprom.py	157	option	NaomiEEPRom.default.game_defaults	default None
+naomi/eeprom.py	157	option	NaomiEEPRom.default.system_defaults	default None
+naomi/eeprom.py	159	error	NaomiEEPRom.default	raise NaomiEEPRomException('Invalid game serial!')
+naomi/eeprom.py	165	layout	NaomiEEPRom.default	pack struct.pack('<BB', len(game_defaults), len(game_defaults))
+naomi/eeprom.py	204	function	NaomiEEPRom.__init__	(self, data: BytesLike) -> None
+naomi/eeprom.py	206	error	NaomiEEPRom.__init__	raise NaomiEEPRomException('Invalid EEPROM length!')
+naomi/eeprom.py	208	error	NaomiEEPRom.__init__	raise NaomiEEPRomException('Invalid EEPROM CRC!')
+naomi/eeprom.py	217	private function	NaomiEEPRom.__cap_32	@staticmethod (val: int) -> int
+naomi/eeprom.py	221	private function	NaomiEEPRom.__crc_inner	@staticmethod (running_crc: int, next_byte: int) -> int
+naomi/eeprom.py	239	function	NaomiEEPRom.crc	@staticmethod (data: bytes) -> bytes
+naomi/eeprom.py	246	layout	NaomiEEPRom.crc	pack struct.pack('<H', final_crc)
+naomi/eeprom.py	249	function	NaomiEEPRom.validate	@staticmethod (data: Union[bytes, FileBytes], *, serial: Optional[bytes]=None) -> bool
+naomi/eeprom.py	249	option	NaomiEEPRom.validate.serial	default None
+naomi/eeprom.py	263	private function	NaomiEEPRom.__validate_system	@staticmethod (data: Union[bytes, FileBytes]) -> bool
+naomi/eeprom.py	279	option	NaomiEEPRom.__validate_game.blank_is_valid	default False
+naomi/eeprom.py	279	private function	NaomiEEPRom.__validate_game	@staticmethod (data: Union[bytes, FileBytes], *, blank_is_valid: bool=False) -> bool
+naomi/eeprom.py	280	layout	NaomiEEPRom.__validate_game	unpack struct.unpack('<BB', data[38:40])
+naomi/eeprom.py	285	layout	NaomiEEPRom.__validate_game	unpack struct.unpack('<BB', data[42:44])
+naomi/eeprom.py	307	private function	NaomiEEPRom.__fix_crc	(self) -> None
+naomi/eeprom.py	318	error	NaomiEEPRom.__fix_crc	raise Exception('Logic error!')
+naomi/eeprom.py	321	layout	NaomiEEPRom.__fix_crc	unpack struct.unpack('<BB', self._data[38:40])
+naomi/eeprom.py	325	layout	NaomiEEPRom.__fix_crc	unpack struct.unpack('<BB', self._data[42:44])
+naomi/eeprom.py	338	error	NaomiEEPRom.__fix_crc	raise Exception('Logic error!')
+naomi/eeprom.py	347	error	NaomiEEPRom.__fix_crc	raise Exception('Logic error!')
+naomi/eeprom.py	350	layout	NaomiEEPRom.__fix_crc	pack struct.pack('<BB', 255, 255)
+naomi/eeprom.py	352	layout	NaomiEEPRom.__fix_crc	pack struct.pack('<BB', 255, 255)
+naomi/eeprom.py	354	error	NaomiEEPRom.__fix_crc	raise Exception('Logic error!')
+naomi/eeprom.py	357	layout	NaomiEEPRom.__fix_crc	pack struct.pack('<BB', 255, 255)
+naomi/eeprom.py	358	layout	NaomiEEPRom.__fix_crc	pack struct.pack('<BB', 255, 255)
+naomi/eeprom.py	360	layout	NaomiEEPRom.__fix_crc	pack struct.pack('<BB', 255, 255)
+naomi/eeprom.py	361	layout	NaomiEEPRom.__fix_crc	pack struct.pack('<BB', 255, 255)
+naomi/eeprom.py	363	error	NaomiEEPRom.__fix_crc	raise Exception('Logic error!')
+naomi/eeprom.py	366	error	NaomiEEPRom.__fix_crc	raise Exception('Logic error!')
+naomi/eeprom.py	369	property	NaomiEEPRom.data	@property (self) -> BytesLike
+naomi/eeprom.py	374	property	NaomiEEPRom.serial	@property (self) -> bytes
+naomi/eeprom.py	379	property	NaomiEEPRom.system	@property (self) -> ArrayBridge
+naomi/eeprom.py	383	setter	NaomiEEPRom.system	@system.setter (self, data: bytes) -> None
+naomi/eeprom.py	388	property	NaomiEEPRom.length	@property (self) -> int
+naomi/eeprom.py	392	layout	NaomiEEPRom.length	unpack struct.unpack('<B', self._data[38:39])
+naomi/eeprom.py	395	setter	NaomiEEPRom.length	@length.setter (self, newval: int) -> None
+naomi/eeprom.py	397	error	NaomiEEPRom.length	raise NaomiEEPRomException('Game section length invalid!')
+naomi/eeprom.py	401	layout	NaomiEEPRom.length	pack struct.pack('<BB', newval, newval)
+naomi/eeprom.py	408	error	NaomiEEPRom.length	raise Exception('Logic error!')
+naomi/eeprom.py	411	error	NaomiEEPRom.length	raise Exception('Logic error!')
+naomi/eeprom.py	418	property	NaomiEEPRom.game	@property (self) -> ArrayBridge
+naomi/eeprom.py	423	setter	NaomiEEPRom.game	@game.setter (self, data: bytes) -> None
+naomi/eeprom.py	429	overload	NaomiEEPRom.__getitem__	 (self, key: int) -> int
+naomi/eeprom.py	433	overload	NaomiEEPRom.__getitem__	 (self, key: slice) -> bytes
+naomi/eeprom.py	436	function	NaomiEEPRom.__getitem__	(self, key: Union[int, slice]) -> Union[int, bytes]
+naomi/eeprom.py	439	error	NaomiEEPRom.__getitem__	raise NaomiEEPRomException('Cannot get bytes outside of 128-byte EEPRom!')
+naomi/eeprom.py	449	error	NaomiEEPRom.__getitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	456	error	NaomiEEPRom.__getitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	458	error	NaomiEEPRom.__getitem__	raise NaomiEEPRomException('Cannot get bytes outside of 128-byte EEPRom!')
+naomi/eeprom.py	463	error	NaomiEEPRom.__getitem__	raise NaomiEEPRomException('Cannot get bytes with stride != 1 for 128-byte EEPROM!')
+naomi/eeprom.py	468	error	NaomiEEPRom.__getitem__	raise NotImplementedError('Not implemented!')
+naomi/eeprom.py	471	overload	NaomiEEPRom.__setitem__	 (self, key: int, val: int) -> None
+naomi/eeprom.py	475	overload	NaomiEEPRom.__setitem__	 (self, key: slice, val: bytes) -> None
+naomi/eeprom.py	478	function	NaomiEEPRom.__setitem__	(self, key: Union[int, slice], val: Union[int, bytes]) -> None
+naomi/eeprom.py	481	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot manually set CRC bytes!')
+naomi/eeprom.py	483	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot set bytes outside of 128-byte EEPRom!')
+naomi/eeprom.py	492	error	NaomiEEPRom.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	495	error	NaomiEEPRom.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	502	error	NaomiEEPRom.__setitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	509	error	NaomiEEPRom.__setitem__	raise Exception('Do not support negative indexing!')
+naomi/eeprom.py	511	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot set bytes outside of 128-byte EEPRom!')
+naomi/eeprom.py	516	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot set bytes with stride != 1 for 128-byte EEPRom!')
+naomi/eeprom.py	520	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot change size of 128-byte EEPRom assigning!')
+naomi/eeprom.py	522	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot change size of 128-byte EEPRom when assigning!')
+naomi/eeprom.py	525	error	NaomiEEPRom.__setitem__	raise NaomiEEPRomException('Cannot manually set CRC bytes!')
+naomi/eeprom.py	533	error	NaomiEEPRom.__setitem__	raise Exception('Logic error!')
+naomi/eeprom.py	536	error	NaomiEEPRom.__setitem__	raise Exception('Logic error!')
+naomi/generic_patch.py	1	module	naomi/generic_patch.py	
+naomi/generic_patch.py	2	import	(module)	from typing import Union, overload
+naomi/generic_patch.py	4	import	(module)	from arcadeutils import FileBytes
+naomi/generic_patch.py	5	import	(module)	from naomi.rom import NaomiRom
+naomi/generic_patch.py	9	overload	_patch_rom	 (data: bytes, search: bytes, replace: bytes) -> bytes
+naomi/generic_patch.py	14	overload	_patch_rom	 (data: FileBytes, search: bytes, replace: bytes) -> FileBytes
+naomi/generic_patch.py	18	private function	_patch_rom	(data: Union[bytes, FileBytes], search: bytes, replace: bytes) -> Union[bytes, FileBytes]
+naomi/generic_patch.py	21	error	_patch_rom	raise Exception('ROM file does not appear to be a Naomi netboot ROM!')
+naomi/generic_patch.py	44	error	_patch_rom	raise Exception('ROM file does not have a suitable spot for the patch!')
+naomi/generic_patch.py	54	error	_patch_rom	raise Exception('Logic error!')
+naomi/generic_patch.py	58	overload	force_freeplay	 (data: bytes) -> bytes
+naomi/generic_patch.py	63	overload	force_freeplay	 (data: FileBytes) -> FileBytes
+naomi/generic_patch.py	67	function	force_freeplay	(data: Union[bytes, FileBytes]) -> Union[bytes, FileBytes]
+naomi/generic_patch.py	70	catch	force_freeplay	Exception
+naomi/generic_patch.py	75	catch	force_freeplay	Exception
+naomi/generic_patch.py	80	catch	force_freeplay	Exception
+naomi/generic_patch.py	83	error	force_freeplay	raise Exception('Could not find any pattern to patch!')
+naomi/generic_patch.py	87	overload	force_no_attract_sound	 (data: bytes) -> FileBytes
+naomi/generic_patch.py	92	overload	force_no_attract_sound	 (data: FileBytes) -> FileBytes
+naomi/generic_patch.py	96	function	force_no_attract_sound	(data: Union[bytes, FileBytes]) -> Union[bytes, FileBytes]
+naomi/generic_patch.py	99	catch	force_no_attract_sound	Exception
+naomi/generic_patch.py	104	catch	force_no_attract_sound	Exception
+naomi/generic_patch.py	107	error	force_no_attract_sound	raise Exception('Could not find any pattern to patch!')
+naomi/rom_patch.py	1	module	naomi/rom_patch.py	
+naomi/rom_patch.py	2	import	(module)	import os
+naomi/rom_patch.py	3	import	(module)	import struct
+naomi/rom_patch.py	4	import	(module)	from typing import Generic, Optional, Tuple, TypeVar, Union, cast, overload
+naomi/rom_patch.py	6	import	(module)	from arcadeutils import FileBytes
+naomi/rom_patch.py	7	import	(module)	from naomi import NaomiRom, NaomiRomSection, NaomiEEPRom
+naomi/rom_patch.py	10	function	get_default_trojan	() -> bytes
+naomi/rom_patch.py	16	side effect	get_default_trojan	os.path.realpath(__file__)
+naomi/rom_patch.py	16	side effect	get_default_trojan	os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..'))
+naomi/rom_patch.py	18	side effect	get_default_trojan	open(trojan, 'rb')
+naomi/rom_patch.py	19	side effect	get_default_trojan	bfp.read()
+naomi/rom_patch.py	23	overload	add_or_update_section	 (data: bytes, location: int, newsection: bytes, header: Optional[NaomiRom]=None, verbose: bool=False) -> bytes
+naomi/rom_patch.py	34	overload	add_or_update_section	 (data: FileBytes, location: int, newsection: bytes, header: Optional[NaomiRom]=None, verbose: bool=False) -> FileBytes
+naomi/rom_patch.py	44	function	add_or_update_section	(data: Union[bytes, FileBytes], location: int, newsection: bytes, header: Optional[NaomiRom]=None, verbose: bool=False) -> Union[bytes, FileBytes]
+naomi/rom_patch.py	48	option	add_or_update_section.header	default None
+naomi/rom_patch.py	49	option	add_or_update_section.verbose	default False
+naomi/rom_patch.py	64	error	add_or_update_section	raise NaomiSettingsPatcherException('Found section in executable, but it is the wrong size!')
+naomi/rom_patch.py	67	side effect	add_or_update_section	print('Overwriting old section in existing ROM section.')
+naomi/rom_patch.py	75	error	add_or_update_section	raise Exception('Logic error!')
+naomi/rom_patch.py	80	error	add_or_update_section	raise NaomiSettingsPatcherException('ROM already has the maximum number of sections!')
+naomi/rom_patch.py	84	side effect	add_or_update_section	print('Attaching section to a new ROM section at the end of the file.')
+naomi/rom_patch.py	103	error	add_or_update_section	raise Exception('Logic error!')
+naomi/rom_patch.py	109	private function	__is_config	(data: Union[bytes, FileBytes], index: int) -> bool
+naomi/rom_patch.py	111	layout	__is_config	unpack struct.unpack('<IIIII', data[index + 4:index + 24])
+naomi/rom_patch.py	118	private function	__extract_config	(data: Union[bytes, FileBytes], index: int) -> Tuple[int, int, bool, Tuple[int, int, int]]
+naomi/rom_patch.py	119	layout	__extract_config	unpack struct.unpack('<IIIII', data[index + 4:index + 24])
+naomi/rom_patch.py	133	function	get_config	(data: Union[bytes, FileBytes], *, start: Optional[int]=None, end: Optional[int]=None) -> Tuple[int, int, bool, Tuple[int, int, int]]
+naomi/rom_patch.py	133	option	get_config.end	default None
+naomi/rom_patch.py	133	option	get_config.start	default None
+naomi/rom_patch.py	156	error	get_config	raise Exception('Logic error!')
+naomi/rom_patch.py	158	error	get_config	raise NaomiSettingsPatcherException("Couldn't find config in executable!")
+naomi/rom_patch.py	162	overload	change	 (binfile: bytes, tochange: bytes, loc: int) -> bytes
+naomi/rom_patch.py	167	overload	change	 (binfile: FileBytes, tochange: bytes, loc: int) -> FileBytes
+naomi/rom_patch.py	171	function	change	(binfile: Union[bytes, FileBytes], tochange: bytes, loc: int) -> Union[bytes, FileBytes]
+naomi/rom_patch.py	178	error	change	raise Exception('Logic error!')
+naomi/rom_patch.py	182	overload	patch_bytesequence	 (data: bytes, sentinel: int, replacement: bytes) -> bytes
+naomi/rom_patch.py	187	overload	patch_bytesequence	 (data: FileBytes, sentinel: int, replacement: bytes) -> FileBytes
+naomi/rom_patch.py	191	function	patch_bytesequence	(data: Union[bytes, FileBytes], sentinel: int, replacement: bytes) -> Union[bytes, FileBytes]
+naomi/rom_patch.py	198	error	patch_bytesequence	raise NaomiSettingsPatcherException("Couldn't find spot to patch in data!")
+naomi/rom_patch.py	205	error	patch_bytesequence	raise NaomiSettingsPatcherException("Couldn't find spot to patch in data!")
+naomi/rom_patch.py	208	error	patch_bytesequence	raise Exception('Logic error!')
+naomi/rom_patch.py	212	overload	add_or_update_trojan	 (data: bytes, trojan: bytes, debug: int, options: int, datachunk: Optional[bytes]=None, header: Optional[NaomiRom]=None, verbose: bool=False) -> bytes
+naomi/rom_patch.py	225	overload	add_or_update_trojan	 (data: FileBytes, trojan: bytes, debug: int, options: int, datachunk: Optional[bytes]=None, header: Optional[NaomiRom]=None, verbose: bool=False) -> FileBytes
+naomi/rom_patch.py	237	function	add_or_update_trojan	(data: Union[bytes, FileBytes], trojan: bytes, debug: int, options: int, datachunk: Optional[bytes]=None, header: Optional[NaomiRom]=None, verbose: bool=False) -> Union[bytes, FileBytes]
+naomi/rom_patch.py	242	option	add_or_update_trojan.datachunk	default None
+naomi/rom_patch.py	243	option	add_or_update_trojan.header	default None
+naomi/rom_patch.py	244	option	add_or_update_trojan.verbose	default False
+naomi/rom_patch.py	263	layout	add_or_update_trojan	pack struct.pack('<I', entrypoint)
+naomi/rom_patch.py	266	layout	add_or_update_trojan	pack struct.pack('<I', options)
+naomi/rom_patch.py	267	layout	add_or_update_trojan	pack struct.pack('<I', debug)
+naomi/rom_patch.py	273	side effect	add_or_update_trojan	print('Overwriting old section in existing ROM section.')
+naomi/rom_patch.py	279	side effect	add_or_update_trojan	data.truncate(sec.offset)
+naomi/rom_patch.py	282	error	add_or_update_trojan	raise Exception('Logic error!')
+naomi/rom_patch.py	288	side effect	add_or_update_trojan	print('Zeroing out old section in existing ROM section and attaching new section to the end of the file.')
+naomi/rom_patch.py	303	error	add_or_update_trojan	raise NaomiSettingsPatcherException('ROM already has the maximum number of init sections!')
+naomi/rom_patch.py	307	side effect	add_or_update_trojan	print('Attaching section to a new ROM section at the end of the file.')
+naomi/rom_patch.py	318	layout	add_or_update_trojan	pack struct.pack('<I', executable.entrypoint)
+naomi/rom_patch.py	321	layout	add_or_update_trojan	pack struct.pack('<I', options)
+naomi/rom_patch.py	322	layout	add_or_update_trojan	pack struct.pack('<I', debug)
+naomi/rom_patch.py	336	error	add_or_update_trojan	raise Exception('Logic error!')
+naomi/rom_patch.py	339	class	NaomiSettingsPatcherException	Exception
+naomi/rom_patch.py	343	class	NaomiSettingsDate	
+naomi/rom_patch.py	344	function	NaomiSettingsDate.__init__	(self, year: int, month: int, day: int) -> None
+naomi/rom_patch.py	350	class	NaomiSettingsInfo	
+naomi/rom_patch.py	351	function	NaomiSettingsInfo.__init__	(self, debug: bool, date: Tuple[int, int, int]) -> None
+naomi/rom_patch.py	356	type	BytesLike	TypeVar('BytesLike', bound=Union[bytes, FileBytes])
+naomi/rom_patch.py	359	class	NaomiSettingsPatcher	Generic[BytesLike]
+naomi/rom_patch.py	360	member	NaomiSettingsPatcher.SRAM_LOCATION	2097152
+naomi/rom_patch.py	361	member	NaomiSettingsPatcher.SRAM_SIZE	32768
+naomi/rom_patch.py	363	member	NaomiSettingsPatcher.EEPROM_SIZE	128
+naomi/rom_patch.py	365	member	NaomiSettingsPatcher.MAX_TROJAN_SIZE	512 * 1024
+naomi/rom_patch.py	367	function	NaomiSettingsPatcher.__init__	(self, rom: BytesLike, trojan: Optional[bytes]) -> None
+naomi/rom_patch.py	374	error	NaomiSettingsPatcher.__init__	raise Exception('Logic error!')
+naomi/rom_patch.py	377	error	NaomiSettingsPatcher.__init__	raise Exception('Logic error! Adjust the max trojan size to match the compiled tojan!')
+naomi/rom_patch.py	383	property	NaomiSettingsPatcher.data	@property (self) -> BytesLike
+naomi/rom_patch.py	387	property	NaomiSettingsPatcher.serial	@property (self) -> bytes
+naomi/rom_patch.py	395	property	NaomiSettingsPatcher.rom	@property (self) -> NaomiRom
+naomi/rom_patch.py	403	property	NaomiSettingsPatcher.has_eeprom	@property (self) -> bool
+naomi/rom_patch.py	409	property	NaomiSettingsPatcher.eeprom_info	@property (self) -> Optional[NaomiSettingsInfo]
+naomi/rom_patch.py	429	catch	NaomiSettingsPatcher.eeprom_info	Exception
+naomi/rom_patch.py	434	function	NaomiSettingsPatcher.get_eeprom	(self) -> Optional[bytes]
+naomi/rom_patch.py	458	catch	NaomiSettingsPatcher.get_eeprom	Exception
+naomi/rom_patch.py	465	function	NaomiSettingsPatcher.put_eeprom	(self, eeprom: bytes, *, enable_debugging: bool=False, verbose: bool=False) -> None
+naomi/rom_patch.py	465	option	NaomiSettingsPatcher.put_eeprom.enable_debugging	default False
+naomi/rom_patch.py	465	option	NaomiSettingsPatcher.put_eeprom.verbose	default False
+naomi/rom_patch.py	474	error	NaomiSettingsPatcher.put_eeprom	raise NaomiSettingsPatcherException('EEPROM is incorrectly formed!')
+naomi/rom_patch.py	476	error	NaomiSettingsPatcher.put_eeprom	raise NaomiSettingsPatcherException('EEPROM is not for this game!')
+naomi/rom_patch.py	479	error	NaomiSettingsPatcher.put_eeprom	raise NaomiSettingsPatcherException('Invalid EEPROM size to attach to a Naomi ROM!')
+naomi/rom_patch.py	483	error	NaomiSettingsPatcher.put_eeprom	raise NaomiSettingsPatcherException('Cannot have an empty trojan when attaching EEPROM settings!')
+naomi/rom_patch.py	501	property	NaomiSettingsPatcher.has_sram	@property (self) -> bool
+naomi/rom_patch.py	515	function	NaomiSettingsPatcher.get_sram	(self) -> Optional[bytes]
+naomi/rom_patch.py	533	function	NaomiSettingsPatcher.put_sram	(self, sram: bytes, *, verbose: bool=False) -> None
+naomi/rom_patch.py	533	option	NaomiSettingsPatcher.put_sram.verbose	default False
+naomi/rom_patch.py	539	error	NaomiSettingsPatcher.put_sram	raise NaomiSettingsPatcherException('Invalid SRAM size to attach to a Naomi ROM!')
+naomi/settings/__init__.py	1	import	(module)	from naomi.settings.settings import NaomiSettingsWrapper, NaomiSettingsManager, get_default_settings_directory
+naomi/settings/__init__.py	1	module	naomi/settings/__init__.py	
+naomi/settings/__init__.py	6	import	(module)	from settings.settings import SettingsParseException, SettingsSaveException, JSONParseException, ReadOnlyCondition, DefaultCondition, DefaultConditionGroup, Set...
+naomi/settings/__init__.py	19	import	(module)	from naomi.settings.editor import NaomiSettingsEditor
+naomi/settings/__init__.py	20	catch	(module)	ModuleNotFoundError
+naomi/settings/__init__.py	22	class	NaomiSettingsEditor	
+naomi/settings/__init__.py	23	function	NaomiSettingsEditor.__init__	(self, settings: NaomiSettingsWrapper, enable_unicode: bool=True) -> None
+naomi/settings/__init__.py	23	option	NaomiSettingsEditor.__init__.enable_unicode	default True
+naomi/settings/__init__.py	26	function	NaomiSettingsEditor.run	(self) -> bool
+naomi/settings/__init__.py	30	constant	__all__	['NaomiSettingsWrapper', 'NaomiSettingsManager', 'NaomiSettingsEditor', 'get_default_settings_directory', 'SettingsParseException', 'SettingsSaveException', 'JS...
+naomi/settings/settings.py	1	import	(module)	import json
+naomi/settings/settings.py	1	module	naomi/settings/settings.py	
+naomi/settings/settings.py	2	import	(module)	import os
+naomi/settings/settings.py	3	import	(module)	from enum import Enum
+naomi/settings/settings.py	4	import	(module)	from typing import Any, Dict, List, Optional, Union
+naomi/settings/settings.py	6	import	(module)	from arcadeutils import FileBytes
+naomi/settings/settings.py	7	import	(module)	from naomi.eeprom import NaomiEEPRom
+naomi/settings/settings.py	8	import	(module)	from naomi.rom import NaomiRom, NaomiRomRegionEnum
+naomi/settings/settings.py	9	import	(module)	from settings import Settings, SettingsConfig, JSONParseException
+naomi/settings/settings.py	12	class	NaomiSettingTypeEnum	Enum
+naomi/settings/settings.py	13	member	NaomiSettingTypeEnum.UNKNOWN	'unknown'
+naomi/settings/settings.py	14	member	NaomiSettingTypeEnum.SYSTEM	'system'
+naomi/settings/settings.py	15	member	NaomiSettingTypeEnum.GAME	'game'
+naomi/settings/settings.py	18	class	NaomiSettingsWrapper	
+naomi/settings/settings.py	21	function	NaomiSettingsWrapper.__init__	(self, serial: bytes, system: Settings, game: Settings) -> None
+naomi/settings/settings.py	30	function	NaomiSettingsWrapper.from_json	@staticmethod (settings_files: Dict[str, str], jsondict: Dict[str, Any], context: List[str]) -> 'NaomiSettingsWrapper'
+naomi/settings/settings.py	33	error	NaomiSettingsWrapper.from_json	raise FileNotFoundError('system.settings does not seem to exist in settings definition directory!')
+naomi/settings/settings.py	38	error	NaomiSettingsWrapper.from_json	raise JSONParseException(f'"serial" key in JSON has invalid data "{serial}"!', context)
+naomi/settings/settings.py	42	error	NaomiSettingsWrapper.from_json	raise JSONParseException(f'"game" key in JSON has invalid data "{gamejson}"!', context)
+naomi/settings/settings.py	45	error	NaomiSettingsWrapper.from_json	raise JSONParseException(f'"system" key in JSON has invalid data "{systemjson}"!', context)
+naomi/settings/settings.py	48	side effect	NaomiSettingsWrapper.from_json	open(os.path.join(settings_files['system.settings']), 'r')
+naomi/settings/settings.py	49	side effect	NaomiSettingsWrapper.from_json	fp.read()
+naomi/settings/settings.py	60	function	NaomiSettingsWrapper.to_json	(self) -> Dict[str, Any]
+naomi/settings/settings.py	67	function	NaomiSettingsWrapper.__str__	(self) -> str
+naomi/settings/settings.py	70	function	NaomiSettingsWrapper.__repr__	(self) -> str
+naomi/settings/settings.py	74	function	get_default_settings_directory	() -> str
+naomi/settings/settings.py	79	side effect	get_default_settings_directory	os.path.realpath(__file__)
+naomi/settings/settings.py	79	side effect	get_default_settings_directory	os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'definitions'))
+naomi/settings/settings.py	82	class	NaomiSettingsManager	
+naomi/settings/settings.py	86	function	NaomiSettingsManager.__init__	(self, directory: str) -> None
+naomi/settings/settings.py	90	property	NaomiSettingsManager.files	@property (self) -> Dict[str, str]
+naomi/settings/settings.py	93	side effect	NaomiSettingsManager.files	os.listdir(self.__directory)
+naomi/settings/settings.py	94	side effect	NaomiSettingsManager.files	os.path.isfile(os.path.join(self.__directory, f))
+naomi/settings/settings.py	97	function	NaomiSettingsManager.files_for_serial	(self, serial: bytes) -> Dict[str, str]
+naomi/settings/settings.py	101	function	NaomiSettingsManager.files_for_rom	(self, rom: NaomiRom) -> Dict[str, str]
+naomi/settings/settings.py	104	function	NaomiSettingsManager.files_for_eeprom	(self, data: Union[bytes, FileBytes]) -> Dict[str, str]
+naomi/settings/settings.py	109	private function	NaomiSettingsManager._serial_to_config	@staticmethod (files: Dict[str, str], serial: bytes) -> Optional[SettingsConfig]
+naomi/settings/settings.py	115	side effect	NaomiSettingsManager._serial_to_config	open(files[fname], 'r')
+naomi/settings/settings.py	116	side effect	NaomiSettingsManager._serial_to_config	fp.read()
+naomi/settings/settings.py	120	function	NaomiSettingsManager.from_serial	(self, serial: bytes) -> NaomiSettingsWrapper
+naomi/settings/settings.py	128	function	NaomiSettingsManager.from_rom	(self, rom: NaomiRom, region: NaomiRomRegionEnum) -> NaomiSettingsWrapper
+naomi/settings/settings.py	142	function	NaomiSettingsManager.from_eeprom	(self, data: Union[bytes, FileBytes]) -> NaomiSettingsWrapper
+naomi/settings/settings.py	147	side effect	NaomiSettingsManager.from_eeprom	open(os.path.join(self.__directory, 'system.settings'), 'r')
+naomi/settings/settings.py	148	side effect	NaomiSettingsManager.from_eeprom	fp.read()
+naomi/settings/settings.py	160	function	NaomiSettingsManager.from_json	(self, jsondict: Dict[str, Any], context: Optional[List[str]]=None) -> NaomiSettingsWrapper
+naomi/settings/settings.py	160	option	NaomiSettingsManager.from_json.context	default None
+naomi/settings/settings.py	163	function	NaomiSettingsManager.to_eeprom	(self, settings: NaomiSettingsWrapper) -> bytes
+naomi/settings/editor.py	1	module	naomi/settings/editor.py	
+naomi/settings/editor.py	2	import	(module)	import copy
+naomi/settings/editor.py	3	import	(module)	import os
+naomi/settings/editor.py	4	import	(module)	from dragoncurses.component import Component, DeferredInput, LabelComponent, DialogBoxComponent, StickyComponent, ClickableComponent, SelectInputComponent, Butt...
+naomi/settings/editor.py	17	import	(module)	from dragoncurses.context import RenderContext, BoundingRectangle
+naomi/settings/editor.py	18	import	(module)	from dragoncurses.scene import Scene
+naomi/settings/editor.py	19	import	(module)	from dragoncurses.loop import execute
+naomi/settings/editor.py	20	import	(module)	from dragoncurses.input import InputEvent, KeyboardInputEvent, MouseInputEvent, Buttons, Keys
+naomi/settings/editor.py	27	import	(module)	from dragoncurses.settings import Settings as DragonCursesSettings
+naomi/settings/editor.py	28	import	(module)	from typing import Any, Callable, Dict, List, Tuple, Union
+naomi/settings/editor.py	30	import	(module)	from naomi.settings.settings import NaomiSettingsWrapper
+naomi/settings/editor.py	31	import	(module)	from settings import Settings, ReadOnlyCondition
+naomi/settings/editor.py	34	class	ClickableSelectInputComponent	ClickableComponent, SelectInputComponent
+naomi/settings/editor.py	35	function	ClickableSelectInputComponent.__repr__	(self) -> str
+naomi/settings/editor.py	39	class	SettingsComponent	Component
+naomi/settings/editor.py	40	function	SettingsComponent.__init__	(self, serial: str, settings: Settings) -> None
+naomi/settings/editor.py	85	private function	SettingsComponent.__calculate_visible	(self) -> None
+naomi/settings/editor.py	97	private function	SettingsComponent.__click_select	(self, component: Component, button: Buttons) -> bool
+naomi/settings/editor.py	110	property	SettingsComponent.dirty	@property (self) -> bool
+naomi/settings/editor.py	113	function	SettingsComponent.attach	(self, scene: 'Scene', settings: Dict[str, Any]) -> None
+naomi/settings/editor.py	116	function	SettingsComponent.detach	(self) -> None
+naomi/settings/editor.py	119	function	SettingsComponent.render	(self, context: RenderContext) -> None
+naomi/settings/editor.py	122	function	SettingsComponent.tick	(self) -> None
+naomi/settings/editor.py	125	function	SettingsComponent.handle_input	(self, event: 'InputEvent') -> Union[bool, DeferredInput]
+naomi/settings/editor.py	156	error	SettingsComponent.handle_input	raise Exception(f'Logic error! {self.__inputs[i].selected} {setting.values}')
+naomi/settings/editor.py	162	class	ClickableLabelComponent	LabelComponent
+naomi/settings/editor.py	164	member	ClickableLabelComponent.callback	None
+naomi/settings/editor.py	166	function	ClickableLabelComponent.on_click	(self: 'ClickableLabelComponent', callback: Callable[['ClickableLabelComponent', MouseInputEvent], bool]) -> 'ClickableLabelComponent'
+naomi/settings/editor.py	170	function	ClickableLabelComponent.handle_input	(self, event: 'InputEvent') -> Union[bool, DeferredInput]
+naomi/settings/editor.py	187	class	EditorScene	Scene
+naomi/settings/editor.py	189	function	EditorScene.create	(self) -> Component
+naomi/settings/editor.py	214	function	EditorScene.save_eeprom	(self) -> None
+naomi/settings/editor.py	220	private function	EditorScene.__handle_label_click	(self, component: Component, event: MouseInputEvent) -> bool
+naomi/settings/editor.py	235	private function	EditorScene.__display_confirm_quit	(self) -> None
+naomi/settings/editor.py	256	function	EditorScene.handle_input	(self, event: InputEvent) -> bool
+naomi/settings/editor.py	265	class	NaomiSettingsEditor	
+naomi/settings/editor.py	266	function	NaomiSettingsEditor.__init__	(self, settings: NaomiSettingsWrapper, enable_unicode: bool=True) -> None
+naomi/settings/editor.py	266	option	NaomiSettingsEditor.__init__.enable_unicode	default True
+naomi/settings/editor.py	270	function	NaomiSettingsEditor.run	(self) -> bool
+naomi/settings/editor.py	273	side effect	NaomiSettingsEditor.run	os.environ.setdefault('ESCDELAY', '0')
+naomi/settings/editor.py	276	side effect	NaomiSettingsEditor.run	execute(EditorScene, context)
+settings/__init__.py	1	import	(module)	from settings.settings import SettingsParseException, SettingsSaveException, JSONParseException, ReadOnlyCondition, DefaultCondition, DefaultConditionGroup, Set...
+settings/__init__.py	1	module	settings/__init__.py	
+settings/__init__.py	14	constant	__all__	['SettingsParseException', 'SettingsSaveException', 'JSONParseException', 'ReadOnlyCondition', 'DefaultCondition', 'DefaultConditionGroup', 'Setting', 'Settings...
+settings/settings.py	1	import	(module)	import base64
+settings/settings.py	1	module	settings/settings.py	
+settings/settings.py	2	import	(module)	import json
+settings/settings.py	3	import	(module)	import struct
+settings/settings.py	4	import	(module)	from enum import Enum, auto
+settings/settings.py	5	import	(module)	from typing import Any, Dict, List, Optional, Tuple, Union
+settings/settings.py	8	class	SettingSizeEnum	Enum
+settings/settings.py	9	member	SettingSizeEnum.UNKNOWN	auto()
+settings/settings.py	10	member	SettingSizeEnum.NIBBLE	auto()
+settings/settings.py	11	member	SettingSizeEnum.BYTE	auto()
+settings/settings.py	14	constant	NO_FILE	'NO FILE'
+settings/settings.py	17	class	SettingsParseException	Exception
+settings/settings.py	18	function	SettingsParseException.__init__	(self, msg: str, filename: str) -> None
+settings/settings.py	23	class	SettingsSaveException	Exception
+settings/settings.py	24	function	SettingsSaveException.__init__	(self, msg: str, filename: str) -> None
+settings/settings.py	29	class	JSONParseException	Exception
+settings/settings.py	30	function	JSONParseException.__init__	(self, msg: str, context: List[str]) -> None
+settings/settings.py	35	class	ReadOnlyCondition	
+settings/settings.py	39	function	ReadOnlyCondition.__init__	(self, filename: str, setting: str, name: str, values: List[int], negate: bool) -> None
+settings/settings.py	46	function	ReadOnlyCondition.evaluate	(self, settings: List['Setting']) -> bool
+settings/settings.py	54	error	ReadOnlyCondition.evaluate	raise SettingsSaveException(f'The setting "{self.setting}" depends on the value for "{self.name}" but that setting does not seem to exist! Perhaps you misspelled "{self.name}"?', self.filename)
+settings/settings.py	59	function	ReadOnlyCondition.__eq__	(self, other: object) -> bool
+settings/settings.py	73	function	ReadOnlyCondition.__ne__	(self, other: object) -> bool
+settings/settings.py	78	class	DefaultCondition	
+settings/settings.py	81	function	DefaultCondition.__init__	(self, name: str, values: List[int], negate: bool, default: int) -> None
+settings/settings.py	87	function	DefaultCondition.__eq__	(self, other: object) -> bool
+settings/settings.py	100	function	DefaultCondition.__ne__	(self, other: object) -> bool
+settings/settings.py	105	class	DefaultConditionGroup	
+settings/settings.py	108	function	DefaultConditionGroup.__init__	(self, filename: str, setting: str, conditions: List[DefaultCondition]) -> None
+settings/settings.py	113	function	DefaultConditionGroup.__eq__	(self, other: object) -> bool
+settings/settings.py	125	function	DefaultConditionGroup.__ne__	(self, other: object) -> bool
+settings/settings.py	129	function	DefaultConditionGroup.evaluate	(self, settings: List['Setting']) -> int
+settings/settings.py	145	error	DefaultConditionGroup.evaluate	raise SettingsSaveException(f'The default for setting "{self.setting}" could not be determined! Perhaps you misspelled one of {names}, or you forgot a value?', self.filename)
+settings/settings.py	151	class	Setting	
+settings/settings.py	157	function	Setting.__init__	(self, name: str, order: int, size: SettingSizeEnum, length: int, read_only: Union[bool, ReadOnlyCondition], values: Optional[Dict[int, str]]=None, current: Opti...) -> None
+settings/settings.py	164	option	Setting.__init__.values	default None
+settings/settings.py	165	option	Setting.__init__.current	default None
+settings/settings.py	166	option	Setting.__init__.default	default None
+settings/settings.py	178	error	Setting.__init__	raise Exception('Logic error!')
+settings/settings.py	180	error	Setting.__init__	raise Exception('Logic error!')
+settings/settings.py	182	error	Setting.__init__	raise Exception('Logic error!')
+settings/settings.py	185	function	Setting.from_json	@staticmethod (filename: str, jsondict: Dict[str, Any], context: List[str]) -> 'Setting'
+settings/settings.py	189	error	Setting.from_json	raise JSONParseException(f'"name" key in JSON has invalid data "{name}"!', context)
+settings/settings.py	193	error	Setting.from_json	raise JSONParseException(f'"size" key in JSON has invalid data "{sizestr}"!', context)
+settings/settings.py	196	catch	Setting.from_json	KeyError
+settings/settings.py	199	error	Setting.from_json	raise JSONParseException(f'"size" key in JSON has invalid data "{sizestr}"!', context)
+settings/settings.py	206	catch	Setting.from_json	ValueError
+settings/settings.py	210	error	Setting.from_json	raise JSONParseException(f'"length" key in JSON has invalid data "{length}"!', context)
+settings/settings.py	217	catch	Setting.from_json	ValueError
+settings/settings.py	221	error	Setting.from_json	raise JSONParseException(f'"order" key in JSON has invalid data "{order}"!', context)
+settings/settings.py	228	catch	Setting.from_json	ValueError
+settings/settings.py	232	error	Setting.from_json	raise JSONParseException(f'"current" key in JSON has invalid data "{current}"!', context)
+settings/settings.py	238	error	Setting.from_json	raise JSONParseException(f'"values" key in JSON has invalid data "{valuedict}"!', context)
+settings/settings.py	241	catch	Setting.from_json	ValueError
+settings/settings.py	244	error	Setting.from_json	raise JSONParseException(f'"values" key in JSON has invalid data "{valuedict}"!', context)
+settings/settings.py	256	error	Setting.from_json	raise JSONParseException(f'"name" key in JSON has invalid data "{roname}"!', [*context, 'readonly'])
+settings/settings.py	260	error	Setting.from_json	raise JSONParseException(f'"values" key in JSON has invalid data "{rovaluelist}"!', [*context, 'readonly'])
+settings/settings.py	264	catch	Setting.from_json	ValueError
+settings/settings.py	267	error	Setting.from_json	raise JSONParseException(f'"values" key in JSON has invalid data "{rovaluelist}"!', [*context, 'readonly'])
+settings/settings.py	271	error	Setting.from_json	raise JSONParseException(f'"negate" key in JSON has invalid data "{ronegate}"!', [*context, 'readonly'])
+settings/settings.py	275	error	Setting.from_json	raise JSONParseException(f'"readonly" key in JSON has invalid data "{readonlydict}"!', context)
+settings/settings.py	284	catch	Setting.from_json	ValueError
+settings/settings.py	288	error	Setting.from_json	raise JSONParseException(f'"default" key in JSON has invalid data "{defaultdict}"!', context)
+settings/settings.py	297	error	Setting.from_json	raise JSONParseException(f'"name" key in JSON has invalid data "{defname}"!', [*context, f'default[{i}]'])
+settings/settings.py	301	error	Setting.from_json	raise JSONParseException(f'"values" key in JSON has invalid data "{defvaluelist}"!', [*context, f'default[{i}]'])
+settings/settings.py	305	catch	Setting.from_json	ValueError
+settings/settings.py	308	error	Setting.from_json	raise JSONParseException(f'"values" key in JSON has invalid data "{defvaluelist}"!', [*context, f'default[{i}]'])
+settings/settings.py	312	error	Setting.from_json	raise JSONParseException(f'"negate" key in JSON has invalid data "{defnegate}"!', [*context, f'default[{i}]'])
+settings/settings.py	319	catch	Setting.from_json	ValueError
+settings/settings.py	323	error	Setting.from_json	raise JSONParseException(f'"default" key in JSON has invalid data "{defdefault}"!', [*context, f'default[{i}]'])
+settings/settings.py	327	error	Setting.from_json	raise JSONParseException(f'"default" key in JSON has invalid data "{defaultdict}"!', context)
+settings/settings.py	340	function	Setting.to_json	(self) -> Dict[str, Any]
+settings/settings.py	375	function	Setting.__str__	(self) -> str
+settings/settings.py	378	function	Setting.__repr__	(self) -> str
+settings/settings.py	382	class	Settings	
+settings/settings.py	389	function	Settings.__init__	(self, filename: str, settings: List[Setting], type: Optional[str]=None, big_endian: bool=False) -> None
+settings/settings.py	389	option	Settings.__init__.big_endian	default False
+settings/settings.py	389	option	Settings.__init__.type	default None
+settings/settings.py	396	function	Settings.from_config	@staticmethod (config: 'SettingsConfig', data: bytes, type: Optional[str]=None, big_endian: bool=False) -> 'Settings'
+settings/settings.py	396	option	Settings.from_config.big_endian	default False
+settings/settings.py	396	option	Settings.from_config.type	default None
+settings/settings.py	422	error	Settings.from_config	raise SettingsParseException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', config.filename)
+settings/settings.py	429	layout	Settings.from_config	unpack struct.unpack(endian + 'B', data[location:location + 1])
+settings/settings.py	432	layout	Settings.from_config	unpack struct.unpack(endian + 'H', data[location:location + 2])
+settings/settings.py	435	layout	Settings.from_config	unpack struct.unpack(endian + 'I', data[location:location + 4])
+settings/settings.py	437	error	Settings.from_config	raise SettingsParseException(f'Cannot parse setting "{setting.name}" with unrecognized size "{setting.length}"!', config.filename)
+settings/settings.py	442	error	Settings.from_config	raise SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', config.filename)
+settings/settings.py	450	error	Settings.from_config	raise SettingsParseException(f"Unexpected final size of {(type if type is not None else 'unnamed')} section, expected {len(data)} bytes but definition file covers {final_settings.length} bytes!", config.filename)
+settings/settings.py	457	property	Settings.length	@property (self) -> int
+settings/settings.py	479	error	Settings.length	raise SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)
+settings/settings.py	485	error	Settings.length	raise SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)
+settings/settings.py	491	error	Settings.length	raise SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)
+settings/settings.py	499	function	Settings.from_json	@staticmethod (config: 'SettingsConfig', jsondict: Dict[str, Any], context: List[str], type: Optional[str]=None, big_endian: bool=False) -> 'Settings'
+settings/settings.py	503	option	Settings.from_json.type	default None
+settings/settings.py	504	option	Settings.from_json.big_endian	default False
+settings/settings.py	510	error	Settings.from_json	raise JSONParseException(f'"type" key in JSON has invalid data "{typestr}"!', context)
+settings/settings.py	513	error	Settings.from_json	raise JSONParseException(f'"settings" key in JSON has invalid data "{settings}"!', context)
+settings/settings.py	519	error	Settings.from_json	raise JSONParseException(f'"filename" key in JSON has invalid data "{filename}"!', context)
+settings/settings.py	532	error	Settings.from_json	raise JSONParseException(f'Setting "{setting.name}" could not be found in JSON!', context)
+settings/settings.py	536	function	Settings.to_json	(self) -> Dict[str, Any]
+settings/settings.py	547	function	Settings.to_bytes	(self) -> bytes
+settings/settings.py	591	error	Settings.to_bytes	raise Exception('Logic error!')
+settings/settings.py	592	layout	Settings.to_bytes	pack struct.pack(self.endian + 'B', value & 15 | pending)
+settings/settings.py	594	error	Settings.to_bytes	raise SettingsSaveException(f'Cannot save setting "{setting.name}" with a null value!', self.filename)
+settings/settings.py	608	error	Settings.to_bytes	raise SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)
+settings/settings.py	614	error	Settings.to_bytes	raise SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)
+settings/settings.py	618	error	Settings.to_bytes	raise Exception('Logic error!')
+settings/settings.py	620	layout	Settings.to_bytes	pack struct.pack(self.endian + 'B', value)
+settings/settings.py	622	layout	Settings.to_bytes	pack struct.pack(self.endian + 'H', value)
+settings/settings.py	624	layout	Settings.to_bytes	pack struct.pack(self.endian + 'I', value)
+settings/settings.py	626	error	Settings.to_bytes	raise SettingsSaveException(f'Cannot save setting "{setting.name}" with a null value!', self.filename)
+settings/settings.py	632	error	Settings.to_bytes	raise SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)
+settings/settings.py	639	function	Settings.__str__	(self) -> str
+settings/settings.py	642	function	Settings.__repr__	(self) -> str
+settings/settings.py	646	class	SettingsConfig	
+settings/settings.py	652	function	SettingsConfig.__init__	(self, filename: str, settings: List[Setting]) -> None
+settings/settings.py	657	function	SettingsConfig.blank	@staticmethod () -> 'SettingsConfig'
+settings/settings.py	664	private function	SettingsConfig.__escaped	@staticmethod (data: str) -> str
+settings/settings.py	679	private function	SettingsConfig.__unescaped	@staticmethod (data: str) -> str
+settings/settings.py	683	error	SettingsConfig.__unescaped	raise Exception('Logic error, expected second __ to find escaped character!')
+settings/settings.py	690	private function	SettingsConfig.__get_kv	@staticmethod (filename: str, name: str, setting: str, length: int) -> Dict[int, str]
+settings/settings.py	702	function	SettingsConfig.__get_kv.format_val	(val: int) -> str
+settings/settings.py	717	error	SettingsConfig.__get_kv	raise SettingsParseException(f'Setting "{name}" cannot have a range for valid values that includes a dash! "{setting}" should be specified like "20 to E0".', filename)
+settings/settings.py	745	catch	SettingsConfig.__get_kv	ValueError
+settings/settings.py	746	error	SettingsConfig.__get_kv	raise SettingsParseException(f'Failed to parse setting "{name}", could not understand value "{setting}".', filename)
+settings/settings.py	752	private function	SettingsConfig.__get_vals	@staticmethod (filename: str, name: str, setting: str) -> Tuple[str, List[int]]
+settings/settings.py	763	catch	SettingsConfig.__get_vals	ValueError
+settings/settings.py	764	error	SettingsConfig.__get_vals	raise SettingsParseException(f'Failed to parse setting "{name}", could not understand if condition "{setting}".', filename)
+settings/settings.py	770	function	SettingsConfig.from_data	@staticmethod (filename: str, data: str) -> 'SettingsConfig'
+settings/settings.py	786	error	SettingsConfig.from_data	raise SettingsParseException(f'Missing setting name before size, read-only specifier, defaults or value in "{line}". Perhaps you forgot a colon?', filename)
+settings/settings.py	839	error	SettingsConfig.from_data	raise SettingsParseException(f'Unrecognized unit "{units}" for setting "{name}". Perhaps you misspelled "byte" or "half-byte"?', filename)
+settings/settings.py	841	error	SettingsConfig.from_data	raise SettingsParseException(f'Invalid length "{length}" for setting "{name}". You should only specify a length for bytes.', filename)
+settings/settings.py	857	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot parse read-only condition "{bit}" for setting "{name}"!', filename)
+settings/settings.py	866	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot parse default "{bit}" for setting "{name}"!', filename)
+settings/settings.py	893	catch	SettingsConfig.from_data	ValueError
+settings/settings.py	905	catch	SettingsConfig.from_data	ValueError
+settings/settings.py	914	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot specify an unconditional default alongside conditional defaults for setting "{name}"!', filename)
+settings/settings.py	916	function	SettingsConfig.from_data.getmax	(size: SettingSizeEnum, length: int) -> int
+settings/settings.py	927	error	SettingsConfig.from_data.getmax	raise SettingsParseException(f'Cannot determine default "{bit}" values for setting "{name}"!', filename)
+settings/settings.py	943	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot handle extracting value from "{valname}" while being dependent on "{condname}" for setting "{name}"!', filename)
+settings/settings.py	959	layout	SettingsConfig.from_data	unpack struct.unpack('<B', defbytes[0:1])
+settings/settings.py	962	layout	SettingsConfig.from_data	unpack struct.unpack('<B', defbytes[0:1])
+settings/settings.py	964	layout	SettingsConfig.from_data	unpack struct.unpack('<H', defbytes[0:2])
+settings/settings.py	966	layout	SettingsConfig.from_data	unpack struct.unpack('<I', defbytes[0:4])
+settings/settings.py	968	error	SettingsConfig.from_data	raise SettingsParseException(f'''Cannot convert default "{bit}" for setting "{name}" because we don't know how to handle length "{length}"!''', filename)
+settings/settings.py	973	error	SettingsConfig.from_data	raise SettingsParseException(f'Must place default "{bit}" after size specifier in setting "{name}"!', filename)
+settings/settings.py	978	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot specify an unconditional default alongside conditional defaults for setting "{name}"!', filename)
+settings/settings.py	980	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot specify more than one default for setting "{name}"!', filename)
+settings/settings.py	986	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot specify an unconditional default alongside conditional defaults for setting "{name}"!', filename)
+settings/settings.py	991	error	SettingsConfig.from_data	raise SettingsParseException(f'Cannot parse default for setting "{name}"! Specify defaults like "default is 0".', filename)
+settings/settings.py	1006	error	SettingsConfig.from_data	raise SettingsParseException(f'''Couldn't understand position "{bit}" for setting "{name}". Perhaps you misspelled "before" or "after"?''', filename)
+settings/settings.py	1009	error	SettingsConfig.from_data	raise SettingsParseException(f'''Couldn't understand position "{bit}" for setting "{name}".''', filename)
+settings/settings.py	1018	error	SettingsConfig.from_data	raise SettingsParseException(f'Setting "{name}" is missing a size specifier!', filename)
+settings/settings.py	1020	error	SettingsConfig.from_data	raise SettingsParseException(f'''Setting "{name}" is missing any valid values and isn't read-only!''', filename)
+settings/settings.py	1057	error	SettingsConfig.from_data	raise Exception('Logic error!')
+settings/settings.py	1062	side effect	SettingsConfig.from_data	del pending_insertions[i]
+settings/settings.py	1067	error	SettingsConfig.from_data	raise SettingsParseException(f"We couldn't figure out where to place the following settings: {allsettings}. Did you accidentially create a display order loop?", filename)
+settings/settings.py	1082	error	SettingsConfig.from_data	raise SettingsParseException(f'The setting "{setting.name}" follows a lonesome half-byte setting {halfname}. Half-byte settings must always be in pairs!', filename)
+settings/settings.py	1087	error	SettingsConfig.from_data	raise SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', filename)
+settings/settings.py	1095	property	SettingsConfig.defaults	@property (self) -> bytes
+settings/settings.py	1124	error	SettingsConfig.defaults	raise SettingsSaveException(f'The setting "{setting.name}" follows a lonesome half-byte setting "{halfname}". Half-byte settings must always be in pairs!', self.filename)
+settings/settings.py	1129	layout	SettingsConfig.defaults	pack struct.pack('<B', default)
+settings/settings.py	1131	layout	SettingsConfig.defaults	pack struct.pack('<H', default)
+settings/settings.py	1133	layout	SettingsConfig.defaults	pack struct.pack('<I', default)
+settings/settings.py	1135	error	SettingsConfig.defaults	raise SettingsSaveException(f'Cannot save setting "{setting.name}" with unrecognized size {setting.length}!', self.filename)
+settings/settings.py	1138	error	SettingsConfig.defaults	raise SettingsSaveException(f'The setting "{halfname}" is a lonesome half-byte setting. Half-byte settings must always be in pairs!', self.filename)
+netdimm/__init__.py	1	import	(module)	from netdimm.netdimm import NetDimmException, NetDimmVersionEnum, NetDimmTargetEnum, CRCStatusEnum, PeekPokeTypeEnum, NetDimmInfo, NetDimmPacket, NetDimm
+netdimm/__init__.py	1	module	netdimm/__init__.py	
+netdimm/__init__.py	11	import	(module)	from netdimm.message import Message, MessageException, receive_packet, send_packet, read_scratch1_register, read_scratch2_register, write_scratch1_register, wri...
+netdimm/__init__.py	28	constant	__all__	['NetDimmException', 'NetDimmVersionEnum', 'NetDimmTargetEnum', 'CRCStatusEnum', 'PeekPokeTypeEnum', 'NetDimmInfo', 'NetDimmPacket', 'NetDimm', 'Message', 'Mess...
+netdimm/netdimm.py	1	module	netdimm/netdimm.py	
+netdimm/netdimm.py	4	import	(module)	import os
+netdimm/netdimm.py	5	import	(module)	import sys
+netdimm/netdimm.py	6	import	(module)	import socket
+netdimm/netdimm.py	7	import	(module)	import struct
+netdimm/netdimm.py	8	import	(module)	import time
+netdimm/netdimm.py	9	import	(module)	import zlib
+netdimm/netdimm.py	10	import	(module)	from Crypto.Cipher import DES
+netdimm/netdimm.py	11	import	(module)	from contextlib import contextmanager
+netdimm/netdimm.py	12	import	(module)	from enum import Enum
+netdimm/netdimm.py	13	import	(module)	from typing import Any, Callable, Dict, Generator, List, Optional, Union, cast
+netdimm/netdimm.py	15	import	(module)	from arcadeutils import FileBytes
+netdimm/netdimm.py	18	class	NetDimmException	Exception
+netdimm/netdimm.py	22	class	NetDimmVersionEnum	Enum
+netdimm/netdimm.py	23	member	NetDimmVersionEnum.VERSION_UNKNOWN	'UNKNOWN'
+netdimm/netdimm.py	24	member	NetDimmVersionEnum.VERSION_1_02	'1.02'
+netdimm/netdimm.py	25	member	NetDimmVersionEnum.VERSION_2_03	'2.03'
+netdimm/netdimm.py	26	member	NetDimmVersionEnum.VERSION_2_06	'2.06'
+netdimm/netdimm.py	27	member	NetDimmVersionEnum.VERSION_2_13	'2.13'
+netdimm/netdimm.py	28	member	NetDimmVersionEnum.VERSION_2_17	'2.17'
+netdimm/netdimm.py	29	member	NetDimmVersionEnum.VERSION_3_01	'3.01'
+netdimm/netdimm.py	30	member	NetDimmVersionEnum.VERSION_3_03	'3.03'
+netdimm/netdimm.py	31	member	NetDimmVersionEnum.VERSION_3_12	'3.12'
+netdimm/netdimm.py	32	member	NetDimmVersionEnum.VERSION_3_17	'3.17'
+netdimm/netdimm.py	33	member	NetDimmVersionEnum.VERSION_4_01	'4.01'
+netdimm/netdimm.py	34	member	NetDimmVersionEnum.VERSION_4_02	'4.02'
+netdimm/netdimm.py	37	class	NetDimmTargetEnum	Enum
+netdimm/netdimm.py	38	member	NetDimmTargetEnum.TARGET_UNKNOWN	'unknown'
+netdimm/netdimm.py	39	member	NetDimmTargetEnum.TARGET_CHIHIRO	'chihiro'
+netdimm/netdimm.py	40	member	NetDimmTargetEnum.TARGET_NAOMI	'naomi'
+netdimm/netdimm.py	41	member	NetDimmTargetEnum.TARGET_TRIFORCE	'triforce'
+netdimm/netdimm.py	44	class	CRCStatusEnum	Enum
+netdimm/netdimm.py	45	member	CRCStatusEnum.STATUS_CHECKING	1
+netdimm/netdimm.py	46	member	CRCStatusEnum.STATUS_VALID	2
+netdimm/netdimm.py	47	member	CRCStatusEnum.STATUS_INVALID	3
+netdimm/netdimm.py	48	member	CRCStatusEnum.STATUS_BAD_MEMORY	4
+netdimm/netdimm.py	49	member	CRCStatusEnum.STATUS_DISABLED	5
+netdimm/netdimm.py	52	class	PeekPokeTypeEnum	Enum
+netdimm/netdimm.py	54	member	PeekPokeTypeEnum.TYPE_BYTE	1
+netdimm/netdimm.py	56	member	PeekPokeTypeEnum.TYPE_SHORT	2
+netdimm/netdimm.py	58	member	PeekPokeTypeEnum.TYPE_LONG	3
+netdimm/netdimm.py	61	class	NetDimmInfo	
+netdimm/netdimm.py	62	function	NetDimmInfo.__init__	(self, current_game_crc: int, current_game_size: int, game_crc_status: CRCStatusEnum, memory_size: int, firmware_version: NetDimmVersionEnum, available_game_memo...) -> None
+netdimm/netdimm.py	81	class	NetDimmPacket	
+netdimm/netdimm.py	82	function	NetDimmPacket.__init__	(self, pktid: int, flags: int, data: bytes=b'') -> None
+netdimm/netdimm.py	82	option	NetDimmPacket.__init__.data	default b''
+netdimm/netdimm.py	88	property	NetDimmPacket.length	@property (self) -> int
+netdimm/netdimm.py	92	class	NetDimm	
+netdimm/netdimm.py	93	member	NetDimm.DEFAULT_TIMEOUTS	{NetDimmTargetEnum.TARGET_UNKNOWN: 15, NetDimmTargetEnum.TARGET_NAOMI: 15, NetDimmTargetEnum.TARGET_CHIHIRO: 40, NetDimmTargetEnum.TARGET_TRIFORCE: 40}
+netdimm/netdimm.py	101	function	NetDimm.crc	@staticmethod (data: Union[bytes, FileBytes]) -> int
+netdimm/netdimm.py	110	error	NetDimm.crc	raise Exception('Logic error!')
+netdimm/netdimm.py	113	function	NetDimm.__init__	(self, ip: str, version: Optional[NetDimmVersionEnum]=None, target: Optional[NetDimmTargetEnum]=None, log: Optional[Callable[..., Any]]=None, timeout: Optional[i...) -> None
+netdimm/netdimm.py	116	option	NetDimm.__init__.version	default None
+netdimm/netdimm.py	117	option	NetDimm.__init__.target	default None
+netdimm/netdimm.py	118	option	NetDimm.__init__.log	default None
+netdimm/netdimm.py	119	option	NetDimm.__init__.timeout	default None
+netdimm/netdimm.py	134	side effect	NetDimm.__init__	environment: os.environ.get('NETDIMM_TIMEOUT_SECONDS')
+netdimm/netdimm.py	135	catch	NetDimm.__init__	Exception
+netdimm/netdimm.py	139	function	NetDimm.__repr__	(self) -> str
+netdimm/netdimm.py	142	function	NetDimm.info	(self) -> NetDimmInfo
+netdimm/netdimm.py	151	function	NetDimm.send	(self, data: Union[bytes, FileBytes], key: Optional[bytes]=None, disable_crc_check: bool=False, disable_now_loading: bool=False, progress_callback: Optional[Call...) -> None
+netdimm/netdimm.py	154	option	NetDimm.send.key	default None
+netdimm/netdimm.py	155	option	NetDimm.send.disable_crc_check	default False
+netdimm/netdimm.py	156	option	NetDimm.send.disable_now_loading	default False
+netdimm/netdimm.py	157	option	NetDimm.send.progress_callback	default None
+netdimm/netdimm.py	189	function	NetDimm.receive	(self, progress_callback: Optional[Callable[[int, int], None]]=None) -> Optional[bytes]
+netdimm/netdimm.py	189	option	NetDimm.receive.progress_callback	default None
+netdimm/netdimm.py	222	function	NetDimm.send_chunk	(self, offset: int, data: Union[bytes, FileBytes]) -> None
+netdimm/netdimm.py	238	function	NetDimm.receive_chunk	(self, offset: int, length: int) -> bytes
+netdimm/netdimm.py	256	function	NetDimm.reboot	(self) -> None
+netdimm/netdimm.py	264	function	NetDimm.set_time_limit	(self, limit: int) -> None
+netdimm/netdimm.py	269	function	NetDimm.wipe_current_game	(self) -> None
+netdimm/netdimm.py	275	function	NetDimm.peek	(self, addr: int, type: PeekPokeTypeEnum) -> int
+netdimm/netdimm.py	279	function	NetDimm.poke	(self, addr: int, type: PeekPokeTypeEnum, data: int) -> None
+netdimm/netdimm.py	283	option	NetDimm.__print.newline	default True
+netdimm/netdimm.py	283	private function	NetDimm.__print	(self, string: str, newline: bool=True) -> None
+netdimm/netdimm.py	286	side effect	NetDimm.__print	self.log(string, newline=newline)
+netdimm/netdimm.py	287	catch	NetDimm.__print	TypeError
+netdimm/netdimm.py	288	side effect	NetDimm.__print	self.log(string, end=os.linesep if newline else '')
+netdimm/netdimm.py	290	private function	NetDimm.__read	(self, num: int) -> bytes
+netdimm/netdimm.py	292	error	NetDimm.__read	raise NetDimmException('Not connected to NetDimm')
+netdimm/netdimm.py	298	side effect	NetDimm.__read	time.time()
+netdimm/netdimm.py	301	side effect	NetDimm.__read	time.time()
+netdimm/netdimm.py	302	error	NetDimm.__read	raise NetDimmException('Could not receive data from NetDimm')
+netdimm/netdimm.py	303	side effect	NetDimm.__read	self.sock.recv(left)
+netdimm/netdimm.py	308	catch	NetDimm.__read	Exception
+netdimm/netdimm.py	309	error	NetDimm.__read	raise NetDimmException('Could not receive data from NetDimm') from e
+netdimm/netdimm.py	312	function	NetDimm.connection	@contextmanager (self) -> Generator[None, None, None]
+netdimm/netdimm.py	323	side effect	NetDimm.connection	socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+netdimm/netdimm.py	336	side effect	NetDimm.connection	environment: os.environ.get('ALTERNATE_TIMEOUT_HANDLING')
+netdimm/netdimm.py	336	side effect	NetDimm.connection	environment: os.environ.get('DEFAULT_TIMEOUT_HANDLING')
+netdimm/netdimm.py	337	side effect	NetDimm.connection	self.sock.settimeout(self.timeout)
+netdimm/netdimm.py	338	side effect	NetDimm.connection	self.sock.setblocking(True)
+netdimm/netdimm.py	339	side effect	NetDimm.connection	self.sock.connect((self.ip, 10703))
+netdimm/netdimm.py	341	side effect	NetDimm.connection	self.sock.settimeout(1)
+netdimm/netdimm.py	342	side effect	NetDimm.connection	self.sock.connect((self.ip, 10703))
+netdimm/netdimm.py	343	side effect	NetDimm.connection	self.sock.settimeout(self.timeout)
+netdimm/netdimm.py	345	catch	NetDimm.connection	Exception
+netdimm/netdimm.py	346	error	NetDimm.connection	raise NetDimmException('Could not connect to NetDimm') from e
+netdimm/netdimm.py	357	side effect	NetDimm.connection	self.sock.close()
+netdimm/netdimm.py	373	private function	NetDimm.__send_packet	(self, packet: NetDimmPacket) -> None
+netdimm/netdimm.py	375	error	NetDimm.__send_packet	raise NetDimmException('Not connected to NetDimm')
+netdimm/netdimm.py	377	side effect	NetDimm.__send_packet	self.sock.send(struct.pack('<I', (packet.pktid & 255) << 24 | (packet.flags & 255) << 16 | packet.length & 65535) + packet.data)
+netdimm/netdimm.py	378	layout	NetDimm.__send_packet	pack struct.pack('<I', (packet.pktid & 255) << 24 | (packet.flags & 255) << 16 | packet.length & 65535)
+netdimm/netdimm.py	387	catch	NetDimm.__send_packet	Exception
+netdimm/netdimm.py	388	error	NetDimm.__send_packet	raise NetDimmException('Could not send data to NetDimm') from e
+netdimm/netdimm.py	390	private function	NetDimm.__recv_packet	(self) -> NetDimmPacket
+netdimm/netdimm.py	395	layout	NetDimm.__recv_packet	unpack struct.unpack('<I', header)
+netdimm/netdimm.py	396	message	NetDimm.__recv_packet	NetDimmPacket(headerbytes >> 24 & 255, headerbytes >> 16 & 255)
+netdimm/netdimm.py	410	private function	NetDimm.__startup	(self) -> None
+netdimm/netdimm.py	413	message	NetDimm.__startup	NetDimmPacket(1, 0)
+netdimm/netdimm.py	415	private function	NetDimm.__validate_address	(self, addr: int, type: PeekPokeTypeEnum) -> None
+netdimm/netdimm.py	423	error	NetDimm.__validate_address	raise NetDimmException('Cannot have misaligned address for peek/poke and SHORT data type!')
+netdimm/netdimm.py	429	error	NetDimm.__validate_address	raise NetDimmException('Cannot have misaligned address for peek/poke and LONG data type!')
+netdimm/netdimm.py	431	error	NetDimm.__validate_address	raise Exception('Logic error!')
+netdimm/netdimm.py	433	private function	NetDimm.__host_peek	(self, addr: int, type: PeekPokeTypeEnum) -> int
+netdimm/netdimm.py	443	layout	NetDimm.__host_peek	pack struct.pack('<II', addr, type.value)
+netdimm/netdimm.py	443	message	NetDimm.__host_peek	NetDimmPacket(16, 0, struct.pack('<II', addr, type.value))
+netdimm/netdimm.py	446	error	NetDimm.__host_peek	raise NetDimmException('Unexpected data returned from peek4 packet!')
+netdimm/netdimm.py	448	error	NetDimm.__host_peek	raise NetDimmException('Unexpected data length returned from peek4 packet!')
+netdimm/netdimm.py	449	layout	NetDimm.__host_peek	unpack struct.unpack('<II', response.data)
+netdimm/netdimm.py	452	private function	NetDimm.__host_poke	(self, addr: int, data: int, type: PeekPokeTypeEnum) -> None
+netdimm/netdimm.py	455	layout	NetDimm.__host_poke	pack struct.pack('<III', addr, type.value, data)
+netdimm/netdimm.py	455	message	NetDimm.__host_poke	NetDimmPacket(17, 0, struct.pack('<III', addr, type.value, data))
+netdimm/netdimm.py	457	private function	NetDimm.__host_control_read	(self) -> int
+netdimm/netdimm.py	459	message	NetDimm.__host_control_read	NetDimmPacket(22, 0)
+netdimm/netdimm.py	463	error	NetDimm.__host_control_read	raise NetDimmException('Unexpected data returned from control read packet!')
+netdimm/netdimm.py	465	error	NetDimm.__host_control_read	raise NetDimmException('Unexpected data length returned from control read packet!')
+netdimm/netdimm.py	466	layout	NetDimm.__host_control_read	unpack struct.unpack('<II', response.data)
+netdimm/netdimm.py	469	private function	NetDimm.__exchange_host_mode	(self, mask_bits: int, set_bits: int) -> int
+netdimm/netdimm.py	470	layout	NetDimm.__exchange_host_mode	pack struct.pack('<I', (mask_bits & 255) << 8 | set_bits & 255)
+netdimm/netdimm.py	470	message	NetDimm.__exchange_host_mode	NetDimmPacket(7, 0, struct.pack('<I', (mask_bits & 255) << 8 | set_bits & 255))
+netdimm/netdimm.py	478	error	NetDimm.__exchange_host_mode	raise NetDimmException('Unexpected data returned from set host mode packet!')
+netdimm/netdimm.py	480	error	NetDimm.__exchange_host_mode	raise NetDimmException('Unexpected data length returned from set host mode packet!')
+netdimm/netdimm.py	483	layout	NetDimm.__exchange_host_mode	unpack struct.unpack('<I', response.data)
+netdimm/netdimm.py	485	private function	NetDimm.__set_host_mode	(self, mode: int) -> None
+netdimm/netdimm.py	488	private function	NetDimm.__get_host_mode	(self) -> int
+netdimm/netdimm.py	498	private function	NetDimm.__exchange_dimm_mode	(self, mask_bits: int, set_bits: int) -> int
+netdimm/netdimm.py	499	layout	NetDimm.__exchange_dimm_mode	pack struct.pack('<I', (mask_bits & 255) << 8 | set_bits & 255)
+netdimm/netdimm.py	499	message	NetDimm.__exchange_dimm_mode	NetDimmPacket(8, 0, struct.pack('<I', (mask_bits & 255) << 8 | set_bits & 255))
+netdimm/netdimm.py	507	error	NetDimm.__exchange_dimm_mode	raise NetDimmException('Unexpected data returned from set dimm mode packet!')
+netdimm/netdimm.py	509	error	NetDimm.__exchange_dimm_mode	raise NetDimmException('Unexpected data length returned from set dimm mode packet!')
+netdimm/netdimm.py	512	layout	NetDimm.__exchange_dimm_mode	unpack struct.unpack('<I', response.data)
+netdimm/netdimm.py	514	private function	NetDimm.__set_dimm_mode	(self, mode: int) -> None
+netdimm/netdimm.py	520	private function	NetDimm.__get_dimm_mode	(self) -> int
+netdimm/netdimm.py	523	private function	NetDimm.__set_key_code	(self, keydata: bytes) -> None
+netdimm/netdimm.py	525	error	NetDimm.__set_key_code	raise NetDimmException('Key code must by 8 bytes in length')
+netdimm/netdimm.py	526	message	NetDimm.__set_key_code	NetDimmPacket(127, 0, keydata)
+netdimm/netdimm.py	528	private function	NetDimm.__upload	(self, sequence: int, addr: int, data: bytes, last_chunk: bool) -> None
+netdimm/netdimm.py	536	layout	NetDimm.__upload	pack struct.pack('<IIH', sequence, addr, 0)
+netdimm/netdimm.py	536	message	NetDimm.__upload	NetDimmPacket(4, 129 if last_chunk else 128, struct.pack('<IIH', sequence, addr, 0) + data)
+netdimm/netdimm.py	538	private function	NetDimm.__download	(self, addr: int, size: int) -> bytes
+netdimm/netdimm.py	550	layout	NetDimm.__download	pack struct.pack('<II', addr, size)
+netdimm/netdimm.py	550	message	NetDimm.__download	NetDimmPacket(5, 0, struct.pack('<II', addr, size))
+netdimm/netdimm.py	563	error	NetDimm.__download	raise NetDimmException('Unexpected data returned from download packet!')
+netdimm/netdimm.py	565	error	NetDimm.__download	raise NetDimmException('Unexpected data length returned from download packet!')
+netdimm/netdimm.py	572	layout	NetDimm.__download	unpack struct.unpack('<IIH', chunk.data[0:10])
+netdimm/netdimm.py	579	private function	NetDimm.__get_crc_information	(self) -> int
+netdimm/netdimm.py	582	layout	NetDimm.__get_crc_information	unpack struct.unpack('<I', self.__download(4294901728, 4))
+netdimm/netdimm.py	584	private function	NetDimm.__get_game_size	(self) -> int
+netdimm/netdimm.py	587	layout	NetDimm.__get_game_size	unpack struct.unpack('<I', self.__download(4294901764, 4))
+netdimm/netdimm.py	589	private function	NetDimm.__disable_crc_check	(self) -> None
+netdimm/netdimm.py	590	layout	NetDimm.__disable_crc_check	pack struct.pack('<IIII', 4294967295, 4294967295, 0, 0)
+netdimm/netdimm.py	592	private function	NetDimm.__enable_crc_check	(self) -> None
+netdimm/netdimm.py	593	layout	NetDimm.__enable_crc_check	pack struct.pack('<IIII', 0, 0, 0, 0)
+netdimm/netdimm.py	595	private function	NetDimm.__get_information	(self) -> NetDimmInfo
+netdimm/netdimm.py	596	message	NetDimm.__get_information	NetDimmPacket(24, 0)
+netdimm/netdimm.py	601	error	NetDimm.__get_information	raise NetDimmException('Unexpected data returned from get info packet!')
+netdimm/netdimm.py	603	error	NetDimm.__get_information	raise NetDimmException('Unexpected data length returned from get info packet!')
+netdimm/netdimm.py	609	layout	NetDimm.__get_information	unpack struct.unpack('<HHHHI', response.data)
+netdimm/netdimm.py	622	catch	NetDimm.__get_information	ValueError
+netdimm/netdimm.py	643	error	NetDimm.__get_information	raise NetDimmException('Unexpected CRC status value returned from download packet!')
+netdimm/netdimm.py	664	private function	NetDimm.__set_information	(self, crc: int, length: int) -> None
+netdimm/netdimm.py	674	layout	NetDimm.__set_information	pack struct.pack('<III', crc & 4294967295, length, 0)
+netdimm/netdimm.py	674	message	NetDimm.__set_information	NetDimmPacket(25, 0, struct.pack('<III', crc & 4294967295, length, 0))
+netdimm/netdimm.py	676	private function	NetDimm.__upload_file	(self, data: Union[bytes, FileBytes], key: Optional[bytes], progress_callback: Optional[Callable[[int, int], None]]) -> None
+netdimm/netdimm.py	685	private function	NetDimm.__upload_file.__encrypt	(chunk: bytes) -> bytes
+netdimm/netdimm.py	718	private function	NetDimm.__close	(self) -> None
+netdimm/netdimm.py	721	message	NetDimm.__close	NetDimmPacket(9, 0)
+netdimm/netdimm.py	723	private function	NetDimm.__restart	(self) -> None
+netdimm/netdimm.py	724	message	NetDimm.__restart	NetDimmPacket(10, 0)
+netdimm/netdimm.py	726	private function	NetDimm.__set_time_limit	(self, minutes: int) -> None
+netdimm/netdimm.py	729	layout	NetDimm.__set_time_limit	pack struct.pack('<I', minutes)
+netdimm/netdimm.py	729	message	NetDimm.__set_time_limit	NetDimmPacket(23, 0, struct.pack('<I', minutes))
+netdimm/message.py	1	module	netdimm/message.py	
+netdimm/message.py	2	import	(module)	import struct
+netdimm/message.py	3	import	(module)	import time
+netdimm/message.py	4	import	(module)	import zlib
+netdimm/message.py	5	import	(module)	from typing import Dict, List, Optional
+netdimm/message.py	7	import	(module)	from netdimm import NetDimm, PeekPokeTypeEnum
+netdimm/message.py	10	constant	MAX_PACKET_LENGTH	(255 - 2) * 3
+netdimm/message.py	11	constant	MAX_READ_TIMEOUT	2.0
+netdimm/message.py	12	constant	MAX_EMPTY_READS	10
+netdimm/message.py	13	constant	MAX_FAILED_WRITES	10
+netdimm/message.py	14	constant	DATA_REGISTER	12639760
+netdimm/message.py	15	constant	SEND_STATUS_REGISTER	12639776
+netdimm/message.py	16	constant	RECV_STATUS_REGISTER	12639792
+netdimm/message.py	17	constant	CONFIG_REGISTER	12639808
+netdimm/message.py	18	constant	SCRATCH1_REGISTER	12639824
+netdimm/message.py	19	constant	SCRATCH2_REGISTER	12639840
+netdimm/message.py	21	constant	SEND_STATUS_REGISTER_SEED	3
+netdimm/message.py	22	constant	RECV_STATUS_REGISTER_SEED	7
+netdimm/message.py	23	constant	CONFIG_REGISTER_SEED	19
+netdimm/message.py	25	constant	CONFIG_MESSAGE_EXISTS	1
+netdimm/message.py	26	constant	CONFIG_MESSAGE_HAS_ZLIB	2
+netdimm/message.py	29	function	checksum_valid	(data: int, seed: int) -> bool
+netdimm/message.py	34	function	checksum_stamp	(data: int, seed: int) -> int
+netdimm/message.py	39	function	read_scratch1_register	(netdimm: NetDimm) -> Optional[int]
+netdimm/message.py	44	function	read_scratch2_register	(netdimm: NetDimm) -> Optional[int]
+netdimm/message.py	49	function	write_scratch1_register	(netdimm: NetDimm, value: int) -> None
+netdimm/message.py	54	function	write_scratch2_register	(netdimm: NetDimm, value: int) -> None
+netdimm/message.py	59	function	read_send_status_register	(netdimm: NetDimm) -> Optional[int]
+netdimm/message.py	63	side effect	read_send_status_register	time.time()
+netdimm/message.py	67	side effect	read_send_status_register	time.time()
+netdimm/message.py	71	side effect	read_send_status_register	time.time()
+netdimm/message.py	77	function	write_send_status_register	(netdimm: NetDimm, value: int) -> None
+netdimm/message.py	82	function	read_recv_status_register	(netdimm: NetDimm) -> Optional[int]
+netdimm/message.py	86	side effect	read_recv_status_register	time.time()
+netdimm/message.py	90	side effect	read_recv_status_register	time.time()
+netdimm/message.py	94	side effect	read_recv_status_register	time.time()
+netdimm/message.py	100	function	write_recv_status_register	(netdimm: NetDimm, value: int) -> None
+netdimm/message.py	105	function	read_config_register	(netdimm: NetDimm) -> Optional[int]
+netdimm/message.py	109	side effect	read_config_register	time.time()
+netdimm/message.py	113	side effect	read_config_register	time.time()
+netdimm/message.py	117	side effect	read_config_register	time.time()
+netdimm/message.py	123	function	receive_packet	(netdimm: NetDimm) -> Optional[bytes]
+netdimm/message.py	158	error	receive_packet	raise Exception('Logic error!')
+netdimm/message.py	171	error	receive_packet	raise Exception('Logic error!')
+netdimm/message.py	180	function	send_packet	(netdimm: NetDimm, data: bytes) -> bool
+netdimm/message.py	183	error	send_packet	raise Exception('Packet is too long to send!')
+netdimm/message.py	186	side effect	send_packet	time.time()
+netdimm/message.py	189	side effect	send_packet	time.time()
+netdimm/message.py	213	error	send_packet	raise Exception('Logic error!')
+netdimm/message.py	248	error	send_packet	raise Exception('Logic error!')
+netdimm/message.py	251	class	Message	
+netdimm/message.py	252	function	Message.__init__	(self, msgid: int, data: bytes=b'') -> None
+netdimm/message.py	252	option	Message.__init__.data	default b''
+netdimm/message.py	257	class	MessageException	Exception
+netdimm/message.py	261	constant	MESSAGE_HEADER_LENGTH	8
+netdimm/message.py	262	constant	MAX_MESSAGE_DATA_LENGTH	MAX_PACKET_LENGTH - MESSAGE_HEADER_LENGTH
+netdimm/message.py	263	constant	MAX_MESSAGE_LENGTH	65535
+netdimm/message.py	264	constant	MAX_MESSAGE_TIMEOUT	3.0
+netdimm/message.py	267	constant	MESSAGE_HOST_STDOUT	32766
+netdimm/message.py	268	constant	MESSAGE_HOST_STDERR	32767
+netdimm/message.py	271	state	send_sequence	1
+netdimm/message.py	274	function	send_message	(netdimm: NetDimm, message: Message, verbose: bool=False) -> None
+netdimm/message.py	274	option	send_message.verbose	default False
+netdimm/message.py	275	side effect	send_message	changes module state: send_sequence
+netdimm/message.py	281	error	send_message	raise MessageException('Cannot read packetlib config register!')
+netdimm/message.py	283	error	send_message	raise MessageException('Host is not running message protocol!')
+netdimm/message.py	287	side effect	send_message	print(f'Sending type: {hex(message.id)}, length: {len(message.data)}')
+netdimm/message.py	295	layout	send_message	pack struct.pack('<I', len(data))
+netdimm/message.py	298	side effect	send_message	print(f'Compressed {len(message.data)} down to {len(data)}')
+netdimm/message.py	300	side effect	send_message	time.time()
+netdimm/message.py	303	layout	send_message	pack struct.pack('<HHHH', message.id & 32767 | (32768 if compressed else 0), send_sequence & 65535, 0, 0)
+netdimm/message.py	307	side effect	send_message	print(f'Packet transfer failed in {time.time() - t} seconds')
+netdimm/message.py	307	side effect	send_message	time.time()
+netdimm/message.py	308	error	send_message	raise MessageException('Cannot send message!')
+netdimm/message.py	312	layout	send_message	pack struct.pack('<HHHH', message.id & 32767 | (32768 if compressed else 0), send_sequence & 65535, total_length & 65535, location & 65535)
+netdimm/message.py	318	side effect	send_message	print(f'Packet transfer failed in {time.time() - t} seconds')
+netdimm/message.py	318	side effect	send_message	time.time()
+netdimm/message.py	319	error	send_message	raise MessageException('Cannot send message!')
+netdimm/message.py	322	side effect	send_message	print(f'Packet transfer took {time.time() - t} seconds')
+netdimm/message.py	322	side effect	send_message	time.time()
+netdimm/message.py	326	state	pending_received_chunks	{}
+netdimm/message.py	327	state	pending_received_sizes	{}
+netdimm/message.py	328	state	pending_received_msgids	{}
+netdimm/message.py	329	state	pending_received_timestamp	{}
+netdimm/message.py	330	state	recv_sequence	-1
+netdimm/message.py	333	private function	_packet_finished	(sequence: int) -> bool
+netdimm/message.py	347	function	receive_message	(netdimm: NetDimm, verbose: bool=False) -> Optional[Message]
+netdimm/message.py	347	option	receive_message.verbose	default False
+netdimm/message.py	348	side effect	receive_message	changes module state: recv_sequence
+netdimm/message.py	354	error	receive_message	raise MessageException('Host is not running message protocol!')
+netdimm/message.py	373	side effect	receive_message	time.time()
+netdimm/message.py	393	side effect	receive_message	del pending_received_chunks[potential_sequence]
+netdimm/message.py	394	side effect	receive_message	del pending_received_msgids[potential_sequence]
+netdimm/message.py	395	side effect	receive_message	del pending_received_sizes[potential_sequence]
+netdimm/message.py	396	side effect	receive_message	del pending_received_timestamp[potential_sequence]
+netdimm/message.py	412	error	receive_message	raise MessageException('Got dud packet from target!')
+netdimm/message.py	415	layout	receive_message	unpack struct.unpack('<HHHH', new_packet[0:8])
+netdimm/message.py	421	side effect	receive_message	time.time()
+netdimm/message.py	425	side effect	receive_message	time.time()
+netdimm/message.py	429	side effect	receive_message	del pending_received_chunks[sequence]
+netdimm/message.py	430	side effect	receive_message	del pending_received_msgids[sequence]
+netdimm/message.py	431	side effect	receive_message	del pending_received_sizes[sequence]
+netdimm/message.py	432	side effect	receive_message	del pending_received_timestamp[sequence]
+netdimm/message.py	444	layout	receive_message	unpack struct.unpack('<I', msgdata[0:4])
+netdimm/message.py	447	error	receive_message	raise MessageException('Decompress error!')
+netdimm/message.py	451	error	receive_message	raise MessageException('Decompress error!')
+netdimm/message.py	454	side effect	receive_message	print(f'Received type: {hex(msgid)}, length: {len(msgdata)}')
+arcadeutils/__init__.py	1	import	(module)	from .binary import BinaryDiffException, BinaryDiff, ByteUtil
+arcadeutils/__init__.py	1	module	arcadeutils/__init__.py	
+arcadeutils/__init__.py	2	import	(module)	from .filebytes import FileBytes
+arcadeutils/__init__.py	4	constant	__all__	['BinaryDiffException', 'BinaryDiff', 'ByteUtil', 'FileBytes']
+arcadeutils/binary.py	1	import	(module)	from typing import List, Optional, Tuple, Union, cast, overload
+arcadeutils/binary.py	1	module	arcadeutils/binary.py	
+arcadeutils/binary.py	2	import	(module)	from typing_extensions import Final
+arcadeutils/binary.py	4	import	(module)	from .filebytes import FileBytes
+arcadeutils/binary.py	7	class	BinaryDiffException	Exception
+arcadeutils/binary.py	11	class	BinaryDiff	
+arcadeutils/binary.py	13	member	BinaryDiff.CHUNK_SIZE	1024
+arcadeutils/binary.py	16	private function	BinaryDiff._hex	@staticmethod (val: int) -> str
+arcadeutils/binary.py	24	function	BinaryDiff.diff	@staticmethod (bin1: Union[bytes, FileBytes], bin2: Union[bytes, FileBytes]) -> List[str]
+arcadeutils/binary.py	27	error	BinaryDiff.diff	raise BinaryDiffException('Cannot diff different-sized binary blobs!')
+arcadeutils/binary.py	55	private function	BinaryDiff.diff._hexrun	(val: bytes) -> str
+arcadeutils/binary.py	58	private function	BinaryDiff.diff._output	(val: Tuple[int, bytes, bytes]) -> None
+arcadeutils/binary.py	65	private function	BinaryDiff.diff._combine	(val: Tuple[int, bytes, bytes]) -> None
+arcadeutils/binary.py	91	function	BinaryDiff.size	@staticmethod (patchlines: List[str]) -> Optional[int]
+arcadeutils/binary.py	99	catch	BinaryDiff.size	ValueError
+arcadeutils/binary.py	104	private function	BinaryDiff._convert	@staticmethod (val: str) -> Optional[int]
+arcadeutils/binary.py	111	private function	BinaryDiff._gather_differences	@staticmethod (patchlines: List[str], reverse: bool) -> List[Tuple[int, Optional[bytes], bytes]]
+arcadeutils/binary.py	129	error	BinaryDiff._gather_differences	raise BinaryDiffException(f'Patch before and after length mismatch at offset {start_offset}!')
+arcadeutils/binary.py	134	error	BinaryDiff._gather_differences	raise BinaryDiffException(f'Must have at least one byte to change at offset {start_offset}!')
+arcadeutils/binary.py	143	error	BinaryDiff._gather_differences	raise BinaryDiffException(f'Cannot convert a location to a wildcard at offset {start_offset}')
+arcadeutils/binary.py	148	error	BinaryDiff._gather_differences	raise BinaryDiffException(f'Patch offset {start_offset} specifies a wildcard and cannot be reversed!')
+arcadeutils/binary.py	171	overload	BinaryDiff.patch	@staticmethod (binary: bytes, patchlines: List[str], *, reverse: bool=False, ignore_size_differences: bool=False) -> bytes
+arcadeutils/binary.py	182	overload	BinaryDiff.patch	@staticmethod (binary: FileBytes, patchlines: List[str], *, reverse: bool=False, ignore_size_differences: bool=False) -> FileBytes
+arcadeutils/binary.py	192	function	BinaryDiff.patch	@staticmethod (binary: Union[bytes, FileBytes], patchlines: List[str], *, reverse: bool=False, ignore_size_differences: bool=False) -> Union[bytes, FileBytes]
+arcadeutils/binary.py	196	option	BinaryDiff.patch.reverse	default False
+arcadeutils/binary.py	197	option	BinaryDiff.patch.ignore_size_differences	default False
+arcadeutils/binary.py	207	error	BinaryDiff.patch	raise BinaryDiffException(f'Patch is for binary of size {file_size} but binary is {len(binary)} bytes long!')
+arcadeutils/binary.py	224	error	BinaryDiff.patch	raise BinaryDiffException(f'Patch offset {BinaryDiff._hex(offset)} is beyond the end of the binary!')
+arcadeutils/binary.py	229	error	BinaryDiff.patch	raise BinaryDiffException(f'Patch offset {BinaryDiff._hex(offset)} expecting {BinaryDiff._hex(old[0])} but found {BinaryDiff._hex(binary[offset])}!')
+arcadeutils/binary.py	243	error	BinaryDiff.patch	raise NotImplementedError('Not implemented!')
+arcadeutils/binary.py	254	error	BinaryDiff.patch	raise NotImplementedError('Not implemented!')
+arcadeutils/binary.py	257	function	BinaryDiff.can_patch	@staticmethod (binary: Union[bytes, FileBytes], patchlines: List[str], *, reverse: bool=False, ignore_size_differences: bool=False) -> Tuple[bool, str]
+arcadeutils/binary.py	261	option	BinaryDiff.can_patch.reverse	default False
+arcadeutils/binary.py	262	option	BinaryDiff.can_patch.ignore_size_differences	default False
+arcadeutils/binary.py	276	catch	BinaryDiff.can_patch	BinaryDiffException
+arcadeutils/binary.py	300	function	BinaryDiff.description	@staticmethod (patchlines: List[str]) -> Optional[str]
+arcadeutils/binary.py	310	function	BinaryDiff.needed_amount	@staticmethod (patchlines: List[str]) -> int
+arcadeutils/binary.py	318	class	ByteUtil	
+arcadeutils/binary.py	321	function	ByteUtil.byteswap	@staticmethod (data: bytes) -> bytes
+arcadeutils/binary.py	328	function	ByteUtil.wordswap	@staticmethod (data: bytes) -> bytes
+arcadeutils/binary.py	340	function	ByteUtil.combine16bithalves	@staticmethod (upper: bytes, lower: bytes) -> bytes
+arcadeutils/binary.py	348	function	ByteUtil.split16bithalves	@staticmethod (data: bytes) -> Tuple[bytes, bytes]
+arcadeutils/binary.py	356	function	ByteUtil.combine8bithalves	@staticmethod (upper: bytes, lower: bytes) -> bytes
+arcadeutils/binary.py	361	function	ByteUtil.split8bithalves	@staticmethod (data: bytes) -> Tuple[bytes, bytes]
+arcadeutils/filebytes.py	1	import	(module)	import shutil
+arcadeutils/filebytes.py	1	module	arcadeutils/filebytes.py	
+arcadeutils/filebytes.py	2	import	(module)	from typing import BinaryIO, Dict, List, Optional, Set, Tuple, Union, overload
+arcadeutils/filebytes.py	3	import	(module)	from typing_extensions import Final
+arcadeutils/filebytes.py	6	class	FileBytes	
+arcadeutils/filebytes.py	8	member	FileBytes.IO_SIZE	32768
+arcadeutils/filebytes.py	10	function	FileBytes.__init__	(self, handle: BinaryIO) -> None
+arcadeutils/filebytes.py	19	side effect	FileBytes.__init__	handle.seek(0, 2)
+arcadeutils/filebytes.py	20	side effect	FileBytes.__init__	handle.tell()
+arcadeutils/filebytes.py	25	property	FileBytes.handle	@property (self) -> BinaryIO
+arcadeutils/filebytes.py	28	function	FileBytes.search	(self, search: Union[bytes, 'FileBytes'], *, start: Optional[int]=None, end: Optional[int]=None) -> Optional[int]
+arcadeutils/filebytes.py	28	option	FileBytes.search.end	default None
+arcadeutils/filebytes.py	28	option	FileBytes.search.start	default None
+arcadeutils/filebytes.py	61	function	FileBytes.search.addchunk	() -> bool
+arcadeutils/filebytes.py	106	function	FileBytes.__len__	(self) -> int
+arcadeutils/filebytes.py	108	error	FileBytes.__len__	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	111	function	FileBytes.__add__	(self, other: object) -> 'FileBytes'
+arcadeutils/filebytes.py	113	error	FileBytes.__add__	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	121	error	FileBytes.__add__	raise NotImplementedError('Not implemented!')
+arcadeutils/filebytes.py	124	function	FileBytes.clone	(self) -> 'FileBytes'
+arcadeutils/filebytes.py	141	function	FileBytes.append	(self, data: Union[bytes, 'FileBytes']) -> None
+arcadeutils/filebytes.py	143	error	FileBytes.append	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	158	function	FileBytes.truncate	(self, size: int) -> None
+arcadeutils/filebytes.py	160	error	FileBytes.truncate	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	164	error	FileBytes.truncate	raise NotImplementedError('Not implemented!')
+arcadeutils/filebytes.py	177	side effect	FileBytes.truncate	del self.__patches[off]
+arcadeutils/filebytes.py	186	private function	FileBytes.__gather	(self, already: Set['FileBytes'], need: 'FileBytes') -> None
+arcadeutils/filebytes.py	192	private function	FileBytes.__write_changes	(self, handle: BinaryIO) -> None
+arcadeutils/filebytes.py	211	side effect	FileBytes.__write_changes	handle.seek(start)
+arcadeutils/filebytes.py	212	side effect	FileBytes.__write_changes	handle.write(data)
+arcadeutils/filebytes.py	218	error	FileBytes.__write_changes	raise Exception('Logic error, failed to write some data!')
+arcadeutils/filebytes.py	220	function	FileBytes.write_changes	(self, new_file: Optional[BinaryIO]=None) -> None
+arcadeutils/filebytes.py	220	option	FileBytes.write_changes.new_file	default None
+arcadeutils/filebytes.py	222	error	FileBytes.write_changes	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	226	side effect	FileBytes.write_changes	self.__handle.seek(0)
+arcadeutils/filebytes.py	227	side effect	FileBytes.write_changes	new_file.seek(0)
+arcadeutils/filebytes.py	228	side effect	FileBytes.write_changes	shutil.copyfileobj(self.__handle, new_file)
+arcadeutils/filebytes.py	232	side effect	FileBytes.write_changes	new_file.truncate(self.__filelength)
+arcadeutils/filebytes.py	236	side effect	FileBytes.write_changes	new_file.flush()
+arcadeutils/filebytes.py	240	side effect	FileBytes.write_changes	self.__handle.truncate(self.__filelength)
+arcadeutils/filebytes.py	243	error	FileBytes.write_changes	raise Exception('Logic error, somehow resized file bigger than it started?')
+arcadeutils/filebytes.py	249	side effect	FileBytes.write_changes	self.__handle.flush()
+arcadeutils/filebytes.py	280	private function	FileBytes.__slice	(self, key: slice) -> Tuple[int, int, int]
+arcadeutils/filebytes.py	304	error	FileBytes.__slice	raise Exception('Logic error!')
+arcadeutils/filebytes.py	313	overload	FileBytes.__getitem__	 (self, key: int) -> int
+arcadeutils/filebytes.py	317	overload	FileBytes.__getitem__	 (self, key: slice) -> bytes
+arcadeutils/filebytes.py	320	function	FileBytes.__getitem__	(self, key: Union[int, slice]) -> Union[int, bytes]
+arcadeutils/filebytes.py	322	error	FileBytes.__getitem__	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	330	error	FileBytes.__getitem__	raise IndexError('FileBytes index out of range')
+arcadeutils/filebytes.py	337	error	FileBytes.__getitem__	raise Exception('Logic error, should never fall through to loading file bytes in area enlarged by patches!')
+arcadeutils/filebytes.py	338	side effect	FileBytes.__getitem__	self.__handle.seek(key)
+arcadeutils/filebytes.py	339	side effect	FileBytes.__getitem__	self.__handle.read(1)
+arcadeutils/filebytes.py	400	side effect	FileBytes.__getitem__	self.__handle.seek(start)
+arcadeutils/filebytes.py	401	side effect	FileBytes.__getitem__	self.__handle.read(stop - start)
+arcadeutils/filebytes.py	405	side effect	FileBytes.__getitem__	self.__handle.seek(start)
+arcadeutils/filebytes.py	406	side effect	FileBytes.__getitem__	self.__handle.read(stop - start)
+arcadeutils/filebytes.py	425	side effect	FileBytes.__getitem__	self.__handle.seek(stop)
+arcadeutils/filebytes.py	426	side effect	FileBytes.__getitem__	self.__handle.read(start - stop)
+arcadeutils/filebytes.py	429	side effect	FileBytes.__getitem__	self.__handle.seek(stop)
+arcadeutils/filebytes.py	430	side effect	FileBytes.__getitem__	self.__handle.read(start - stop)
+arcadeutils/filebytes.py	452	error	FileBytes.__getitem__	raise Exception('Logic error, should never fall through to loading file bytes in area enlarged by patches!')
+arcadeutils/filebytes.py	453	side effect	FileBytes.__getitem__	self.__handle.seek(off)
+arcadeutils/filebytes.py	454	side effect	FileBytes.__getitem__	self.__handle.read(1)
+arcadeutils/filebytes.py	458	error	FileBytes.__getitem__	raise NotImplementedError('Not implemented!')
+arcadeutils/filebytes.py	461	overload	FileBytes.__setitem__	 (self, key: int, val: int) -> None
+arcadeutils/filebytes.py	465	overload	FileBytes.__setitem__	 (self, key: slice, val: bytes) -> None
+arcadeutils/filebytes.py	468	function	FileBytes.__setitem__	(self, key: Union[int, slice], val: Union[int, bytes]) -> None
+arcadeutils/filebytes.py	470	error	FileBytes.__setitem__	raise Exception('Another FileBytes instance representing the same file was written back!')
+arcadeutils/filebytes.py	474	error	FileBytes.__setitem__	raise NotImplementedError('Not implemented!')
+arcadeutils/filebytes.py	480	error	FileBytes.__setitem__	raise IndexError('FileBytes index out of range')
+arcadeutils/filebytes.py	489	error	FileBytes.__setitem__	raise NotImplementedError('Not implemented!')
+arcadeutils/filebytes.py	497	error	FileBytes.__setitem__	raise NotImplementedError('Cannot resize FileBuffer!')
+arcadeutils/filebytes.py	500	error	FileBytes.__setitem__	raise NotImplementedError('Cannot resize FileBuffer!')
+arcadeutils/filebytes.py	503	error	FileBytes.__setitem__	raise NotImplementedError('Cannot resize FileBuffer!')
+arcadeutils/filebytes.py	510	error	FileBytes.__setitem__	raise NotImplementedError('Cannot resize FileBuffer!')
+arcadeutils/filebytes.py	513	error	FileBytes.__setitem__	raise NotImplementedError('Cannot resize FileBuffer!')
+arcadeutils/filebytes.py	523	error	FileBytes.__setitem__	raise NotImplementedError('Not implemented!')

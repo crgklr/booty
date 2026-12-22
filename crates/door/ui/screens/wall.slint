@@ -1,0 +1,213 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Look, Stage, Kind } from "../stage.slint";
+import { Words, Down, Poster, Side } from "../parts/words.slint";
+import { Block, Button, Booty, Heart } from "../parts/block.slint";
+import { Gameplay } from "../parts/gameplay.slint";
+
+export struct Cover {
+    game: int,
+    title: string,
+    field: color,
+    text-color: color,
+    picture: image,
+    // 1 face up, 0 edge on, -1 face down.
+    turned: float,
+}
+export struct RailBlock { label: string, count: int }
+
+// Shared by the wall and by favorites, which is one of its filters.
+export global WallView {
+    in property <[Cover]> covers;
+    in property <[RailBlock]> rail;
+    in property <int> chosen;
+    callback home;
+    callback open(int, length, length, length, length);
+    callback filter(int);
+}
+
+export struct Spine {
+    game: int,
+    first: string,
+    second: string,
+    field: color,
+    text-color: color,
+    picture: image,
+}
+
+export global FavoritesView {
+    in property <[Spine]> spines;
+    // With one favorite, it stands open.
+    in property <Look> look;
+    in property <image> still;
+    in property <image> cover;
+    in property <string> main;
+    in property <string> facts;
+    callback open(int);
+    callback more;
+    callback play;
+}
+
+component Rail inherits Rectangle {
+    width: 280px;
+    height: 800px;
+    background: Theme.ink;
+    Booty { x: 0px; y: 0px; width: 280px; height: 240px; logo: 160px; tapped => { WallView.home(); } }
+    for item[n] in WallView.rail: Block {
+        y: 240px + round(560 * n / WallView.rail.length) * 1px;
+        height: 240px + round(560 * (n + 1) / WallView.rail.length) * 1px - self.y;
+        fill: n == WallView.chosen ? Theme.white : Theme.char(0.10 + 0.06 * mod(n, 2));
+        text-color: n == WallView.chosen ? Theme.ink : Theme.white;
+        tapped => { WallView.filter(n); }
+        Words { x: Theme.margin; y: parent.height / 2 - 18px * Theme.cap; text: item.label; face: Face.label; size: 36px; color: parent.now-color; }
+        Words {
+            x: 256px;
+            y: parent.height / 2 - 18px * Theme.cap;
+            text: item.count;
+            face: Face.label;
+            size: 36px;
+            side: Side.right;
+            color: parent.now-color;
+        }
+    }
+}
+
+export component Wall inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.wall);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    background: Theme.ink.with-alpha(1 - root.away);
+    TouchArea { }
+    for cover[n] in WallView.covers: Rectangle {
+        property <length> top: round(floor(n / 5) * 800 / 3) * 1px;
+        // Dealt from the right, each a little behind the one before.
+        property <float> late: min(1, root.away * (1 + n * 0.06));
+        x: mod(n, 5) * 200px + 1280px * self.late;
+        y: self.top;
+        width: 200px;
+        height: round((floor(n / 5) + 1) * 800 / 3) * 1px - self.top;
+        touch := Block {
+            x: 100px * (1 - abs(cover.turned));
+            width: 200px * abs(cover.turned);
+            fill: cover.field;
+            text-color: cover.text-color;
+            enabled: cover.turned > 0;
+            tapped => { WallView.open(cover.game, parent.x, parent.y, parent.width, parent.height); }
+            if cover.turned > 0: Image {
+                property <bool> hit: touch.hit;
+                x: self.hit ? 8px : 0px;
+                y: self.hit ? 8px : 0px;
+                width: parent.width - 2 * self.x;
+                height: parent.height - 2 * self.y;
+                source: cover.picture;
+                image-fit: ImageFit.cover;
+            }
+            if cover.turned > 0 && cover.picture.width == 0: Rectangle {
+                clip: true;
+                for line[i] in Ink.name-lines(cover.title): Words {
+                    x: 16px;
+                    y: 24px + i * 44px;
+                    text: line;
+                    face: Face.poster;
+                    size: min(48px, 168px / max(0.1, Ink.width(line, Face.poster)));
+                    color: touch.now-color;
+                }
+            }
+        }
+    }
+    Rail { x: 1000px + 280px * root.away; y: 0px; }
+}
+
+export component Favorites inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.favorites);
+    property <int> count: FavoritesView.spines.length;
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+
+    if root.count == 0: Rectangle {
+        x: -1000px * root.away;
+        y: 0px;
+        width: 1000px;
+        height: 800px;
+        background: Theme.pink;
+        Heart { x: 262px; y: 385px; scale: 13.0; color: Theme.peach; full: true; }
+        heading := Poster {
+            x: 524px;
+            y: 212px;
+            lines: [@tr("NO"), @tr("FAVORITES"), @tr("YET")];
+            room: 452px;
+            largest: 130px;
+            color: Theme.white;
+        }
+        Words { x: 524px; y: heading.y + heading.tall + 20px; text: @tr("Tap the heart on a game"); color: Theme.white; }
+        Words { x: 524px; y: heading.y + heading.tall + 58px; text: @tr("and it lives here."); color: Theme.white; }
+    }
+    if root.count == 1: one := Block {
+        property <Look> look: FavoritesView.look;
+        property <length> size: min(93px, 652px / max(0.1, Ink.width(FavoritesView.main, Face.poster)));
+        property <length> top: 600px + (200px - self.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
+        x: -1000px * root.away;
+        y: 0px;
+        width: 1000px;
+        height: 800px;
+        fill: self.look.field;
+        text-color: self.look.text-color;
+        tapped => { FavoritesView.more(); }
+        Gameplay { x: 0px; y: 0px; width: 800px; height: 600px; game: one.look.game; still: FavoritesView.still; }
+        Image { x: 800px; y: 0px; width: 200px; height: 600px; source: FavoritesView.cover; image-fit: cover; }
+        Words { x: Theme.margin; y: one.top; text: FavoritesView.main; face: Face.poster; size: one.size; color: one.now-color; }
+        Words { x: Theme.margin; y: one.top + one.size * Theme.cap + 24px; text: FavoritesView.facts; color: one.now-color; }
+        Words { x: 676px; y: one.top + one.size * Theme.cap + 24px; text: @tr("More"); side: Side.right; color: one.now-color; }
+        play := Block {
+            x: 700px;
+            y: 600px;
+            width: 300px;
+            height: 200px;
+            fill: one.look.accent;
+            text-color: one.look.accent-text;
+            tapped => { FavoritesView.play(); }
+            property <length> size: 252px / max(0.1, Ink.width(@tr("PLAY"), Face.poster));
+            Words { x: 150px; y: 100px - play.size * Theme.cap / 2; text: @tr("PLAY"); face: Face.poster; size: play.size; side: Side.center; color: play.now-color; }
+        }
+    }
+    if root.count > 1: Rectangle {
+        x: -1000px * root.away;
+        y: 0px;
+        width: 1000px;
+        height: 800px;
+        background: Theme.ink;
+        for spine[n] in FavoritesView.spines: spot := Block {
+            property <bool> two: spine.second != "";
+            property <length> size: min(84px, (self.width - 48px) / (self.two ? 2.1 : 1) / Theme.cap,
+                352px / max(0.1, Ink.width(spine.first, Face.poster)), 352px / max(0.1, Ink.width(spine.second, Face.poster)));
+            property <length> tall: self.size * Theme.cap;
+            property <length> middle: self.width / 2;
+            x: round(1000 * n / root.count) * 1px;
+            width: round(1000 * (n + 1) / root.count) * 1px - self.x;
+            height: 800px;
+            fill: spine.field;
+            text-color: spine.text-color;
+            tapped => { FavoritesView.open(spine.game); }
+            Down {
+                x: spot.middle + (spot.two ? 10px + spot.tall : spot.tall / 2);
+                y: Theme.margin;
+                text: spine.first;
+                face: Face.poster;
+                size: spot.size;
+                color: spot.now-color;
+            }
+            if spot.two: Down {
+                x: spot.middle - 10px;
+                y: Theme.margin;
+                text: spine.second;
+                face: Face.poster;
+                size: spot.size;
+                color: spot.now-color;
+            }
+            Image { x: 0px; y: 400px; width: spot.width; height: 400px; source: spine.picture; image-fit: cover; }
+        }
+    }
+    Rail { x: 1000px + 280px * root.away; y: 0px; }
+}

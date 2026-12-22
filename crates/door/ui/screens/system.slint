@@ -1,0 +1,119 @@
+import { Theme, Ink, Face } from "../theme.slint";
+import { Look, Stage, Kind } from "../stage.slint";
+import { Words, Named, Side } from "../parts/words.slint";
+import { Block, Button, Booty } from "../parts/block.slint";
+import { Gameplay } from "../parts/gameplay.slint";
+
+export struct Pick {
+    game: int,
+    foot: image,
+    still: image,
+}
+
+export global SystemView {
+    in property <string> name;
+    in property <color> fill;
+    in property <color> text-color;
+    in property <color> accent;
+    in property <color> accent-text;
+    in property <image> painting;
+    in property <string> years;
+    in property <[string]> about;
+    in property <int> games;
+    // A few of its games, standing in a row. One of them is open and playing.
+    in property <[Pick]> picks;
+    in property <int> open;
+    in property <length> closed-width;
+    callback home;
+    callback pick(int);
+    callback all;
+}
+
+export component System inherits Rectangle {
+    property <float> away: Stage.away-of(Kind.system);
+    property <length> row-y: 600px + 200px * min(1, root.away * 1.3);
+    width: 1280px;
+    height: 800px;
+    clip: true;
+    TouchArea { }
+    Image { x: -900px * root.away; y: 0px; width: 900px; height: 600px; source: SystemView.painting; }
+    Rectangle {
+        x: 900px + 380px * root.away;
+        y: 0px;
+        width: 380px;
+        height: 600px;
+        background: SystemView.fill;
+        name := Named { x: Theme.margin; y: 32px; text: SystemView.name; room: 332px; color: SystemView.text-color; }
+        Words { x: Theme.margin; y: name.y + name.tall + 20px; text: SystemView.years; color: SystemView.text-color; }
+        for line[n] in SystemView.about: Words {
+            x: Theme.margin;
+            y: 568px - 24px * Theme.cap - (SystemView.about.length - 1 - n) * 32px;
+            size: 24px;
+            text: line;
+            color: SystemView.text-color;
+        }
+    }
+    Button {
+        x: 0px;
+        y: root.row-y;
+        width: 200px;
+        height: 200px;
+        text: @tr("Home");
+        fill: Theme.ink;
+        tapped => { SystemView.home(); }
+    }
+    Rectangle {
+        x: 200px;
+        y: root.row-y;
+        width: 700px;
+        height: 200px;
+        clip: true;
+        background: SystemView.fill;
+        for pick[n] in SystemView.picks: spot := Block {
+            property <bool> open: n == SystemView.open;
+            x: n * SystemView.closed-width + (n > SystemView.open ? 268px - SystemView.closed-width : 0px);
+            width: self.open ? 268px : SystemView.closed-width;
+            height: 200px;
+            animate x, width { duration: 240ms; easing: ease-out; }
+            fill: SystemView.fill;
+            tapped => { SystemView.pick(pick.game); }
+            Image {
+                x: (parent.width - self.width) / 2;
+                width: max(parent.width, SystemView.closed-width);
+                height: 200px;
+                source: pick.foot;
+                image-fit: cover;
+            }
+            if spot.open: Gameplay { x: 0px; y: 0px; width: 268px; height: 200px; game: pick.game; still: pick.still; }
+            // The picture shows the touch too, because it covers its block.
+            Rectangle { background: Theme.white; opacity: spot.hit ? 0.6 : 0; }
+        }
+    }
+    count := Block {
+        x: 900px;
+        y: root.row-y;
+        width: 380px;
+        height: 200px;
+        fill: SystemView.accent;
+        text-color: SystemView.accent-text;
+        tapped => { SystemView.all(); }
+        Words {
+            x: 190px;
+            y: 41px;
+            text: SystemView.games;
+            face: Face.poster;
+            size: 76px / Theme.cap;
+            side: Side.center;
+            color: count.now-color;
+        }
+        Words {
+            x: 190px;
+            y: 136px;
+            text: @tr("under a large number" => "GAME" | "GAMES" % SystemView.games);
+            face: Face.label;
+            size: 30px;
+            side: Side.center;
+            color: count.now-color;
+        }
+    }
+}
