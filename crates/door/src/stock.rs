@@ -36,7 +36,8 @@ impl Stock {
     fn read(library: &Library) -> Result<Self, OwnerError> {
         let mut games = Vec::new();
         for game in library.games(&Filter::default()) {
-            games.extend(library.page(&game.key)?);
+            // The region only decides which of a game's own settings are listed, and the door does not show those yet.
+            games.extend(library.page(&game.key, booty_proto::Region::default())?);
         }
         let mut stock = Self { systems: library.systems(), games, ..Self::default() };
         stock.favorites = library.favorites().iter().filter_map(|g| stock.find(&g.key)).collect();

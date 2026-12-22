@@ -470,6 +470,9 @@ impl Library {
         options.unlock &= takes.unlock;
         options.free_play &= takes.free_play;
         options.mute_attract &= takes.mute_attract;
+        if !takes.settings {
+            options.settings.clear();
+        }
         Ok(options)
     }
 

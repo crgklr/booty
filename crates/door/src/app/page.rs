@@ -31,7 +31,7 @@ enum Choice {
 }
 
 fn choices(page: &GamePage) -> Vec<Choice> {
-    let takes = page.takes;
+    let takes = &page.takes;
     let all = [
         (takes.unlock, Choice::Unlock),
         (takes.free_play, Choice::FreePlay),
@@ -247,7 +247,7 @@ impl App {
         // A file that does not say what it is for is taken to be for the cabinet it is sent to.
         let own = self.state.as_ref().and_then(|s| s.cabinet.as_ref()).map_or(System::Naomi, |c| c.system);
         // The service refuses a game with an option its file cannot take.
-        let takes = page.takes;
+        let takes = &page.takes;
         let options = Options {
             unlock: page.options.unlock && takes.unlock,
             free_play: page.options.free_play && takes.free_play,
@@ -391,7 +391,7 @@ mod tests {
     fn only_options_the_file_can_take_are_offered() {
         let mut page = crate::stock::tests::game(1, System::Naomi, "Other");
         assert!(choices(&page).is_empty());
-        page.takes = booty_library::Takes { unlock: true, free_play: false, mute_attract: true };
+        page.takes = booty_library::Takes { unlock: true, free_play: false, mute_attract: true, settings: Vec::new() };
         assert_eq!(choices(&page), [Choice::Unlock, Choice::AttractSound]);
     }
 }

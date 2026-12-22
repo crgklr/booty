@@ -634,6 +634,9 @@ fn a_games_own_settings_follow_the_region_and_each_other() {
     assert!(names(&offered(Korea)).contains(&"Voice Type".to_string()));
     let other = library.page(&GameKey::Catalog(4), JAPAN).unwrap().unwrap();
     assert!(other.takes.settings.is_empty(), "its file cannot be given settings");
+    let stale = Options { settings: [("Difficulty".to_string(), "3".to_string())].into(), ..Options::default() };
+    library.set_options(&GameKey::Catalog(4), &stale).unwrap();
+    assert!(library.options(&GameKey::Catalog(4)).unwrap().settings.is_empty(), "the service would refuse them");
 
     let mut options = library.options(&ALPHA).unwrap();
     let chosen = [("Difficulty", "8 (Hard)"), ("Event", "On"), ("Continue", "Off"), ("Timer Speed", "Gone")];
