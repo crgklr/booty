@@ -86,9 +86,16 @@ fn start(record: Record, same_boot: bool) -> (Core<Fake>, Fake) {
 /// The same, and the cabinet has answered a ping and then this.
 fn start_with(record: Record, same_boot: bool, answer: Option<Info>) -> (Core<Fake>, Fake) {
     let (mut core, world) = start(record, same_boot);
-    assert_eq!(core.ping(true), [Do::Look(at(0))]);
-    core.looked(answer.as_ref(), at(0));
+    core.ping(true, at(0));
+    answer_look(&mut core, answer, 0);
     (core, world)
+}
+
+/// The service asks the cabinet what it holds, now and not earlier, and this is the answer.
+fn answer_look(core: &mut Core<Fake>, answer: Option<Info>, now: u64) {
+    let todo = core.tick(at(now));
+    let [Do::Look(number)] = todo[..] else { panic!("{todo:?}") };
+    core.looked(number, answer.as_ref(), at(now));
 }
 
 fn empty() -> (Core<Fake>, Fake) {
@@ -112,18 +119,13 @@ fn load(core: &mut Core<Fake>, title: &str, crc: u32, now: u64) {
     assert_eq!(send(core, title, now), []);
     assert_eq!(core.tick(at(now + 3)), [Do::StartJob(game(title))]);
     core.touching(at(now + 3));
-    assert_eq!(core.finished(Outcome::Loaded { crc }, at(now + 3)), []);
+    core.finished(Outcome::Loaded { crc }, at(now + 3));
 }
 
-fn power_cycle(core: &mut Core<Fake>, answer: Info, now: u64) -> Vec<Do> {
-    for _ in 0..PINGS_TO_BELIEVE {
-        assert_eq!(core.ping(false), []);
-    }
-    for _ in 1..PINGS_TO_BELIEVE {
-        assert_eq!(core.ping(true), []);
-    }
-    assert_eq!(core.ping(true), [Do::Look(at(0))]);
-    core.looked(Some(&answer), at(now))
+fn power_cycle(core: &mut Core<Fake>, answer: Info, now: u64) {
+    (0..PINGS_TO_BELIEVE).for_each(|_| core.ping(false, at(now)));
+    (0..PINGS_TO_BELIEVE).for_each(|_| core.ping(true, at(now)));
+    answer_look(core, Some(answer), now);
 }
 
 fn title(now: &Now) -> &str {
@@ -204,9 +206,7 @@ fn one_send_at_a_time() {
     assert_eq!(core.request(1, Request::SetCabinet { cabinet: cabinet() }, at(4)), refused(Problem::Busy));
     assert_eq!(title(&core.now(at(4))), "a");
     // Pings before the send, or lost in it, say nothing.
-    for _ in 0..9 {
-        assert_eq!(core.ping(false), []);
-    }
+    (0..9).for_each(|_| core.ping(false, at(5)));
     assert_eq!(title(&core.now(at(5))), "a");
 }
 
@@ -224,7 +224,7 @@ fn what_cannot_work_is_refused_and_changes_nothing() {
     assert_eq!(send(&mut core, "b", 5), refused(Problem::FileMissing));
     assert_eq!(core.state(at(5)), before);
     world.0.borrow_mut().problem = None;
-    (0..3).for_each(|_| drop(core.ping(false)));
+    (0..3).for_each(|_| core.ping(false, at(5)));
     assert_eq!(send(&mut core, "b", 5), refused(Problem::CannotReach));
 
     let mut none = Core::new(Fake::default(), Timing::default(), Record::default(), "one", at(0));
@@ -279,8 +279,8 @@ fn a_failure_can_be_dismissed_and_the_truth_is_looked_up() {
         core.tick(at(33));
         core.touching(at(33));
         core.finished(Outcome::Failed { problem: Problem::ConnectionLost, tries: 2 }, at(34));
-        assert_eq!(core.request(1, Request::Cancel, at(35)), [Do::Look(at(0))]);
-        core.looked(Some(&info(crc, CrcStatus::Valid)), at(36));
+        assert_eq!(core.request(1, Request::Cancel, at(35)), []);
+        answer_look(&mut core, Some(info(crc, CrcStatus::Valid)), 36);
         assert_eq!(title(&core.now(at(36))), expected);
     }
 }
@@ -337,7 +337,7 @@ fn alive_no_game_and_nothing_chosen() {
 #[test]
 fn dead_stays_unreachable() {
     let (mut core, _) = start(Record { loaded: loaded("a", true), ..Default::default() }, true);
-    (0..5).for_each(|_| assert_eq!(core.ping(false), []));
+    (0..5).for_each(|_| core.ping(false, at(0)));
     assert_eq!(core.now(at(0)), Now::Unreachable { last: Some(game("a")) });
 }
 
@@ -384,7 +384,7 @@ fn power_on_waits_for_the_next_time_after_a_cancel_or_a_failure() {
     power_cycle(&mut core, info(0, CrcStatus::Invalid), 20);
     core.tick(at(23));
     core.finished(Outcome::Failed { problem: Problem::ConnectionLost, tries: 2 }, at(30));
-    core.ping(true);
+    core.ping(true, at(31));
     assert_eq!(core.tick(at(99)), []);
     power_cycle(&mut core, info(0, CrcStatus::Invalid), 100);
     assert!(matches!(core.now(at(100)), Now::Starting { .. }));
@@ -395,8 +395,8 @@ fn power_on_says_what_is_wrong() {
     let record = Record { power_on: PowerOn::Game { game: game("b") }, ..Default::default() };
     let (mut core, world) = start(record, false);
     world.0.borrow_mut().problem = Some(Problem::FileMissing);
-    core.ping(true);
-    core.looked(Some(&info(0, CrcStatus::Invalid)), at(0));
+    core.ping(true, at(0));
+    answer_look(&mut core, Some(info(0, CrcStatus::Invalid)), 0);
     let expected = Now::Failed { game: game("b"), problem: Problem::FileMissing, failures: 1 };
     assert_eq!(core.now(at(0)), expected);
 }
@@ -421,13 +421,14 @@ fn checking_after_power_on_is_followed_to_its_end() {
     // `alive_already_checking`, `checking_crc_running`, `checking_crc_valid` and `checking_crc_invalid`
     for (end, expected) in [(CrcStatus::Valid, "a"), (CrcStatus::Invalid, "empty"), (CrcStatus::BadMemory, "empty")] {
         let (mut core, _) = start(Record { loaded: loaded("a", true), ..Default::default() }, false);
-        core.ping(true);
-        for _ in 0..3 {
-            assert_eq!(core.looked(Some(&info(7, CrcStatus::Checking)), at(1)), [Do::Look(at(1))]);
-            assert_eq!(core.now(at(1)), Now::Checking { game: game("a") });
+        core.ping(true, at(0));
+        for second in 0..3 {
+            answer_look(&mut core, Some(info(7, CrcStatus::Checking)), second);
+            assert_eq!(core.now(at(second)), Now::Checking { game: game("a") });
+            assert_eq!(core.next_tick(at(second)), at(second + 1));
         }
-        assert_eq!(core.looked(Some(&info(7, end)), at(2)), []);
-        assert_eq!(title(&core.now(at(2))), expected);
+        answer_look(&mut core, Some(info(7, end)), 3);
+        assert_eq!(title(&core.now(at(3))), expected);
     }
 }
 
@@ -437,10 +438,11 @@ fn running_until_three_pings_are_lost() {
     load(&mut core, "a", 9, 0);
     for answered in [true, false, false, true, false, false] {
         // Only pings: no look, no question.
-        assert_eq!(core.ping(answered), []);
+        core.ping(answered, at(5));
+        assert_eq!(core.tick(at(5)), []);
         assert_eq!(title(&core.now(at(5))), "a");
     }
-    core.ping(false);
+    core.ping(false, at(5));
     assert_eq!(core.now(at(5)), Now::Unreachable { last: Some(game("a")) });
 }
 
@@ -453,10 +455,18 @@ fn no_answer_to_questions() {
     // After a power cycle or a broken send it is not. Ask again, ever more rarely.
     for record in [record.clone(), Record { interrupted: true, ..record }] {
         let (mut core, _) = start(record, false);
-        core.ping(true);
-        let waits: Vec<_> = (0..9).flat_map(|_| core.looked(None, at(0))).collect();
-        assert_eq!(waits, [1, 2, 4, 8, 16, 32, 64, 64, 64].map(|wait| Do::Look(at(wait))));
-        assert_eq!(title(&core.now(at(0))), "unreachable");
+        core.request(1, Request::FinishedPlaying, at(0));
+        core.ping(true, at(0));
+        let mut now = 0;
+        for wait in [1, 2, 4, 8, 16, 32, 64, 64, 64] {
+            answer_look(&mut core, None, now);
+            assert_eq!(title(&core.now(at(now))), "unreachable");
+            now += wait;
+            assert_eq!(core.next_tick(at(now - 1)).max(at(now - 1)), at(now), "{wait}");
+        }
+        // Switched off and on again, it is asked at once.
+        power_cycle(&mut core, info(0, CrcStatus::Invalid), now - 60);
+        assert_eq!(core.now(at(now)), Now::Empty);
     }
 }
 
@@ -472,8 +482,8 @@ fn a_new_address_forgets_the_old_cabinet() {
     assert_eq!((core.now(at(5)), world.last().loaded), (Now::Unreachable { last: None }, None));
     // Setting it up is not switching it on.
     core.request(1, Request::SetPowerOn { power_on: PowerOn::LastPlayed }, at(5));
-    assert_eq!(core.ping(true), [Do::Look(at(0))]);
-    core.looked(Some(&info(0, CrcStatus::Invalid)), at(6));
+    core.ping(true, at(6));
+    answer_look(&mut core, Some(info(0, CrcStatus::Invalid)), 6);
     assert_eq!(core.now(at(6)), Now::Empty);
 }
 
@@ -511,6 +521,24 @@ fn one_search_answers_everyone_and_spares_the_running_game() {
     assert_eq!(core.request(2, Request::Find, at(0)), []);
     let found = Event::Found { addresses: vec!["10.77.0.2".into()] };
     assert_eq!(core.found(&["10.77.0.2".into()]), [Do::Tell(1, found.clone()), Do::Tell(2, found)]);
-    (0..3).for_each(|_| drop(core.ping(false)));
+    (0..3).for_each(|_| core.ping(false, at(5)));
     assert_eq!(core.request(1, Request::Find, at(0)), [Do::Find(None)]);
+}
+
+#[test]
+fn questions_never_get_in_the_way_of_a_send() {
+    let (mut core, _) = start(Record { loaded: loaded("old", true), ..Default::default() }, false);
+    core.ping(true, at(0));
+    let [Do::Look(first)] = core.tick(at(0))[..] else { panic!() };
+    // Sent while the cabinet has not said yet what it holds.
+    assert_eq!(send(&mut core, "a", 0), []);
+    core.looked(first, Some(&info(7, CrcStatus::Valid)), at(1));
+    assert_eq!(core.tick(at(2)), []);
+    core.request(1, Request::Cancel, at(2));
+    assert_eq!(title(&core.now(at(2))), "unreachable");
+    answer_look(&mut core, Some(info(7, CrcStatus::Valid)), 2);
+    assert_eq!(title(&core.now(at(2))), "old");
+    // An answer that comes twice, or late, is not used.
+    core.looked(first, Some(&info(0, CrcStatus::Invalid)), at(3));
+    assert_eq!(title(&core.now(at(3))), "old");
 }

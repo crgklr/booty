@@ -31,8 +31,8 @@ pub trait World {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Do {
     Tell(Client, Event),
-    /// Ask the cabinet what it holds, after waiting this long.
-    Look(Duration),
+    /// Ask the cabinet what it holds, and give the answer this number.
+    Look(u64),
     StartJob(Game),
     CancelJob,
     /// Search the cabinet network, but leave this address alone.
@@ -81,8 +81,13 @@ pub struct Core<W> {
     pings_against: u32,
     /// The cabinet may have been switched on since Booty last knew what it held.
     came_on: bool,
-    /// A question to the cabinet is under way.
-    looking: bool,
+    /// The record was true for as long as the cabinet has been on.
+    record_holds: bool,
+    /// When to ask the cabinet what it holds.
+    look_at: Option<Duration>,
+    /// The question under way. Answers to older ones no longer matter.
+    looking: Option<u64>,
+    looks: u64,
     failed_looks: u32,
     memory: Option<u64>,
     /// When the players are assumed to be gone.
@@ -124,7 +129,10 @@ impl<W: World> Core<W> {
             up: None,
             pings_against: 0,
             came_on,
-            looking: false,
+            record_holds: !came_on,
+            look_at: None,
+            looking: None,
+            looks: 0,
             failed_looks: 0,
             memory: None,
             in_use_until,
@@ -186,13 +194,10 @@ impl<W: World> Core<W> {
 
     /// When [`Core::tick`] has something to do next.
     pub fn next_tick(&self, now: Duration) -> Duration {
-        match self.phase {
-            Phase::Starting { until, .. } => until,
-            _ => match self.in_use_until {
-                Some(until) if until > now => until.min(self.in_use_saved + self.timing.save_in_use_every),
-                _ => now + Duration::from_secs(60),
-            },
-        }
+        let start = if let Phase::Starting { until, .. } = self.phase { Some(until) } else { None };
+        let look = self.look_at.filter(|_| self.may_look());
+        let in_use = self.in_use_until.map(|until| until.min(self.in_use_saved + self.timing.save_in_use_every));
+        [start, look, in_use].into_iter().flatten().min().unwrap_or(now + Duration::from_secs(60))
     }
 
     fn in_use_left(&self, now: Duration) -> Duration {
@@ -261,8 +266,7 @@ impl<W: World> Core<W> {
             self.phase = Phase::Unreachable;
             self.up = None;
             self.pings_against = 0;
-            self.looking = false;
-            self.failed_looks = 0;
+            self.forget_looks();
             self.memory = None;
             self.in_use_until = None;
             self.failures = None;
@@ -340,82 +344,94 @@ impl<W: World> Core<W> {
 
     fn cancel(&mut self, now: Duration) -> Result<Vec<Do>, Problem> {
         match self.phase {
-            Phase::Starting { .. } => Ok(self.settle()),
+            Phase::Starting { .. } => {
+                self.settle(now);
+                Ok(vec![])
+            }
             // The job says when it has stopped, and what is left on the cabinet.
             Phase::Working { .. } => Ok(vec![Do::CancelJob]),
             // Take the failure off the screen.
             Phase::Failed { .. } => {
                 self.set_resume(None, now);
-                Ok(self.settle())
+                self.settle(now);
+                Ok(vec![])
             }
             _ => Err(other("there is nothing to cancel")),
         }
     }
 
     /// Nothing is being sent, so go back to what is on the cabinet.
-    fn settle(&mut self) -> Vec<Do> {
-        self.phase = match &self.record.loaded {
-            _ if self.up != Some(true) => Phase::Unreachable,
+    fn settle(&mut self, now: Duration) {
+        if self.record.interrupted && self.looking.is_none() {
             // A send stopped at an unknown point. Only the cabinet can say what it still holds.
-            Some(_) if self.record.interrupted => {
-                self.phase = Phase::Unreachable;
-                return self.look(Duration::ZERO);
-            }
+            self.look_at = Some(now);
+        }
+        let is_unsure = self.look_at.is_some() || self.looking.is_some();
+        self.phase = match &self.record.loaded {
+            _ if self.up != Some(true) || is_unsure => Phase::Unreachable,
             Some(_) => Phase::Loaded,
             None => Phase::Empty,
         };
-        vec![]
     }
 
-    fn look(&mut self, after: Duration) -> Vec<Do> {
-        if self.looking {
-            return vec![];
-        }
-        self.looking = true;
-        vec![Do::Look(after)]
+    /// Questions wait while something is being sent, and while a failure is on the screen.
+    fn may_look(&self) -> bool {
+        self.up == Some(true)
+            && match self.phase {
+                Phase::Starting { .. } | Phase::Working { .. } => false,
+                Phase::Failed { .. } => self.came_on,
+                _ => true,
+            }
     }
 
-    pub fn ping(&mut self, answered: bool) -> Vec<Do> {
+    fn forget_looks(&mut self) {
+        (self.look_at, self.looking, self.failed_looks) = (None, None, 0);
+    }
+
+    pub fn ping(&mut self, answered: bool, now: Duration) {
         if self.is_working() {
-            return vec![];
+            return;
         }
         if self.up == Some(answered) {
             self.pings_against = 0;
-            return vec![];
+            return;
         }
         self.pings_against += 1;
         // The very first answer is believed at once. After that, one lost ping means nothing.
         if self.up.is_some() && self.pings_against < PINGS_TO_BELIEVE {
-            return vec![];
+            return;
         }
         self.up = Some(answered);
         self.pings_against = 0;
+        self.forget_looks();
         if answered {
-            self.failed_looks = 0;
-            return self.look(Duration::ZERO);
+            self.look_at = Some(now);
+            return;
         }
         log::info!("the cabinet stopped answering");
         self.came_on = true;
+        self.record_holds = false;
         if !matches!(self.phase, Phase::Failed { .. } | Phase::Starting { .. }) {
             self.phase = Phase::Unreachable;
         }
-        vec![]
     }
 
     /// The cabinet's answer to [`Do::Look`], or `None` when it gave none.
-    pub fn looked(&mut self, info: Option<&Info>, now: Duration) -> Vec<Do> {
-        self.looking = false;
-        if self.up != Some(true) {
-            return vec![];
+    pub fn looked(&mut self, number: u64, info: Option<&Info>, now: Duration) {
+        if self.looking != Some(number) {
+            return;
         }
+        self.looking = None;
         if let Some(info) = info {
             self.memory = Some(info.available_game_memory);
         }
-        let failed = matches!(self.phase, Phase::Failed { .. });
-        if matches!(self.phase, Phase::Starting { .. } | Phase::Working { .. }) || failed && !self.came_on {
-            return vec![];
+        if !self.may_look() {
+            // What it says may be out of date by the time it matters.
+            self.look_at = Some(now);
+            return;
         }
-        let Some(info) = info else { return self.no_answer() };
+        let Some(info) = info else { return self.no_answer(now) };
+        self.failed_looks = 0;
 
         let held = self.record.loaded.as_ref().filter(|held| held.crc == info.current_game_crc && held.crc != 0);
         let chosen = self.chosen();
@@ -432,16 +448,18 @@ impl<W: World> Core<W> {
             match info.game_crc_status {
                 CrcStatus::Valid | CrcStatus::Disabled => {
                     self.came_on = false;
+                    self.record_holds = true;
                     self.phase = Phase::Loaded;
                     if self.record.interrupted {
                         self.record.interrupted = false;
                         self.save(now);
                     }
-                    return vec![];
+                    return;
                 }
                 CrcStatus::Checking => {
                     self.phase = Phase::Rechecking;
-                    return self.look(self.timing.check_every);
+                    self.look_at = Some(now + self.timing.check_every);
+                    return;
                 }
                 CrcStatus::Invalid | CrcStatus::BadMemory => {}
             }
@@ -464,7 +482,6 @@ impl<W: World> Core<W> {
                 }
             }
         }
-        vec![]
     }
 
     /// What to load on a cabinet that has just been switched on, and whether someone asked for it.
@@ -480,19 +497,18 @@ impl<W: World> Core<W> {
     }
 
     /// The cabinet answers pings but not questions. It may be starting, or busy with a game.
-    fn no_answer(&mut self) -> Vec<Do> {
-        if !self.came_on && self.recorded().is_some() {
+    fn no_answer(&mut self, now: Duration) {
+        if self.record_holds && self.recorded().is_some() {
             // Only this service restarted. The game it left there is still running.
             self.phase = Phase::Loaded;
-            return vec![];
+            return;
         }
         if !matches!(self.phase, Phase::Failed { .. }) {
             self.phase = Phase::Unreachable;
         }
         // Less and less often, because a running game may be what keeps it from answering.
-        let wait = Duration::from_secs(1 << self.failed_looks.min(6));
+        self.look_at = Some(now + Duration::from_secs(1 << self.failed_looks.min(6)));
         self.failed_looks += 1;
-        self.look(wait)
     }
 
     pub fn tick(&mut self, now: Duration) -> Vec<Do> {
@@ -502,6 +518,11 @@ impl<W: World> Core<W> {
         }
         if self.in_use_until.is_some() && now >= self.in_use_saved + self.timing.save_in_use_every {
             self.save(now);
+        }
+        if self.look_at.is_some_and(|at| at <= now) && self.may_look() {
+            self.looks += 1;
+            (self.look_at, self.looking) = (None, Some(self.looks));
+            return vec![Do::Look(self.looks)];
         }
         match &self.phase {
             Phase::Starting { game, by_request, until } if *until <= now => {
@@ -533,18 +554,21 @@ impl<W: World> Core<W> {
         }
     }
 
-    pub fn finished(&mut self, outcome: Outcome, now: Duration) -> Vec<Do> {
+    pub fn finished(&mut self, outcome: Outcome, now: Duration) {
         let Phase::Working { game, by_request, .. } = &self.phase else {
             log::error!("a job finished that was not running");
-            return vec![];
+            return;
         };
         let (game, by_request) = (game.clone(), *by_request);
         // The job just spoke to the cabinet or failed to, and knows better than pings from before it.
         self.pings_against = 0;
+        // Whatever came of it, switching the cabinet on has been dealt with.
+        self.came_on = false;
         match outcome {
             Outcome::Loaded { crc } => {
                 self.up = Some(true);
-                self.came_on = false;
+                self.record_holds = true;
+                self.forget_looks();
                 self.phase = Phase::Loaded;
                 self.failures = None;
                 self.in_use_until = Some(now + self.timing.in_use);
@@ -553,7 +577,6 @@ impl<W: World> Core<W> {
                 self.record.last_played = Some(game.clone());
                 self.record.loaded = Some(Loaded { game, crc, by_request, in_use_left: 0 });
                 self.save(now);
-                vec![]
             }
             Outcome::Canceled { touched } => {
                 if touched {
@@ -562,14 +585,13 @@ impl<W: World> Core<W> {
                     self.in_use_until = None;
                     self.save(now);
                 }
-                self.settle()
+                self.settle(now);
             }
             Outcome::Failed { problem, tries } => {
                 if problem == Problem::NeedsPowerCycle {
                     self.set_resume(Some(game.clone()), now);
                 }
                 self.fail(game, problem, tries);
-                vec![]
             }
         }
     }

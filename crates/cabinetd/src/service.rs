@@ -28,7 +28,8 @@ enum News {
     Asked(Asked),
     /// From the cabinet at this address.
     Ping(String, bool),
-    Looked(String, Option<Info>),
+    /// The answer to the look with this number.
+    Looked(u64, Option<Info>),
     Job(JobEvent),
     Found(Vec<String>),
     Stop,
@@ -162,13 +163,20 @@ impl Engine {
     /// Returns what to do about it, and whom to tell once that is under way.
     fn hear(&mut self, news: News) -> (Vec<Do>, Option<std::sync::mpsc::SyncSender<()>>) {
         let now = self.now();
-        // News about a cabinet that has been replaced since.
-        let is_current = |address: &str| self.core.cabinet().is_some_and(|cabinet| cabinet.address == address);
         let todo = match news {
             News::Asked(asked) => return (self.core.request(asked.client, asked.request, now), Some(asked.handled)),
-            News::Ping(address, answered) if is_current(&address) => self.core.ping(answered),
-            News::Looked(address, info) if is_current(&address) => self.core.looked(info.as_ref(), now),
-            News::Ping(..) | News::Looked(..) | News::Stop => vec![],
+            News::Ping(address, answered) => {
+                // Not from a cabinet that has been replaced since.
+                if self.core.cabinet().is_some_and(|cabinet| cabinet.address == address) {
+                    self.core.ping(answered, now);
+                }
+                vec![]
+            }
+            News::Looked(number, info) => {
+                self.core.looked(number, info.as_ref(), now);
+                vec![]
+            }
+            News::Stop => vec![],
             News::Found(addresses) => self.core.found(&addresses),
             News::Job(JobEvent::Touching(saved)) => {
                 self.core.touching(now);
@@ -184,7 +192,10 @@ impl Engine {
                 self.core.checking();
                 vec![]
             }
-            News::Job(JobEvent::Finished(outcome)) => self.core.finished(outcome, now),
+            News::Job(JobEvent::Finished(outcome)) => {
+                self.core.finished(outcome, now);
+                vec![]
+            }
         };
         (todo, None)
     }
@@ -193,7 +204,7 @@ impl Engine {
         for item in todo {
             match item {
                 Do::Tell(client, event) => self.tell(client, &event),
-                Do::Look(after) => self.look(after),
+                Do::Look(number) => self.look(number),
                 Do::StartJob(game) => self.start_job(game),
                 Do::CancelJob => self.canceled.store(true, Ordering::Relaxed),
                 Do::Find(known) => {
@@ -219,14 +230,13 @@ impl Engine {
         }
     }
 
-    fn look(&self, after: Duration) {
+    fn look(&self, number: u64) {
         let Some(cabinet) = self.core.cabinet().cloned() else { return };
         let (port, news) = (self.config.port, self.news.clone());
         self.spawn("look", move || {
-            thread::sleep(after);
             let info = job::ask(&cabinet, port).inspect_err(|error| log::info!("the cabinet does not answer: {error}"));
             // Fails only when the service has stopped.
-            let _ = news.send(News::Looked(cabinet.address, info.ok()));
+            let _ = news.send(News::Looked(number, info.ok()));
         });
     }
 
