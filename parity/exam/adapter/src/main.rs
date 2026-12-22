@@ -5,6 +5,7 @@
 //!
 //! It only translates. What cannot be asked of the port is answered {"unsupported": why}, never guessed.
 
+mod many;
 mod peer;
 
 use booty_netdimm as port;
@@ -479,6 +480,9 @@ fn split(raw: &[u8]) -> Vec<Value> {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
+    if args[1] == "--many" {
+        return many::run();
+    }
     let longest: Option<f64> = args.iter().position(|a| a == "--tcp").map(|i| args[i + 1].parse().expect("seconds"));
     let file = io::BufReader::new(std::fs::File::open(&args[1]).expect("the questions"));
     let mut out = io::BufWriter::new(io::stdout().lock());

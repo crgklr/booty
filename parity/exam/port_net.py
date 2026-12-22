@@ -77,13 +77,17 @@ def step_reason(q, i, want, got):
     if "unsupported" in got:
         why = refused(s)
         if s.get("log") == "fail":
-            return "undescribed: a log callback cannot fail"
+            return "11: a log callback cannot fail"
         if why == "private call":
-            return "10-like: argument of a private call"
+            return "10: argument of a private call"
         if why == "32 bits" and "err" in want:
             return "10: the original refuses the number"
         if why:
-            return f"undescribed: the original accepts this number ({why})"
+            # Entry 10 names what the original accepts, one by one.
+            kinds = {"message id": "message id cut to 16 bits"} if why == "message id" else {}
+            named = kinds.get(why) or ("value of a status register cut to 24 bits" if s["op"].startswith("pk.write_") else "any number for a checksum" if s["op"].startswith("pk.checksum") else
+                                       "nothing for a negative length" if s["op"].startswith("nd.") and s.get("length", 0) < 0 else None)
+            return f"10: the original accepts it, as described ({named})" if named else f"UNDESCRIBED: the original accepts this number ({why}, {s['op']})"
         return None
     if "err" in want and "err" in got and "cause" in want["err"]:
         same = copy.deepcopy(got)
@@ -94,8 +98,6 @@ def step_reason(q, i, want, got):
         closed = any(["eof"] in p["steps"] for p in q["net"])
         if theirs["type"] == "NetDimmException" and theirs["by"] == "source" and ours.get("type") == "end of data" and closed:
             return "2: closed connection"
-        if theirs["type"] == "BrokenPipeError" and ours.get("msg") == "not connected" and any("connect" in p for p in q["net"]):
-            return "undescribed: other cause inside the error after a failed connection"
     if s["op"] == "nd.state" and any(not v.isascii() for x in q["steps"] for v in x.get("env", {}).values()):
         a, b = dict(want["ok"]), dict(got["ok"])
         if a.pop("timeout") != b.pop("timeout") and a == b:
