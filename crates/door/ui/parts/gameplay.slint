@@ -1,0 +1,29 @@
+import { Theme } from "../theme.slint";
+
+// The clip being played. There is only ever one.
+export global Clip {
+    in property <image> frame;
+    // The game the frame belongs to, or -1.
+    in property <int> game: -1;
+}
+
+// Gameplay at its true 4:3: the clip when it is running, its picture until then, the game's color with neither.
+// Nothing is ever drawn over it.
+export component Gameplay inherits Rectangle {
+    in property <int> game: -1;
+    in property <image> still;
+    property <bool> running: Clip.game >= 0 && Clip.game == root.game;
+    clip: true;
+    if !root.running && root.still.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.still;
+        image-fit: fill;
+    }
+    if root.running: Image {
+        width: 100%;
+        height: 100%;
+        source: Clip.frame;
+        image-fit: contain;
+    }
+}

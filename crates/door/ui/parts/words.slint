@@ -1,0 +1,48 @@
+import { Theme, Ink, Face } from "../theme.slint";
+
+export enum Side { left, center, right }
+
+// One line of lettering placed by its ink: `x` is where the ink starts, ends or is centered,
+// and `y` is the top of the capitals.
+export component Words {
+    in property <string> text;
+    in property <Face> face: Face.body;
+    in property <length> size: Theme.body-size;
+    in property <color> color: Theme.ink;
+    in property <Side> side: Side.left;
+    width: 0px;
+    height: 0px;
+    Text {
+        property <float> ink-left: Ink.left(root.text, root.face);
+        x: -root.size * (root.side == Side.left ? self.ink-left
+            : self.ink-left + Ink.width(root.text, root.face) * (root.side == Side.right ? 1 : 0.5));
+        y: -root.size * Theme.above-cap;
+        text: root.text;
+        color: root.color;
+        font-family: Theme.family(root.face);
+        font-size: root.size;
+        font-weight: 400;
+        wrap: no-wrap;
+    }
+}
+
+// The same, reading from top to bottom. `x` is the top of the capitals, on the right; `y` is where the ink
+// starts, or ends with `side: right`.
+export component Down {
+    in property <string> text;
+    in property <Face> face: Face.body;
+    in property <length> size: Theme.body-size;
+    in property <color> color: Theme.ink;
+    in property <Side> side: Side.left;
+    width: 0px;
+    height: 0px;
+    Words {
+        transform-rotation: 90deg;
+        transform-origin: { x: 0px, y: 0px };
+        text: root.text;
+        face: root.face;
+        size: root.size;
+        color: root.color;
+        side: root.side;
+    }
+}

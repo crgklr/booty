@@ -1,0 +1,83 @@
+//! Gameplay clips: silent, looping, one at a time.
+//!
+//! [`Player`] is the whole interface. Behind it, decoding is done by the Pi's video hardware when GStreamer
+//! offers it and by the processor when not, and the pictures reach the screen as graphics textures when the
+//! screen's own graphics context can be shared, or as pixels when it cannot. The rest of the door never knows
+//! which. All of the work happens on GStreamer's threads and one worker of ours.
+//!
+//! `BOOTY_VIDEO` turns parts of it off, to compare: `software` never uses the video hardware, `pixels` never
+//! shares textures, and `none` plays nothing.
+
+mod pipeline;
+mod texture;
+
+use pipeline::{Order, Worker};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, mpsc},
+};
+pub use texture::Shared;
+
+/// What to play and how large it will be shown, in pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Playlist {
+    /// Played in order, then again from the first. One clip loops without a seam.
+    pub clips: Vec<PathBuf>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// A frame waiting to be drawn.
+enum Waiting {
+    Pixels(slint::SharedPixelBuffer<slint::Rgba8Pixel>),
+    Texture(texture::Frame),
+}
+
+/// The newest frame and the clip it came from. Older ones are dropped, never queued.
+type Slot = Arc<Mutex<Option<(PathBuf, Waiting)>>>;
+
+pub struct Player {
+    orders: mpsc::Sender<Order>,
+    slot: Slot,
+    /// Keeps the texture on screen alive until the next one replaces it.
+    shown: Option<texture::Frame>,
+}
+
+impl Player {
+    /// `new_frame` is called on a video thread whenever [`Player::take`] has something new.
+    /// `shared` is the screen's graphics context, when it can be shared.
+    pub fn new(shared: Option<Shared>, new_frame: impl Fn() + Send + Sync + 'static) -> anyhow::Result<Self> {
+        gstreamer::init()?;
+        let slot = Slot::default();
+        let orders = Worker::start(shared, slot.clone(), Arc::new(new_frame))?;
+        Ok(Self { orders, slot, shown: None })
+    }
+
+    pub fn play(&self, playlist: Playlist) {
+        self.order(Order::Play(playlist));
+    }
+
+    pub fn stop(&self) {
+        self.order(Order::Stop);
+    }
+
+    fn order(&self, order: Order) {
+        // The worker only goes away with the player, so there is no one left to tell.
+        let _ = self.orders.send(order);
+    }
+
+    /// The newest frame, if there is one that has not been taken. Call it while the screen's graphics context
+    /// is current, which is the case just before drawing.
+    pub fn take(&mut self) -> Option<(PathBuf, slint::Image)> {
+        let (clip, waiting) = self.slot.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+        let image = match waiting {
+            Waiting::Pixels(pixels) => slint::Image::from_rgba8_premultiplied(pixels),
+            Waiting::Texture(frame) => {
+                let image = frame.image()?;
+                self.shown = Some(frame);
+                image
+            }
+        };
+        Some((clip, image))
+    }
+}

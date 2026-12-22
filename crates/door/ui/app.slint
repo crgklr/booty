@@ -1,0 +1,119 @@
+import { Theme, Ink, Face } from "theme.slint";
+import { Words } from "parts/words.slint";
+import { Clip } from "parts/gameplay.slint";
+import { Splash } from "screens/splash.slint";
+import { Home, SystemFace, SystemPlace, CabinetStrip, CabinetNote } from "screens/home.slint";
+import { Shelf, BookFace, BookPlace, Lit } from "screens/shelf.slint";
+
+export { Ink, Face, Clip, SystemFace, SystemPlace, CabinetStrip, CabinetNote, BookFace, BookPlace, Lit }
+
+// Calls back once for every frame drawn while something is moving, and not at all when nothing is.
+export global Motion {
+    in property <bool> running;
+    callback frame();
+}
+
+export struct SplashMoment {
+    art: image,
+    b-scale: float,
+    bite-scale: float,
+    bite-opacity: float,
+    line-opacity: float,
+}
+
+export component Door inherits Window {
+    title: "Booty";
+    width: 1280px;
+    height: 800px;
+    background: Theme.ink;
+
+    in property <bool> splash-shown: true;
+    in property <SplashMoment> splash;
+    callback skip-splash;
+
+    in property <bool> home-shown;
+    in property <[SystemFace]> systems;
+    in property <[SystemPlace]> system-places;
+    in property <length> closed-width;
+    in property <int> pulled;
+    in property <int> games;
+    in property <int> favorites;
+    in property <CabinetStrip> strip;
+    in property <int> reel-game;
+    in property <image> reel-still;
+    in property <bool> has-reel;
+    in property <float> home-arriving;
+    callback system-tapped(int);
+    callback all-tapped;
+    callback random-tapped;
+    callback strip-tapped;
+
+    in property <bool> shelf-shown;
+    in property <[BookFace]> faces;
+    in property <[BookPlace]> places;
+    in property <int> lit-book: -1;
+    in property <Lit> lit;
+    // Empty for every game, or a system's name.
+    in property <string> shelf-system;
+    in property <int> shelf-games;
+    in property <length> back-x;
+    in property <bool> shelf-passing;
+    callback shelf-touched(kind: PointerEventKind, x: length, y: length);
+
+    // What the frame counter says. Empty when it is off.
+    in property <string> meter;
+
+    property <duration> now: Motion.running ? animation-tick() : 0ms;
+    changed now => {
+        if (Motion.running) {
+            Motion.frame();
+        }
+    }
+
+    if root.splash-shown: Splash {
+        art: root.splash.art;
+        b-scale: root.splash.b-scale;
+        bite-scale: root.splash.bite-scale;
+        bite-opacity: root.splash.bite-opacity;
+        line-opacity: root.splash.line-opacity;
+        leaving: root.home-shown ? 1 - root.home-arriving : 0;
+        skip => { root.skip-splash(); }
+    }
+    if root.home-shown: Home {
+        systems: root.systems;
+        places: root.system-places;
+        closed-width: root.closed-width;
+        pulled: root.pulled;
+        games: root.games;
+        favorites: root.favorites;
+        strip: root.strip;
+        game: root.reel-game;
+        still: root.reel-still;
+        has-gameplay: root.has-reel;
+        arriving: root.home-arriving;
+        system-tapped(n) => { root.system-tapped(n); }
+        all-tapped => { root.all-tapped(); }
+        random-tapped => { root.random-tapped(); }
+        strip-tapped => { root.strip-tapped(); }
+    }
+    if root.shelf-shown: Shelf {
+        faces: root.faces;
+        places: root.places;
+        lit-book: root.lit-book;
+        lit: root.lit;
+        title: root.shelf-system == ""
+            ? @tr("ALL {n} GAME" | "ALL {n} GAMES" % root.shelf-games)
+            : @tr("{n} {} GAME" | "{n} {} GAMES" % root.shelf-games, root.shelf-system);
+        back-x: root.back-x;
+        passing: root.shelf-passing;
+        touched(kind, x, y) => { root.shelf-touched(kind, x, y); }
+    }
+    if root.meter != "": Rectangle {
+        x: parent.width - self.width;
+        y: 0px;
+        width: 620px;
+        height: 34px;
+        background: Theme.ink;
+        Words { x: 12px; y: 9px; size: 22px; text: root.meter; color: Theme.white; }
+    }
+}
