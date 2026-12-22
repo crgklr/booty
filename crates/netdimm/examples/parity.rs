@@ -1,7 +1,9 @@
 //! The Rust half of `parity/netdimm`: goes through cases that the judge has already run on the original.
 //!
 //! `replay FILE`: each line of FILE holds a case and everything a cabinet did in it. Prints each outcome as a line.
-//! `tcp FILE`: the same operations over real connections, with time running `hurry` times as fast.
+//! `serve FILE`: a pretend cabinet for each line of FILE. Prints their ports, and once its input closes, every byte
+//! that each one received.
+//! `tcp FILE`: the operations over real connections to those, with time running `hurry` times as fast.
 
 use booty_netdimm::*;
 use serde_json::{Value, json};
@@ -28,6 +30,8 @@ struct Record {
     closed: bool,
     events: VecDeque<(f64, String)>,
     send_limit: Option<usize>,
+    /// Takes only half of what is sent at once, as a busy network may.
+    half_sends: bool,
 }
 
 impl Record {
@@ -82,6 +86,7 @@ impl Network for Playback {
             connect: json!([ip, PORT, timeout.map(seconds), result]),
             events: events.map(|e| (e[0].as_f64().unwrap(), e[1].as_str().unwrap().to_owned())).collect(),
             send_limit: script["send_limit"].as_u64().map(|limit| limit as usize),
+            half_sends: flag(script, "half_sends"),
             ..Record::default()
         }));
         self.records.borrow_mut().push(record.clone());
@@ -138,6 +143,7 @@ impl Write for Played {
         if record.send_limit.is_some_and(|limit| record.sent.len() >= limit) {
             return Err(io::ErrorKind::ConnectionReset.into());
         }
+        let data = if record.half_sends && data.len() > 1000 { &data[..data.len() / 2] } else { data };
         record.sent.extend(data);
         record.note("send", data.len());
         Ok(data.len())
@@ -327,7 +333,11 @@ impl Runner {
                 let mut calls = Vec::new();
                 let result = dimm.send(&mut data.as_slice(), data.len() as u64, options, &mut |done, total| {
                     calls.push((done, total));
-                    if op["cancel_at"] == json!(calls.len()) { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+                    if op["cancel_at"] == json!(calls.len()) {
+                        ControlFlow::Break(())
+                    } else {
+                        ControlFlow::Continue(())
+                    }
                 });
                 self.keep_progress(op, calls);
                 result.map(|_| Value::Null)?
@@ -449,18 +459,16 @@ fn run_case<N: Network>(case: &Value, network: N, connections: impl FnOnce() -> 
     let mut dimm = NetDimm::on(network, case["ip"].as_str().unwrap_or("10.0.0.9"), settings);
     if !case["log"].is_null() {
         let log = notes.log.clone();
-        dimm = dimm
-            .with_log(Box::new(move |text, newline| log.lock().unwrap().push(json!([text, newline]))));
+        dimm = dimm.with_log(Box::new(move |text, newline| log.lock().unwrap().push(json!([text, newline]))));
     }
     let verbose = Arc::new(Mutex::new(false));
     let (log, on) = (notes.log.clone(), verbose.clone());
-    let messenger = Messenger::resume(case["send_sequence"].as_u64().unwrap_or(1) as u16).verbose(Box::new(
-        move |line| {
+    let messenger =
+        Messenger::resume(case["send_sequence"].as_u64().unwrap_or(1) as u16).verbose(Box::new(move |line| {
             if *on.lock().unwrap() {
                 log.lock().unwrap().push(json!([line, true]));
             }
-        },
-    ));
+        }));
     let mut runner = Runner { notes, messenger, verbose, gave_up: false };
     let steps = runner.run(&mut dimm, &case["ops"]);
     let log = runner.notes.log.lock().unwrap().clone();
@@ -485,12 +493,51 @@ fn tcp(case: &Value) -> Value {
     run_case(case, Hurried { tcp: Tcp::new(case["port"].as_u64().unwrap() as u16), hurry }, || Value::Null)
 }
 
+fn serve(cases: impl Iterator<Item = Value>) {
+    let cabinets: Vec<_> = cases
+        .map(|case| {
+            let world = &case["world"];
+            let behavior = pretend::Behavior {
+                record: true,
+                keep_data: true,
+                silent: flag(world, "silent"),
+                trickle: flag(world, "trickle"),
+                slow_start: Duration::from_millis(world["slow_start"].as_u64().unwrap_or(0)),
+                break_after: world["break_after"].as_u64().unwrap_or(0),
+                breaks: u32::from(!world["break_after"].is_null()),
+                spoil: world["spoil"].as_array().map(|spoil| {
+                    let how = match spoil[1].as_str().unwrap() {
+                        "kind" => pretend::Spoil::Kind,
+                        "short" => pretend::Spoil::Short,
+                        "long" => pretend::Spoil::Long,
+                        _ => pretend::Spoil::Cut,
+                    };
+                    (spoil[0].as_u64().unwrap() as u32, how)
+                }),
+                ..pretend::Behavior::default()
+            };
+            let cabinet = pretend::Cabinet::start("127.0.0.1:0", behavior).unwrap();
+            if let Some(size) = world["game"].as_u64() {
+                cabinet.insert_game(&(0..size).map(|n| (n * 7 % 251) as u8).collect::<Vec<_>>());
+            }
+            cabinet.power(!flag(world, "off"));
+            cabinet
+        })
+        .collect();
+    println!("{}", json!(cabinets.iter().map(|cabinet| cabinet.address().port()).collect::<Vec<_>>()));
+    io::stdin().read_to_end(&mut Vec::new()).unwrap();
+    for cabinet in cabinets {
+        println!("{}", json!(cabinet.recording().iter().map(|bytes| hex(bytes)).collect::<Vec<_>>()));
+    }
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     let lines = BufReader::new(File::open(&arguments[2]).unwrap()).lines();
     let cases = lines.map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap());
     match arguments[1].as_str() {
         "replay" => cases.for_each(|case| println!("{}", replay(&case))),
+        "serve" => serve(cases),
         "tcp" => {
             let running: Vec<_> = cases.map(|case| std::thread::spawn(move || tcp(&case))).collect();
             running.into_iter().for_each(|case| println!("{}", case.join().unwrap()));

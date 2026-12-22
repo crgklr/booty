@@ -8,6 +8,7 @@ mod error;
 mod message;
 mod netdimm;
 mod network;
+pub mod pretend;
 mod types;
 
 pub use error::Error;

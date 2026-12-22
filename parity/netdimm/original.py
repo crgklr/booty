@@ -232,6 +232,7 @@ def run_case(case):
             for c in world.connections if c["connect"]
         ],
     }
-    script = [{"result": c["connect"][3], "events": c["events"], "send_limit": c.get("send_limit")}
+    script = [{"result": c["connect"][3], "events": c["events"], "send_limit": c.get("send_limit"),
+               "half_sends": case["world"].get("half_sends", False)}
               for c in world.connections if c["connect"]]
     return outcome, script, took

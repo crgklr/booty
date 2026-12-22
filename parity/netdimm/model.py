@@ -236,9 +236,10 @@ class FakeSocket:
         limit = self.world.spec.get("send_limit")
         room = len(data) if limit is None else limit - len(self.record["sent"])
         if room < len(data) or "send_limit" in self.record:
-            # The original must see its packet go out whole or not at all. Half packets are a deviation of their own.
             self.record.setdefault("send_limit", len(self.record["sent"]))
             raise ConnectionResetError()
+        if self.world.spec.get("half_sends") and len(data) > 1000:
+            data = data[:len(data) // 2]
         self.at_end = False  # What is read from here on answers another request.
         self.record["sent"] += data
         self.note("send", len(data))

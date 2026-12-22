@@ -110,6 +110,7 @@ def written(rng):
         yield case(f"send option {number}", {"op": "send", "data": body, **extra})
     for length in (7, 0x8000 + 4):
         yield case(f"send unaligned {length}", {"op": "send", "data": data(length).hex(), "key": "0123456789abcdef"})
+    yield case("send in halves", {"op": "send", "data": body}, {"half_sends": True, "faults": {}})
     for stop in range(1, 7):
         yield case(f"send cancel {stop}", [{"op": "send", "data": body, "cancel_at": stop}, {"op": "info"}])
     for limit in (0, 4, 12, 24, 54, 100, 32900, 32950, 66000, 98500):
