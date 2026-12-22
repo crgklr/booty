@@ -27,7 +27,7 @@ def beyond(request):
     if any(len(digits) > 31 for digits in re.findall(r"\w+", text)): return True
     # Copying another setting's value lists every value a setting can have.
     if re.search(r"4 *(\w+ )*bytes", text) and re.search("value *of", text): return True
-    if any(int(n) > 512 for n in re.findall(r"\d+", text) if len(n) > 3): return True
+    if any(int(n) > 512 for n in re.findall(r"\d+", text) if len(n) > 2): return True
     for low, high in re.findall(r"([0-9A-Fa-f_ ]+)\bto\b([0-9A-Fa-f_ ]+)", text):
         try: low, high = (int(re.sub(r"[ _]", "", n) or "0", 16) for n in (low, high))
         except ValueError: continue

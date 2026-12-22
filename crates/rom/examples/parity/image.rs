@@ -13,6 +13,7 @@ use booty_rom::header::{Date, EepromDefaults, Executable, Header, Region, Sectio
 use booty_rom::rom_patch::{
     Note, SettingsPatcher, add_or_update_section, add_or_update_trojan, change, get_config, patch_bytesequence,
 };
+use booty_rom::{Choice, EepromPlan, Half, Patch, PrepareError, Request, prepare};
 use booty_rom::{Error, Result};
 use serde_json::{Value, json};
 
@@ -53,10 +54,22 @@ fn contents(image: &FileBytes<File>) -> Answer {
     Ok(json!([bytes(&image.slice(None, None, None)?), bytes(&written), bytes(&sent)]))
 }
 
+/// A file of zeros with a few places filled in, however long it is.
+fn sparse_file(spec: &Value) -> File {
+    let mut file = temp_file(&[]);
+    file.set_len(spec["sparse"].as_u64().unwrap()).unwrap();
+    for part in spec["set"].as_array().unwrap() {
+        file.seek(SeekFrom::Start(part[0].as_u64().unwrap())).unwrap();
+        file.write_all(&unhex(part[1].as_str().unwrap())).unwrap();
+    }
+    file
+}
+
 /// The image a request works on, with any changes already laid over it.
 fn open(spec: &Value) -> Result<FileBytes<File>> {
     let file = match spec["rom"].as_str() {
         Some(path) => File::open(path)?,
+        None if !spec["sparse"].is_null() => sparse_file(spec),
         None => temp_file(&unhex(spec["hex"].as_str().unwrap())),
     };
     let mut image = FileBytes::new(file)?;
@@ -69,7 +82,7 @@ fn open(spec: &Value) -> Result<FileBytes<File>> {
 /// What came out of a call on an image. A whole game is judged by the parts
 /// that can change, unless the judge asks for all of it.
 fn dump_file(image: &FileBytes<File>, spec: &Value) -> Answer {
-    if spec["rom"].is_null() {
+    if spec["look"].is_null() {
         return contents(image);
     }
     let mut out = vec![json!(image.len()?)];
@@ -572,4 +585,54 @@ pub fn patcher(args: &Args) -> Answer {
     } else {
         run_patcher(args, load_plain(spec), &|image| dump_plain(image, spec))
     }
+}
+
+/// Booty's own way in, against the source's way of preparing a game to send.
+pub fn send(args: &Args) -> Answer {
+    let spec = args.get("image");
+    let file = match spec["rom"].as_str() {
+        Some(path) => File::open(path)?,
+        None => sparse_file(spec),
+    };
+    let lines =
+        |patch: &Value| patch.as_array().unwrap().iter().map(|line| line.as_str().unwrap().to_owned()).collect();
+    let choices = |list: &Value| -> Vec<Choice> {
+        let text = |value: &Value| value.as_str().unwrap().to_owned();
+        let part = |value: &Value| if value == "system" { Half::System } else { Half::Game };
+        list.as_array().unwrap().iter().map(|c| Choice::new(part(&c[0]), text(&c[1]), text(&c[2]))).collect()
+    };
+    let request = Request {
+        patches: args
+            .get("patches")
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|patch| Patch { name: "patch".into(), lines: lines(patch) })
+            .collect(),
+        eeprom: match args.get("choices") {
+            Value::Null => None,
+            list => Some(EepromPlan::Choices { region: region(args.get("region")), choices: choices(list) }),
+        },
+        sram: Some(args.get("sram")).filter(|sram| !sram.is_null()).map(filled),
+        ..Request::default()
+    };
+    let mut image = prepare(file, &request).map_err(|error| match error {
+        PrepareError::File(reason)
+        | PrepareError::Patch { reason, .. }
+        | PrepareError::Settings(reason)
+        | PrepareError::Sram(reason) => reason,
+        other => panic!("no such request: {other}"),
+    })?;
+    let mut out = vec![json!(image.len())];
+    for part in spec["look"].as_array().unwrap() {
+        let (from, to) = (part[0].as_u64().unwrap(), part[1].as_u64().unwrap());
+        image.seek(SeekFrom::Start(from))?;
+        let mut held = Vec::new();
+        (&mut image).take(to - from).read_to_end(&mut held)?;
+        out.push(bytes(&held));
+    }
+    if spec["whole"] == true {
+        out.push(json!(image.crc()?));
+    }
+    Ok(out.into())
 }

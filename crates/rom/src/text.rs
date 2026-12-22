@@ -180,10 +180,6 @@ pub(crate) fn base64_decode(text: &str) -> Result<Vec<u8>> {
             b'=' => {
                 if have >= 2 {
                     pads += 1;
-                    if have + pads >= 4 {
-                        // A full group: anything after it is ignored.
-                        return Ok(out);
-                    }
                 }
                 continue;
             }
@@ -202,7 +198,8 @@ pub(crate) fn base64_decode(text: &str) -> Result<Vec<u8>> {
             _ => {}
         }
     }
-    if have != 0 { Err(bad()) } else { Ok(out) }
+    // Padding fills up a group only when nothing comes after it.
+    if have != 0 && have + pads < 4 { Err(bad()) } else { Ok(out) }
 }
 
 pub(crate) fn base64_encode(bytes: &[u8]) -> String {

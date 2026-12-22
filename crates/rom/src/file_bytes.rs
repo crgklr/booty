@@ -251,6 +251,11 @@ impl<H: Read + Seek> FileBytes<H> {
                 let last = at + run.len() as i64 - 1;
                 blocks.extend(at.div_euclid(BLOCK)..=last.div_euclid(BLOCK));
             }
+            // The source starts out taking block -1, just before the file, as
+            // already listed.
+            if blocks.first() == Some(&-1) {
+                blocks.pop_first();
+            }
         }
         let (from, to) = if start > stop { (stop + 1, start + 1) } else { (start, stop) };
         let (from, to) = (from.div_euclid(BLOCK), to.div_euclid(BLOCK));

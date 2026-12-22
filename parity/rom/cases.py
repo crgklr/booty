@@ -281,7 +281,6 @@ class Make:
         size = size or self.some(0x500, 0x700, 0x1800, 0x7FFE, 0x9000)
         data = bytearray(self.bytes(64) * (size // 64 + 1))[:size]
         rom = NaomiRom(NaomiRom.default().data)
-        rom.serial = serial or self.some(b"BBG0", b"BAC0", b"BZZ9")
         if sections is None:
             sections = []
             for _ in range(self.some(1, 1, 2, 3, 7, 8)):
@@ -290,6 +289,7 @@ class Make:
                 sections.append([at, length, self.some(0x0C021000, 0x0D000000, 0x200000 if self.chance(0.1) else 0x8C020000)])
         rom.main_executable = NaomiExecutable(self.some(0x0C021000, 0x0D000500), [NaomiRomSection(*s) for s in sections])
         data[:0x500] = rom.data
+        data[0x134:0x138] = serial or self.some(b"BBG0", b"BAC0", b"BZZ9")
         return data
 
     def generic(self):
@@ -310,7 +310,8 @@ class Make:
         while True:
             fn, data = self.some(*PATTERNS), self.game()
             for _ in range(self.few(3)):
-                at = self.few(len(data))
+                # Past the header: in the section table it would make a section of gigabytes, which the source walks one byte at a time.
+                at = self.r.randint(0x428, len(data))
                 data[at:at + 10] = bytes.fromhex(self.some(*PATTERNS[fn]))[:len(data) - at]
             file = self.chance(0.5)
             image = {"hex": data.hex()}

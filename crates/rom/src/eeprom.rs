@@ -23,6 +23,9 @@ const BLANK: u8 = 0xFF;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Eeprom {
     data: [u8; SIZE],
+    /// Whether it came from a file of its own. The source trips over writing
+    /// nothing to one of those, and so does this.
+    from_file: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,7 +121,7 @@ impl Eeprom {
         if !validate(&data, None) {
             return Err(Error::eeprom("Invalid EEPROM CRC!"));
         }
-        Ok(Eeprom { data })
+        Ok(Eeprom { data, from_file: false })
     }
 
     /// Reads an EEPROM kept in a file of its own. `store` puts it back.
@@ -126,7 +129,7 @@ impl Eeprom {
         if file.size()? != SIZE as i64 {
             return Err(Error::eeprom("Invalid EEPROM length!"));
         }
-        Eeprom::new(&file.part(0, SIZE as i64)?)
+        Ok(Eeprom { from_file: true, ..Eeprom::new(&file.part(0, SIZE as i64)?)? })
     }
 
     /// A copy of `file` holding this EEPROM.
@@ -259,6 +262,10 @@ impl Eeprom {
         self.game().set_data(self, data)
     }
 
+    fn write_nothing(&self) -> Result<()> {
+        if self.from_file { Err(Error::EmptyAssignment) } else { Ok(()) }
+    }
+
     pub fn get(&self, index: i64) -> Result<u8> {
         usize::try_from(index)
             .ok()
@@ -296,6 +303,9 @@ impl Eeprom {
         }
         if CRC_BYTES.iter().any(|at| (start..stop).contains(at)) {
             return Err(Error::eeprom("Cannot manually set CRC bytes!"));
+        }
+        if value.is_empty() {
+            return self.write_nothing();
         }
         self.data[start as usize..stop as usize].copy_from_slice(value);
         Ok(())
@@ -381,7 +391,7 @@ impl Part {
             return Err(Error::Eeprom(format!("Cannot change size of {} EEPRom section when assigning!", self.name())));
         }
         if value.is_empty() {
-            return Ok(());
+            return eeprom.write_nothing();
         }
         for copy in self.copies {
             let at = copy + start as usize;

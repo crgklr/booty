@@ -100,6 +100,7 @@ fn answer(request: &Value) -> Answer {
         "eeprom" => image::eeprom(&args),
         "generic" => image::generic(&args),
         "patcher" => image::patcher(&args),
+        "send" => image::send(&args),
         "config" => settings::config(&args),
         "setting_json" => settings::setting_json(&args),
         "state" => settings::state(&args),

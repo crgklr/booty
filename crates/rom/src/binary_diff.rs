@@ -267,7 +267,7 @@ pub fn differences<S: AsRef<str>>(patch: &[S], reverse: bool) -> Result<Vec<Diff
     Ok(out)
 }
 
-fn wrong_size<S: AsRef<str>>(data: &impl Patchable, patch: &[S]) -> Result<Option<String>> {
+pub(crate) fn wrong_size<S: AsRef<str>>(data: &impl Patchable, patch: &[S]) -> Result<Option<String>> {
     let length = data.length()?;
     Ok(size(patch)?
         .filter(|&size| size != i128::from(length))

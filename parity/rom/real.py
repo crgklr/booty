@@ -40,6 +40,12 @@ def cases(make, whole):
             again = NaomiEEPRom.default(rom.serial).data.hex()
             yield {"op": "patcher", "fn": "steps", "file": True, "trojan": trojan, "image": {**image, "whole": whole},
                    "steps": [["has_eeprom"], ["has_sram"], ["put_eeprom", e, False], ["get_eeprom"], ["eeprom_info"], ["data"], ["put_sram", [32768, "5a00"]], ["get_sram"], ["put_eeprom", again, True], ["get_eeprom"], ["rom"], ["data"]]}
+            choices = [["system", "Coin Assignments", "#27 (Free Play)"]] + [["game", s.name, "Full Unlock"] for s in settings.game.settings if s.name == "Character Unlock Level"]
+            fitting = [lines for lines in patches.values() if source.BinaryDiff.size(lines) == size and [d for d in lines if not d.startswith("#")]]
+            # Marvel vs. Capcom 2 is always read whole: it is the one that has to be right.
+            all_of_it = whole or (rom.serial == b"BBG0" and region == NaomiRomRegionEnum.REGION_USA)
+            for patch in [[], *([p] for p in fitting)]:
+                yield {"op": "send", "image": {"rom": path, "whole": all_of_it and not patch, "look": look}, "patches": patch, "choices": choices, "region": region.value, "sram": None}
         if whole and size < 1.3e8:
             # The same as plain bytes in memory, for the games small enough for that.
             for fn in PATTERNS: yield {"op": "generic", "fn": fn, "image": {"rom": path}}

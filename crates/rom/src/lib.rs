@@ -13,9 +13,13 @@ pub mod error;
 pub mod file_bytes;
 pub mod generic_patch;
 pub mod header;
+mod identify;
+mod prepare;
 pub mod rom_patch;
 pub mod settings;
 mod text;
 
 pub use changes::MAX_CHANGED;
 pub use error::{Error, Result};
+pub use identify::{AtomiswaveLabel, Identity, NaomiLabel, identify, sha1};
+pub use prepare::{Choice, EepromPlan, Half, Image, Outcome, Patch, PrepareError, Request, prepare};

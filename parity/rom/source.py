@@ -3,7 +3,8 @@
 Every function here answers one request as crates/rom/examples/parity does, but
 with the original code. Expected values come from nowhere else.
 """
-import contextlib, datetime, hashlib, io, json, os, struct, tempfile, zlib
+import contextlib, copy, datetime, hashlib, importlib, io, json, os, struct, sys, tempfile, types, zlib
+from enum import Enum
 
 from arcadeutils import BinaryDiff, BinaryDiffException, ByteUtil, FileBytes
 import naomi, naomi.settings, settings.settings as S
@@ -128,8 +129,20 @@ def constants(r):
 
 # ---- images --------------------------------------------------------------------------------------------------
 
+def open_file(spec):
+    if "rom" in spec: return open(spec["rom"], "rb")
+    if "sparse" not in spec: return temp(H(spec["hex"]))
+    f = temp(b"")
+    f.truncate(spec["sparse"])
+    for at, new in spec["set"]:
+        f.seek(at)
+        f.write(H(new))
+    f.flush()
+    return f
+
+
 def open_image(spec):
-    f = open(spec["rom"], "rb") if "rom" in spec else temp(H(spec["hex"]))
+    f = open_file(spec)
     image = FileBytes(f)
     for step in spec.get("before", []): step_file([image], step)
     return image
@@ -143,7 +156,7 @@ def contents(image):
 
 
 def dump_file(image, spec):
-    if "rom" not in spec: return contents(image)
+    if "look" not in spec: return contents(image)
     out = [len(image)] + [short(image[a:b]) for a, b in spec["look"]]
     if spec.get("whole"):
         # As the NetDIMM code does it (netdimm/netdimm.py, NetDimm.crc).
@@ -372,10 +385,26 @@ def l_setting(v):
                      {int(k): x for k, x in v["values"]}, dec(v["current"]), l_group(de) if isinstance(de, list) else dec(de))
 
 
+def brief(text): return text if len(text.encode()) <= 20_000 else short(text.encode())
+
+
+def show_setting(s):
+    """A setting as an answer. The rules of a long default are hashed: one that copies another can have 65,536."""
+    if not isinstance(s.default, S.DefaultConditionGroup) or len(s.default.conditions) <= 300: return d_setting(s)
+    rules, hash = s.default.conditions, hashlib.sha1()
+    for c in rules: hash.update(f"{c.name}|{','.join(map(str, c.values))}|{int(c.negate)}|{json.dumps(enc(c.default), separators=(',', ':'))}\n".encode())
+    s = copy.copy(s)
+    s.default = S.DefaultConditionGroup(s.default.filename, s.default.setting, [])
+    return {**d_setting(s), "rules": [len(rules), hash.hexdigest()]}
+
+
+def show_json(text, value): return [brief(text), enc(value) if len(text.encode()) <= 20_000 else None]
+
+
 def d_settings(s):
     return {
-        "filename": s.filename, "kind": s.type, "endian": s.endian, "settings": [d_setting(x) for x in s.settings],
-        "length": wrap(lambda: s.length), "bytes": wrap(lambda: s.to_bytes().hex()), "json": enc(s.to_json()), "text": str(s),
+        "filename": s.filename, "kind": s.type, "endian": s.endian, "settings": [show_setting(x) for x in s.settings],
+        "length": wrap(lambda: s.length), "bytes": wrap(lambda: s.to_bytes().hex()), "json": show_json(json.dumps(s.to_json(), indent=2), s.to_json()), "text": brief(str(s)),
     }
 
 
@@ -388,8 +417,8 @@ def config(r):
     make = lambda: S.SettingsConfig.blank() if r.get("blank") else S.SettingsConfig.from_data(r["filename"], r["text"])
     c, k, big = make(), r.get("kind"), r.get("big_endian", False)
     out = {
-        "config": [c.filename, [d_setting(s) for s in c.settings]], "defaults": wrap(lambda: c.defaults.hex()),
-        "names": [repr(s) for s in c.settings], "reads": [],
+        "config": [c.filename, [show_setting(s) for s in c.settings]], "defaults": wrap(lambda: c.defaults.hex()),
+        "names": [brief(repr(s)) for s in c.settings], "reads": [],
     }
 
     def read(q):
@@ -405,7 +434,7 @@ def config(r):
 
 def setting_json(r):
     s = S.Setting.from_json(r["filename"], dec(r["json"]), r.get("context", []))
-    return [d_setting(s), str(s), enc(s.to_json())]
+    return [show_setting(s), str(s), enc(s.to_json())]
 
 
 def state(r):
@@ -428,7 +457,7 @@ def state(r):
 def d_naomi(w):
     return {
         "serial": w.serial.hex(), "system": d_settings(w.system), "game": d_settings(w.game),
-        "text": wrap(lambda: [repr(w), enc(w.to_json())]),
+        "text": wrap(lambda: show_json(repr(w), w.to_json())),
     }
 
 
@@ -504,7 +533,53 @@ def editor(r):
     return out + [[d_settings(original.system), d_settings(original.game)]]
 
 
-OPS = {f.__name__: f for f in (util, constants, diff, file_bytes, header, eeprom, generic, patcher, config, setting_json, state, manager, editor)}
+# ---- preparing a game to send ----------------------------------------------------------------------------------
+
+def hostutils():
+    """The source's netboot/hostutils.py, without the packages it needs only for talking to a cabinet."""
+    if "netboot" not in sys.modules:
+        netboot, psutil, netdimm = (types.ModuleType(n) for n in ("netboot", "psutil", "netdimm"))
+        netboot.__path__ = [os.environ["PARITY_SOURCE"] + "/netboot"]
+        for name in ("NetDimm", "NetDimmInfo", "NetDimmException", "NetDimmVersionEnum"): setattr(netdimm, name, type(name, (), {}))
+        netdimm.NetDimmTargetEnum = Enum("NetDimmTargetEnum", "TARGET_NAOMI TARGET_CHIHIRO TARGET_TRIFORCE")
+        sys.modules.update(netboot=netboot, psutil=psutil, netdimm=netdimm)
+    return importlib.import_module("netboot.hostutils")
+
+
+def send(r):
+    """What the source's own command line would send, given the patches that are not in the file yet."""
+    host, image, patches = hostutils(), open_image(r["image"]), []
+    serial = lambda: NaomiRom(image[:0x500]).serial
+    lists = list(r["patches"])
+    if (r["choices"] is not None or r["sram"]) and serial() in (b"BAC0", b"BAU0"):
+        # As the source's README asks for these two games.
+        name = {b"BAC0": "CrazyTaxi_noprotect", b"BAU0": "Jambo_Safari_noprotect"}[serial()]
+        with open(f"{os.environ['PARITY_SOURCE']}/patches/{name}.binpatch") as f: lists.insert(0, f.read().splitlines())
+    for lines in lists:
+        there = not BinaryDiff.can_patch(image, lines)[0] and BinaryDiff.can_patch(image, lines, reverse=True)[0]
+        if there: continue
+        with tempfile.NamedTemporaryFile("w", suffix=".binpatch") as f:
+            f.write("\n".join(lines))
+            f.flush()
+            image = host._handle_patches(image, host.NetDimmTargetEnum.TARGET_NAOMI, [f.name], {})
+    settings = {}
+    if r["choices"] is not None:
+        manager = NaomiSettingsManager(BUILT_IN)
+        chosen = manager.from_rom(NaomiRom(image[:0x500]), NaomiRomRegionEnum(r["region"]))
+        for part, name, label in r["choices"]:
+            setting = next(s for s in getattr(chosen, part).settings if s.name == name)
+            setting.current = next(k for k, v in setting.values.items() if v == label)
+        settings[host.SettingsEnum.SETTINGS_EEPROM] = manager.to_eeprom(chosen)
+    if r["sram"]: settings[host.SettingsEnum.SETTINGS_SRAM] = filled(r["sram"])
+    with contextlib.redirect_stdout(io.StringIO()): image = host._handle_patches(image, host.NetDimmTargetEnum.TARGET_NAOMI, [], settings)
+    # What goes out is what these pieces hold (netdimm/netdimm.py, NetDimm.__upload_file).
+    # A slice of any other shape can miss changes: see deviations.md.
+    sent = lambda a, b: b"".join(image[at:at + 0x8000] for at in range(a - a % 0x8000, min(b, len(image)), 0x8000))[a % 0x8000:][:b - a]
+    out = dump_file(image, {**r["image"], "look": []})
+    return out[:1] + [short(sent(a, b)) for a, b in r["image"]["look"]] + out[1:]
+
+
+OPS = {f.__name__: f for f in (util, constants, diff, file_bytes, header, eeprom, generic, patcher, config, setting_json, state, manager, editor, send)}
 
 
 def answer(request): return wrap(OPS[request["op"]], request)

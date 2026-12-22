@@ -294,8 +294,12 @@ impl Header {
 
     /// The game's title in each region.
     pub fn names(&self) -> Result<BTreeMap<Region, String>> {
+        Region::ALL.into_iter().map(|region| Ok((region, self.name(region)?))).collect()
+    }
+
+    pub fn name(&self, region: Region) -> Result<String> {
         self.check()?;
-        Region::ALL.into_iter().map(|region| Ok((region, self.text(NAMES + TEXT * region as usize)?))).collect()
+        self.text(NAMES + TEXT * region as usize)
     }
 
     /// Writes a title for every region. The header has room for three more

@@ -1,9 +1,10 @@
 """Inputs for the settings half: definition files, JSON, the manager and the editor's rules."""
 import copy, itertools, json, os, sys, unittest
 
+import limits
 import settings.settings as S
 import source
-from cases import Make as Images, definitions
+from cases import Make as Images, definitions, patch_files
 from naomi import NaomiEEPRom, NaomiRom
 from naomi.settings import NaomiSettingsManager
 
@@ -67,11 +68,15 @@ class Make(Images):
                     "A: byte, values are 0 to FF\nB: 4 bytes, read-only, default is value of A", "A: 2 bytes, values are 0 to F\nB: 2 bytes, read-only, default is value of A + 1", "A: 4 bytes, read-only, default is value of B if B is 1 or 2\nB: 4 bytes, value is 1", "A: byte, read-only, default is value of A", "A: byte, read-only, default is 1 if B is 2, default is 3 if C is 4\nB: byte, read-only\nC: byte, read-only",
                     "A: byte, read-only, default is 1 if q is 2, default is 3 if r is 4, default is 3 if s is 4, default is 3 if s is 5", "A: byte, read-only, default is 1 if q is 2", "A: 99999999999999999999 bytes, value is 1", "A: 99999999999999999999 bytes, value is 1 in hex", "A: byte, value is " + "F" * 33, "A: byte, value is " + "F" * 31, "A: 513 bytes, value is 1 in hex"]
         for bit in self.ODD_BITS:
-            for before in ("", "byte, ", "nibble, ", "2 bytes, ", "4 bytes, ", "3 bytes, "):
+            # Two bytes that copy another setting have 65,536 rules, which takes seconds: enough to do that a few times.
+            slow = "value of" in bit and bit not in ("default is value of A - 1F", "default is value of A + 2 if A is 1 or FF")
+            for before in ("", "byte, ", "nibble, ", *([] if slow else ["2 bytes, "]), "4 bytes, ", "3 bytes, "):
                 yield f"A: {before}{bit}\nb: byte, 0 - x"
             yield f"A: byte, read-only, {bit}, {bit}\nb: byte, read-only, default is 2"
             yield f"b: byte, 0 - x, default is 0\nA: byte, 0 - y, default is 1, {bit}"
             yield f"b: byte, 0 - x, default is 0\nA: byte, 0 - y, default is 1 if b is 0, {bit}"
+        for n in range(5):
+            for hidden in itertools.product("QR=*", repeat=n): yield f"A: byte, 0 - __ESCAPED__{''.join(hidden)}__, read-only"
         for a, b in itertools.product(("0", "1", "0 if b is 1", "value of b", "value of b if b is 0"), repeat=2):
             yield f"b: byte, 0 - x\nA: byte, read-only, default is {a}, default is {b}"
 
@@ -87,7 +92,7 @@ class Make(Images):
                 v = lambda: f"{self.few(15 if pair else 255):X}"
                 if self.chance(0.5): bits.append("default is " + v())
                 elif self.chance(0.5): bits += [f"default is {v()} if {other} is 0", f"default is {v()} unless {other} is {self.some('0', '0 or 1')}"]
-                elif self.chance(0.4): bits.append(f"default is value of {other}" + self.some("", " + 1", " - 2", " if " + other + " is 0 or 1"))
+                elif self.chance(0.4) and (bits[0] != "2 bytes" or self.chance(0.05)): bits.append(f"default is value of {other}" + self.some("", " + 1", " - 2", " if " + other + " is 0 or 1"))
                 if self.chance(0.3): bits.append("read-only")
                 else:
                     if self.chance(0.3): bits.append(f"read-only {self.some('if', 'unless')} {other} is {v()}")
@@ -114,6 +119,7 @@ class Make(Images):
 
     def reads(self, text):
         """Data to read with a definition, mostly of the right length."""
+        if limits.beyond({"text": text}): return []
         try:
             config = S.SettingsConfig.from_data("x", text)
             n = S.Settings("x", config.settings).length
@@ -127,6 +133,7 @@ class Make(Images):
 
     def saved(self, text, name, kind):
         """JSON for these settings, sometimes wrong."""
+        if limits.beyond({"text": text}): return None
         try:
             config = S.SettingsConfig.from_data(name, text)
             made = S.Settings(name, config.settings, type=kind)
@@ -301,3 +308,57 @@ class Make(Images):
                         s["current"] = None
                         if not isinstance(s["read_only"], bool): s["read_only"][2] = self.some(*[x["name"] for x in (system if s in system else game)])
             yield ask(system, game, keys(self.few(30)), self.chance(0.7))
+
+    # ---- preparing a game to send
+
+    FREE_PLAY = ["system", "Coin Assignments", "#27 (Free Play)"]
+
+    def choices(self, serial):
+        """A few settings anyone could change."""
+        built, out = NaomiSettingsManager(source.BUILT_IN).from_serial(serial), []
+        for part in ("system", "game"):
+            open_ = [s for s in getattr(built, part).settings if s.read_only is False and s.values]
+            for s in self.r.sample(open_, min(len(open_), self.few(4))): out.append([part, s.name, self.some(*s.values.values())])
+        # The first setting of a name is the one that is meant.
+        return out
+
+    def send(self):
+        def ask(data, size, patches, choices, region=1, sram=None, more=()):
+            look = [[0, 0x1000], [size - 0x100, size + 0x20000]] + [[at - at % 16, at + 0x100] for at, _ in more]
+            return {"op": "send", "image": {"sparse": size, "set": [[0, bytes(data).hex()], *more], "look": look, "whole": size < 1 << 21},
+                    "patches": patches, "choices": choices, "region": region, "sram": sram}
+        # The two games that are protected, with nothing in them but what their patches look for.
+        for name, serial in (("CrazyTaxi_noprotect.binpatch", b"BAC0"), ("Jambo_Safari_noprotect.binpatch", b"BAU0")):
+            lines = patch_files()[name]
+            size = source.BinaryDiff.size(lines)
+            for new in (0, 1):
+                spots = []
+                for line in lines:
+                    if line.startswith("#"): continue
+                    at, change = line.split(":")
+                    if int(at, 16) >= 0x500: spots.append([int(at, 16), change.split("->")[new].replace(" ", "")])
+                game = self.game(0x500, serial=serial, sections=[[0x500, 0x100, 0x0C021000]])
+                for patches in ([], [lines]):
+                    for choices in (None, [], [self.FREE_PLAY]): yield ask(game, size, patches, choices, more=spots)
+                    yield ask(game, size, patches, None, sram=[32768, "01"], more=spots)
+                yield ask(game, size + 1, [], [], more=spots)
+            yield ask(game, size, [], [])
+        damaged = self.game(0x500)
+        damaged[0] = 0
+        for choices, sram in ((None, None), ([], None), (None, [32768, "01"])): yield ask(damaged, 0x1000, [], choices, sram=sram)
+        while True:
+            serial = self.some(*[f[:4].encode() for f in definitions() if f != "system.settings"], b"ABC0")
+            size = self.some(0x500, 0x1000, 0x9000, 1 << 20)
+            data = self.game(size, serial=serial) if size < 0x10000 else self.game(0x500, serial=serial, sections=[[0x500, 0x100, 0x0C021000]] * self.some(1, 2, 7, 8))
+            now, patches = bytes(data) + bytes(size - len(data)), []
+            for _ in range(self.few(3)):
+                new = bytearray(now)
+                at = self.r.randrange(0x500, size) if size > 0x500 else 0x480
+                piece = self.bytes(self.r.randint(1, 40))
+                new[at:at + len(piece)] = piece[:size - at]
+                patches.append([l for l in source.BinaryDiff.diff(now, bytes(new))])
+                if self.chance(0.7): now = bytes(new)
+            if self.chance(0.4) and size < 0x10000: data = bytearray(now)  # already in the file, all of them
+            if self.chance(0.1): patches.append(["# File size: 77", "0: 4E -> 4E"])
+            patches = [p for p in patches if any(not l.startswith("#") for l in p)]
+            yield ask(data, size, patches, self.choices(serial) if self.chance(0.8) else None, self.few(4), self.some(None, [32768, self.bytes(3).hex()]))

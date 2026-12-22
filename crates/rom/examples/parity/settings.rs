@@ -6,14 +6,16 @@ use booty_rom::Result;
 use booty_rom::file_bytes::FileBytes;
 use booty_rom::header::{Header, Region};
 use booty_rom::settings::editor::{self, Page};
+use booty_rom::settings::json::Json;
 use booty_rom::settings::model::{
     DefaultCondition, DefaultConditionGroup, ReadOnly, ReadOnlyCondition, Setting, SettingDefault, Settings,
     SettingsConfig, Size, Values,
 };
 use booty_rom::settings::naomi::{DefinitionFile, NaomiSettings, SettingsManager};
 use serde_json::{Value, json};
+use sha1::{Digest, Sha1};
 
-use crate::convert::{Args, from_int, from_json, hex, texts, to_int, to_json};
+use crate::convert::{Args, bytes, from_int, from_json, hex, texts, to_int, to_json};
 use crate::image::temp_file;
 use crate::{Answer, wrap};
 
@@ -116,8 +118,42 @@ fn load_all(v: &Value) -> Vec<Setting> {
     v.as_array().unwrap().iter().map(load_setting).collect()
 }
 
+/// Text in full when short, as length and hash when long.
+fn brief(text: &str) -> Value {
+    if text.len() <= LONG { text.into() } else { bytes(text.as_bytes()) }
+}
+
+/// Past this many bytes, text is compared by its hash. A setting that copies
+/// another can have 65,536 rules.
+const LONG: usize = 20_000;
+
+/// A setting as an answer. The rules of a long default are hashed.
+fn show_setting(setting: &Setting) -> Value {
+    match &setting.default {
+        Some(SettingDefault::If(group)) if group.conditions.len() > 300 => {
+            let mut hash = Sha1::new();
+            for c in &group.conditions {
+                let values: Vec<String> = c.values.iter().map(ToString::to_string).collect();
+                let negate = u8::from(c.negate);
+                hash.update(format!("{}|{}|{negate}|{}\n", c.name, values.join(","), from_int(c.default)));
+            }
+            let short = DefaultConditionGroup { conditions: Vec::new(), ..group.clone() };
+            let mut out = dump_setting(&Setting { default: Some(SettingDefault::If(short)), ..setting.clone() });
+            out["rules"] = json!([group.conditions.len(), hex(&hash.finalize())]);
+            out
+        }
+        _ => dump_setting(setting),
+    }
+}
+
+/// The JSON of something, left out when its text is long and hashed.
+fn show_json(json: &Json) -> Value {
+    let text = json.to_string();
+    json!([brief(&text), if text.len() <= LONG { from_json(json) } else { Value::Null }])
+}
+
 fn dump_config(config: &SettingsConfig) -> Value {
-    json!([config.filename, config.settings.iter().map(dump_setting).collect::<Vec<_>>()])
+    json!([config.filename, config.settings.iter().map(show_setting).collect::<Vec<_>>()])
 }
 
 fn dump_settings(settings: &Settings) -> Value {
@@ -125,11 +161,11 @@ fn dump_settings(settings: &Settings) -> Value {
         "filename": settings.filename,
         "kind": settings.kind,
         "endian": if settings.big_endian { ">" } else { "<" },
-        "settings": settings.settings.iter().map(dump_setting).collect::<Vec<_>>(),
+        "settings": settings.settings.iter().map(show_setting).collect::<Vec<_>>(),
         "length": wrap(settings.length().map(Value::from)),
         "bytes": wrap(settings.to_bytes().map(|bytes| hex(&bytes))),
-        "json": from_json(&settings.to_json()),
-        "text": settings.to_string(),
+        "json": show_json(&settings.to_json()),
+        "text": brief(&settings.to_string()),
     })
 }
 
@@ -154,7 +190,7 @@ pub fn config(args: &Args) -> Answer {
     let mut out = json!({
         "config": dump_config(&config),
         "defaults": wrap(config.defaults().map(|bytes| hex(&bytes))),
-        "names": config.settings.iter().map(Setting::to_string).collect::<Vec<_>>(),
+        "names": config.settings.iter().map(|setting| brief(&setting.to_string())).collect::<Vec<_>>(),
     });
     let kind = args.get("kind").as_str();
     let big = args.flag("big_endian");
@@ -179,7 +215,7 @@ pub fn config(args: &Args) -> Answer {
 
 pub fn setting_json(args: &Args) -> Answer {
     let setting = Setting::from_json(args.text("filename"), &to_json(args.get("json")), &args.texts("context"))?;
-    Ok(json!([dump_setting(&setting), setting.to_string(), from_json(&setting.to_json())]))
+    Ok(json!([show_setting(&setting), setting.to_string(), from_json(&setting.to_json())]))
 }
 
 /// One call on objects given in full, as the source's own tests make them.
@@ -216,7 +252,7 @@ fn dump_naomi(settings: &NaomiSettings) -> Value {
         "serial": hex(&settings.serial),
         "system": dump_settings(&settings.system),
         "game": dump_settings(&settings.game),
-        "text": wrap(settings.to_json().map(|json| json!([json.to_string(), from_json(&json)]))),
+        "text": wrap(settings.to_json().map(|json| show_json(&json))),
     })
 }
 

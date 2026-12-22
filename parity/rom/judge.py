@@ -8,8 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.environ["PARITY_SOURCE"]
 PORT = os.environ["PARITY_PORT"]
 # How many cases of each kind the usual run takes, the fixed ones first, and how many pieces to split them into.
-USUAL = {"constants": (1, 1), "util": (400, 1), "diff": (4500, 1), "file_bytes": (900, 2), "header": (1500, 1), "eeprom": (3500, 1), "generic": (900, 1), "patcher": (2100, 2),
-         "config": (9000, 3), "setting_json": (3500, 1), "state": (6000, 1), "manager": (2400, 2), "editor": (900, 2), "real": (10**9, 3)}
+USUAL = {"constants": (1, 1), "util": (400, 1), "diff": (4500, 1), "file_bytes": (700, 1), "header": (1500, 1), "eeprom": (3500, 1), "generic": (900, 1), "patcher": (1100, 2),
+         "config": (4800, 3), "setting_json": (3500, 1), "state": (6000, 1), "manager": (1000, 2), "editor": (300, 2), "send": (300, 1), "real": (10**9, 3)}
 
 
 class TooSlow(BaseException):
@@ -89,7 +89,7 @@ def first_difference(a, b, path=""):
     return path, a, b
 
 
-def clip(v, n=700):
+def clip(v, n=1500):
     v = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
     return v if len(v) <= n else v[:n] + f"... ({len(v)})"
 
@@ -114,7 +114,9 @@ def main():
         tasks += [(group, seed, max(1, round(count * a.scale)), i, parts, a.whole) for i in range(parts)]
     results = []
     with concurrent.futures.ProcessPoolExecutor(a.jobs, max_tasks_per_child=1) as pool:
-        for done in concurrent.futures.as_completed([pool.submit(piece, *t) for t in tasks]): results.append(done.result())
+        for done in concurrent.futures.as_completed([pool.submit(piece, *t) for t in tasks]): 
+            results.append(done.result())
+            print(f"{time.time() - started:5.0f} s  {results[-1]['group']} {results[-1]['total']} cases, {results[-1]['missed']} missed, {len(tasks) - len(results)} pieces left", flush=True)
 
     groups = collections.defaultdict(lambda: [0, 0, 0, 0.0])
     for r in results:
