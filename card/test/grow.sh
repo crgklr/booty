@@ -1,5 +1,5 @@
 # BOOTY filling cards of every size, from image files. The power-cut cases for each single write are in
-# programs/shared/tests/power.rs; here the program itself is killed at random moments.
+# programs/card/tests/power.rs; here the program itself is killed at random moments.
 . test/common.sh
 card=$work/card.img
 for size in 15600000000 31900000000 63800000000 127900000000 255800000000 512000000000 1000000000000; do

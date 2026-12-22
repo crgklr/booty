@@ -50,7 +50,8 @@ pub fn save(path: &Path, text: &str) -> io::Result<()> {
 /// Opens every device whose name starts this way, and says how many there were.
 pub fn devices(what: &str, folder: &str, start: &str) {
     let names = fs::read_dir(folder).into_iter().flatten().flatten();
-    let found: Vec<_> = names.filter(|n| n.file_name().to_string_lossy().starts_with(start)).map(|n| n.path()).collect();
+    let found: Vec<_> =
+        names.filter(|n| n.file_name().to_string_lossy().starts_with(start)).map(|n| n.path()).collect();
     if found.is_empty() {
         println!("CHECK absent no {what} here ({folder}/{start}*)");
     }

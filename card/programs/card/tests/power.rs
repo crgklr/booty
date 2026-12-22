@@ -1,7 +1,7 @@
 //! Growing with the power cut after every single write, judged by the standard checker.
 //! Run through `./card.sh test`, which has the tools.
 
-use booty_shared::{Card, Report, SECTOR, State, grow, mark_clean};
+use booty_card::{Card, Report, SECTOR, State, grow, mark_clean};
 use std::{
     fs::{self, File, OpenOptions},
     io,

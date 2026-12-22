@@ -6,6 +6,8 @@
 //! is worked out from the card itself, never from a note of how far we got. So power can go between any two
 //! steps, the section is usable at every point, and running it again finishes the job.
 
+pub mod kernel;
+
 use std::{
     fmt,
     fs::File,

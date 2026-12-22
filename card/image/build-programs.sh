@@ -6,10 +6,12 @@ target=aarch64-unknown-linux-gnu
 out=$CARGO_TARGET_DIR/$target/release
 app=build/app
 
-(cd programs && cargo build --release --locked --target $target)
+(cd programs && cargo build --release --locked --target $target -p booty-standins)
+# This one also runs in the start code, where there are no libraries, so it carries its own.
+(cd programs && RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked --target $target -p booty-card)
 rm -rf build/app build/tools
 mkdir -p $app/bin build/tools
-cp "$out/booty-shared" build/tools/
+cp "$out/booty-card" build/tools/
 if [ "$1" = --stand-ins ]; then
   echo 0.0.1 >$app/VERSION
   : >$app/booty.db

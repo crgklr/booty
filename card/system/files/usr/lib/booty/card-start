@@ -29,15 +29,14 @@ echo "$start" >/run/booty-start
 
 # The shared section. Only ever written here, before anything uses it.
 games=ok logs=false
-eval "$(/usr/lib/booty/booty-shared grow "$disk")"
+eval "$(/usr/lib/booty/booty-card grow "$disk")"
 if [ -n "${sectors:-}" ]; then
   say "BOOTY: $((sectors / 2048)) MiB, grown: $grown, $state"
-  resizepart "$disk" 2 "$sectors"
 fi
 if [ "${state:-}" = dirty ]; then
   # 1 means it found faults and fixed them all.
   if timeout 200 fsck.vfat -a "${part}2" || [ $? = 1 ]; then
-    /usr/lib/booty/booty-shared clean "$disk"
+    /usr/lib/booty/booty-card clean "$disk"
   else
     games=damaged
   fi

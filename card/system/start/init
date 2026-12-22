@@ -34,8 +34,8 @@ disk=/dev/${boot%1}
 part=$disk
 disk=${disk%p}
 
-addpart "$disk" 5 "${system%+*}" "${system#*+}" || give_up "no system section"
-addpart "$disk" 6 "${data%+*}" "${data#*+}"
+booty-card name "$disk" 5 "$system" || give_up "no system section"
+booty-card name "$disk" 6 "$data"
 mount -t squashfs -o ro "${part}5" /root || give_up "the system section is damaged"
 umount /sys /proc
 mount -o move /dev /root/dev

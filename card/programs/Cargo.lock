@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "booty-shared"
+name = "booty-card"
 version = "0.1.0"
 
 [[package]]

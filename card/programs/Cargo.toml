@@ -1,7 +1,7 @@
 # The card's own small programs. Kept apart from the app's workspace: they have no dependencies.
 [workspace]
 resolver = "3"
-members = ["shared", "standins"]
+members = ["card", "standins"]
 
 [workspace.package]
 version = "0.1.0"

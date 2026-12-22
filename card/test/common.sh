@@ -33,5 +33,5 @@ split_shared() { # split_shared <card> <file>
   dd if="$1" of="$2" bs=1M skip=$SHARED_START_MIB conv=notrunc,sparse status=none
 }
 join_shared() { dd if="$2" of="$1" bs=1M seek=$SHARED_START_MIB conv=notrunc,sparse status=none; }
-shared_tool=build/target/release/booty-shared
+shared_tool=build/target/release/booty-card
 [ -x $shared_tool ] || (cd programs && cargo build -q --release --locked)

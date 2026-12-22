@@ -1,11 +1,7 @@
 #!/bin/bash
-# Build the read-only system: Raspberry Pi OS's own packages, installed by mmdebstrap, then our files.
-# Everything is checked against Debian's and Raspberry Pi's signing keys.
+# Build the read-only system: Raspberry Pi OS's own packages, then our files.
 set -euo pipefail
 . ./layout.env
-keys=/project/card/container/raspberrypi-archive-keyring.gpg
-fingerprint=CF8A1AF502A2AA2D763BAE7E82B129927FA3303E
-base=build/base.tar
 root=/tmp/system
 
 if [ -z "${BOOTY_PRIVATE:-}" ]; then
@@ -16,28 +12,14 @@ mount -t binfmt_misc none /proc/sys/fs/binfmt_misc
 printf '%s' ':qemu-aarch64:M::\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-aarch64-static:OCF' \
   >/proc/sys/fs/binfmt_misc/register
 
-wanted=$(cat system/packages "$0" | sha256sum | cut -c1-16)
+wanted=$(cat system/packages image/build-base.sh | sha256sum | cut -c1-16)
 if [ "$(cat build/base.id 2>/dev/null)" != "$wanted" ]; then
-  [ "$(gpg --show-keys --with-colons "$keys" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')" = $fingerprint ] ||
-    { echo "Raspberry Pi's signing key is not the expected one" >&2; exit 1; }
-  rm -f build/base.tar
-  mmdebstrap --architectures=arm64 --variant=minbase --mode=root --format=tar \
-    --include="$(sed 's/#.*//' system/packages | xargs | tr ' ' ,)" \
-    --aptopt='APT::Install-Recommends "false"' \
-    --dpkgopt='path-exclude=/usr/share/man/*' --dpkgopt='path-exclude=/usr/share/locale/*' \
-    --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' \
-    --dpkgopt='path-exclude=/usr/share/info/*' --dpkgopt='path-exclude=/usr/share/lintian/*' \
-    trixie $base - <<EOF
-deb [arch=arm64 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main
-deb [arch=arm64 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie-updates main
-deb [arch=arm64 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://security.debian.org/debian-security trixie-security main
-deb [arch=arm64 signed-by=$keys] https://archive.raspberrypi.com/debian trixie main
-EOF
+  image/build-base.sh
   echo "$wanted" >build/base.id
 fi
 
 mkdir /tmp/system
-tar -xpf $base -C $root --exclude='./dev/*'
+tar -xpf build/base.tar -C $root --exclude='./dev/*'
 dpkg-query --admindir=$root/var/lib/dpkg -W -f '${Package} ${Version}\n' >build/packages.txt
 
 # What the Pi's firmware needs, for the PI-SYSTEM drive
@@ -49,16 +31,12 @@ cp $root/usr/lib/raspi-firmware/{bootcode.bin,start.elf,start4.elf,fixup.dat,fix
 cp $root/usr/lib/linux-image-"$kernel"/broadcom/bcm27{10,11,12}*.dtb build/boot/
 cp $root/usr/lib/linux-image-"$kernel"/overlays/* build/boot/overlays/
 
-# The start code: three programs and one module
+# The start code: two programs and one module
 start=$(mktemp -d)
-mkdir -p "$start"/{bin,sbin,proc,sys,dev,root,lib/aarch64-linux-gnu}
+mkdir -p "$start"/{bin,proc,sys,dev,root}
 cp system/start/init "$start/init"
 cp $root/usr/bin/busybox "$start/bin/"
-cp $root/usr/sbin/addpart "$start/sbin/"
-cp -L $root/lib/ld-linux-aarch64.so.1 "$start/lib/"
-aarch64-linux-gnu-objdump -p $root/usr/sbin/addpart | awk '/NEEDED/{print $2}' | while read -r library; do
-  cp -L "$root/usr/lib/aarch64-linux-gnu/$library" "$start/lib/aarch64-linux-gnu/"
-done
+cp build/tools/booty-card "$start/bin/"
 module=$(find $root/lib/modules/"$kernel" -name 'squashfs.ko*')
 [ -z "$(modinfo -F depends "$module")" ] || { echo "squashfs needs other modules now" >&2; exit 1; }
 xz -dc "$module" >"$start/squashfs.ko" 2>/dev/null || cp "$module" "$start/squashfs.ko"
@@ -66,7 +44,7 @@ xz -dc "$module" >"$start/squashfs.ko" 2>/dev/null || cp "$module" "$start/squas
 
 # Our own files
 cp -r --no-preserve=ownership system/files/. $root/
-install -m 0755 build/tools/booty-shared $root/usr/lib/booty/
+install -m 0755 build/tools/booty-card $root/usr/lib/booty/
 install -m 0644 build/update.pub $root/usr/lib/booty/
 mkdir -p $root/{data,games,opt/booty}
 cp -r --no-preserve=ownership build/app/. $root/opt/booty/

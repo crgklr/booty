@@ -1,5 +1,5 @@
 [package]
-name = "booty-shared"
+name = "booty-card"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

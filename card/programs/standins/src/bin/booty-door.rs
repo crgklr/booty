@@ -28,7 +28,10 @@ fn main() {
     devices("touch and keys", "/dev/input", "event");
     devices("the video decoder", "/dev", "video");
     devices("the screen's brightness control", "/dev", "i2c-");
-    can("find the video decoder and MP4 reader", gstreamer("qtdemux").and(gstreamer("h264parse")).and(gstreamer("avdec_h264")));
+    can(
+        "find the video decoder and MP4 reader",
+        gstreamer("qtdemux").and(gstreamer("h264parse")).and(gstreamer("avdec_h264")),
+    );
 
     cannot("use the network", UdpSocket::bind("10.77.0.1:0"));
     cannot("write to the shared section", fs::write("/games/Games/x", "x"));
