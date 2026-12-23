@@ -33,9 +33,10 @@ struct Item {
 
 pub struct Row {
     items: Vec<Item>,
-    /// The game being copied stands at the end.
-    coming: Spring,
-    is_coming: bool,
+    /// The game being copied and those after it stand at the end.
+    coming: Vec<Spring>,
+    /// The one that has just been copied closes here, as the game opens in its own place.
+    leaving: Spring,
     /// The drop zone: the rest of the shelf, and never less than `zone`.
     room: Spring,
     zone: f32,
@@ -52,8 +53,8 @@ impl Default for Row {
         let still = Spring::resting(0.0);
         Self {
             items: Vec::new(),
-            coming: still,
-            is_coming: false,
+            coming: Vec::new(),
+            leaving: still,
             room: still,
             zone: 0.0,
             dropping: false,
@@ -89,13 +90,22 @@ impl Row {
         }
     }
 
-    pub fn coming(&mut self, yes: bool) {
-        if self.is_coming != yes {
-            self.is_coming = yes;
-            self.aim();
-            if yes {
-                self.scroll.target = self.beyond();
-            }
+    /// So many games are still on their way. The first of them is kept in sight.
+    pub fn coming(&mut self, many: usize) {
+        if self.coming.len() == many {
+            return;
+        }
+        if many < self.coming.len() {
+            self.leaving = self.coming[0];
+            self.coming.drain(..self.coming.len() - many);
+        }
+        self.coming.resize(many, Spring::resting(0.0));
+        self.aim();
+        if let Some(first) = self.coming.first() {
+            let left: f32 = self.items.iter().map(|item| item.width.target).sum();
+            let right = left + first.target;
+            let space = self.width - self.room.target;
+            self.scroll.target = self.scroll.target.clamp((right - space).max(0.0).min(left), left);
         }
     }
 
@@ -171,7 +181,7 @@ impl Row {
 
     /// Sets where everything is going.
     fn aim(&mut self) {
-        let standing = self.items.len() + usize::from(self.is_coming);
+        let standing = self.items.len() + self.coming.len();
         // With files over the window the drop zone comes toward them.
         let zone = if self.dropping { self.zone.max(self.width * 0.34) } else { self.zone };
         let space = self.width - zone;
@@ -186,21 +196,23 @@ impl Row {
             item.width.target = if is_open { open } else { each };
             item.open.target = if is_open { 1.0 } else { 0.0 };
         }
-        self.coming.target = if self.is_coming { each } else { 0.0 };
+        self.coming.iter_mut().for_each(|spring| spring.target = each);
+        self.leaving.target = 0.0;
         self.room.target = (self.width - open - each * closed as f32).max(zone);
         self.scroll.target = self.scroll.target.clamp(0.0, self.beyond());
     }
 
     fn beyond(&self) -> f32 {
         let all: f32 = self.items.iter().map(|item| item.width.target).sum();
-        (all + self.coming.target + self.room.target - self.width).max(0.0)
+        let coming: f32 = self.coming.iter().map(|spring| spring.target).sum();
+        (all + coming + self.room.target - self.width).max(0.0)
     }
 
     fn rest(&mut self) {
         for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open]) {
             *spring = Spring::resting(spring.target);
         }
-        for spring in [&mut self.coming, &mut self.room, &mut self.scroll] {
+        for spring in self.coming.iter_mut().chain([&mut self.leaving, &mut self.room, &mut self.scroll]) {
             *spring = Spring::resting(spring.target);
         }
     }
@@ -211,7 +223,7 @@ impl Row {
             item.open.step(dt, Feel { damping: 1.0, ..PUSH });
             item.flash = (item.flash - dt / FLASH).max(0.0);
         }
-        self.coming.step(dt, PUSH);
+        self.coming.iter_mut().chain([&mut self.leaving]).for_each(|spring| spring.step(dt, PUSH));
         self.room.step(dt, PUSH);
         self.scroll.step(dt, SLIDE);
     }
@@ -222,11 +234,14 @@ impl Row {
         for item in &mut self.items {
             still &= item.width.settle(0.3) & item.open.settle(0.004) & (item.flash == 0.0);
         }
-        still & self.coming.settle(0.3) & self.room.settle(0.3) & self.scroll.settle(0.3)
+        for spring in self.coming.iter_mut().chain([&mut self.leaving]) {
+            still &= spring.settle(0.3);
+        }
+        still & self.room.settle(0.3) & self.scroll.settle(0.3)
     }
 
-    /// The games in order, the one being copied, and the drop zone. On whole pixels, so no seam ever shows.
-    pub fn places(&self) -> (Vec<Place>, Place, Place) {
+    /// The games in order, then the one leaving and those on their way, and the drop zone. On whole pixels, so no seam ever shows.
+    pub fn places(&self) -> (Vec<Place>, Vec<Place>, Place) {
         let mut edge = -self.scroll.at;
         let mut place = |width: f32, open: f32, flash: f32| {
             let x = edge.round();
@@ -235,7 +250,7 @@ impl Row {
         };
         let games: Vec<Place> =
             self.items.iter().map(|i| place(i.width.at, i.open.at.clamp(0.0, 1.0), i.flash)).collect();
-        let coming = place(self.coming.at, 0.0, 0.0);
+        let coming = [&self.leaving].into_iter().chain(&self.coming).map(|spring| place(spring.at, 0.0, 0.0)).collect();
         // It stands at the end of the shelf, over the games that are scrolled out of sight, and never leaves a gap.
         let x = (self.width - self.room.at).min(edge).round().max(0.0);
         (games, coming, Place { x, width: self.width - x, open: 0.0, flash: 0.0 })
@@ -267,7 +282,7 @@ mod tests {
     /// Where the last spine ends, after checking that they touch and the drop zone is there.
     fn end(row: &Row) -> f32 {
         let (games, coming, room) = row.places();
-        let all: Vec<Place> = games.into_iter().chain([coming]).collect();
+        let all: Vec<Place> = games.into_iter().chain(coming).collect();
         for pair in all.windows(2) {
             assert_eq!(pair[0].x + pair[0].width, pair[1].x, "spines touch");
         }
@@ -313,10 +328,31 @@ mod tests {
     #[test]
     fn a_game_being_copied_is_in_sight() {
         let mut row = row(100);
-        row.coming(true);
+        row.coming(1);
         run(&mut row);
         let (_, coming, room) = row.places();
-        assert_eq!(coming.x + coming.width, room.x);
+        assert_eq!(coming[1].x + coming[1].width, room.x);
+    }
+
+    #[test]
+    fn all_that_are_on_their_way_stand_there_and_the_first_is_in_sight() {
+        for many in [3, 40] {
+            let mut row = row(100);
+            for left in (1..=many).rev() {
+                row.coming(left);
+                run(&mut row);
+                end(&row);
+                let (_, coming, room) = row.places();
+                assert_eq!((coming.len(), coming[0].width), (left + 1, 0.0));
+                assert!(coming[1].x >= 0.0 && coming[1].x + coming[1].width <= room.x, "{left}: {:?}", coming[1]);
+            }
+        }
+        let mut row = row(3);
+        row.coming(4);
+        run(&mut row);
+        let before = end(&row);
+        row.coming(3);
+        assert!((end(&row) - before).abs() <= 1.0, "nothing jumps when one is done");
     }
 
     #[test]

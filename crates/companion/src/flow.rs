@@ -153,6 +153,8 @@ pub struct Card {
     /// Being copied now, and dropped since.
     batch: Vec<PathBuf>,
     queue: Vec<PathBuf>,
+    /// What the files of the batch are called until each has been read.
+    names: Vec<String>,
     /// Of the batch, not on the SD card yet.
     waiting: usize,
     /// These files were on their way when the SD card came out, so some of them can be there already.
@@ -222,6 +224,14 @@ impl Flow {
     /// How many games went no further when the SD card came out.
     pub fn waiting(&self) -> usize {
         self.card.as_ref().map_or(0, |c| c.waiting + c.queue.len())
+    }
+
+    /// What the games on their way to the SD card are called, the one being copied first.
+    pub fn coming(&self) -> Vec<&str> {
+        let Some(card) = &self.card else { return Vec::new() };
+        let Work::Copying { title, done, .. } = &card.work else { return Vec::new() };
+        let rest = card.names.iter().skip(done + 1).map(String::as_str);
+        Some(title.as_str()).filter(|title| !title.is_empty()).into_iter().chain(rest).collect()
     }
 
     pub fn news(&mut self, news: News, now: Duration) -> Orders {
@@ -514,6 +524,7 @@ impl Flow {
             batch: Vec::new(),
             resumed: !queue.is_empty(),
             queue,
+            names: Vec::new(),
             waiting: 0,
             asked_for_art: false,
             then: Then::CarryOn,
@@ -560,6 +571,7 @@ impl Flow {
         }
         if !card.queue.is_empty() {
             card.batch = std::mem::take(&mut card.queue);
+            card.names.clear();
             card.waiting = card.batch.len();
             card.notice = None;
             let of = card.batch.len();
@@ -612,9 +624,11 @@ impl Flow {
                 *left = self.pace.left(now, w, all);
                 (*title, *done, *of, *written, *total) = (t, d, o, w, all);
             }
-            AddStep::Reading { done: d, of: o, .. } | AddStep::Checking { done: d, of: o, .. } => {
-                (*done, *of) = (d, o);
+            AddStep::Found(names) => card.names = names,
+            AddStep::Reading { done: d, of: o, .. } => {
+                (*title, *done, *of) = (card.names.get(d).cloned().unwrap_or_default(), d, o);
             }
+            AddStep::Checking { done: d, of: o, .. } => (*done, *of) = (d, o),
             AddStep::Looking { .. } | AddStep::Added(_) | AddStep::Refused(_) => {}
         }
         card.waiting = of.saturating_sub(*done);

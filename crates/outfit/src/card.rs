@@ -293,6 +293,7 @@ impl Outfit for Card {
             refused.iter().cloned().for_each(|refused| step(AddStep::Refused(refused)));
             report.refused.extend(refused);
         }
+        step(AddStep::Found(found.iter().map(|new| booty_library::title_of(&new.filename)).collect()));
         let total = found.iter().map(|new| new.size).sum();
         let mut so_far = Progress { step, done: 0, of: found.len(), written: 0, total };
         for new in &found {

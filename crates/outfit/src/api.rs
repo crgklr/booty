@@ -123,6 +123,8 @@ pub struct ArtWanted {
 pub enum AddStep {
     /// Looking through folders and zip files. `found` game files so far.
     Looking { found: usize },
+    /// All of them, in the order they are copied: what each is called until it has been read.
+    Found(Vec<String>),
     /// `done` files are finished. This one is being read to see what it is.
     Reading { file: String, done: usize, of: usize },
     /// `written` counts over all files, and so does `total`, which can grow or shrink a little on the way.

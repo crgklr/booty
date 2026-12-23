@@ -219,6 +219,22 @@ fn a_drop_during_the_art_comes_first_and_the_art_goes_on_after_it() {
 }
 
 #[test]
+fn games_on_their_way_are_named_in_order() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin", "b.bin", "c.bin"]));
+    let step = |flow: &mut Flow, step| news(flow, News::Adding(step, None));
+    step(&mut flow, AddStep::Found(vec!["a".into(), "b".into(), "c".into()]));
+    step(&mut flow, AddStep::Reading { file: "a.bin".into(), done: 0, of: 3 });
+    assert_eq!(flow.coming(), ["a", "b", "c"]);
+    step(&mut flow, AddStep::Copying { title: "Crazy Taxi".into(), done: 0, of: 3, written: 0, total: 9 });
+    assert_eq!(flow.coming(), ["Crazy Taxi", "b", "c"]);
+    step(&mut flow, AddStep::Reading { file: "c.bin".into(), done: 2, of: 3 });
+    assert_eq!(flow.coming(), ["c"]);
+    news(&mut flow, News::Added(AddReport { added: vec![added("c")], ..Default::default() }, done(5), None));
+    assert!(flow.coming().is_empty());
+}
+
+#[test]
 fn an_sd_card_that_comes_back_carries_on() {
     let mut flow = on_the_shelf(2);
     flow.drop_files(files(&["a.bin", "b.bin"]));

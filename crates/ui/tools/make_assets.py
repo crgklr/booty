@@ -102,6 +102,8 @@ def main():
     left, right, top, bottom = min(xs), max(xs), min(ys), max(ys)
     height = round((bottom - top) / (right - left) * 152) + 2
     outline("BOOTY", left, top, right - left, 152, height, y=1).save(DOOR / "wordmark.png", optimize=True)
+    # The companion app lays it over the paintings. Twice the size it has there, for screens with small pixels.
+    outline("BOOTY", left, top, right - left, 304, height * 2, y=2).save(OUT / "wordmark.png", optimize=True)
     logo = Image.open(ROOT / "design/assets/booty.png")
     logo.resize((240, round(240 * logo.height / logo.width)), Image.LANCZOS).save(OUT / "booty.png", optimize=True)
     # The paintings keep their own size: several screens show a part of one at full detail.

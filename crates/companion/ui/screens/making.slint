@@ -54,7 +54,18 @@ export component Making inherits Rectangle {
         image-fit: cover;
     }
 
-    // The level is exactly how much is done, and the B rides on it.
+    // Craig's lettering, where the door's splash has it. It stays while the paintings and the steps change.
+    Image {
+        property <float> scale: min(root.width / 1280px, root.height / 800px);
+        x: round(41 * self.scale) * 1px;
+        y: round(37 * self.scale) * 1px;
+        width: round(152 * self.scale) * 1px;
+        height: self.width / 4;
+        source: @image-url("@booty/../assets/wordmark.png");
+        accessible-role: none;
+    }
+
+    // The level is exactly how much is done.
     level := Rectangle {
         x: root.wide;
         y: 0px;
@@ -65,19 +76,9 @@ export component Making inherits Rectangle {
         property <float> share: max(0, MakingView.share);
         property <length> top: root.height * (1 - self.share);
         animate top { duration: 180ms; easing: ease-out; }
-        property <length> b: min(150px, root.level-width * 0.5);
         property <bool> low: root.height - self.top < 190px;
         property <color> words: !self.low ? root.on : root.under == Theme.yellow ? Theme.ink : Theme.white;
         Rectangle { x: 0px; y: level.top; width: 100%; height: root.height - level.top; background: root.fill; }
-        Image {
-            x: (parent.width - self.width) / 2;
-            // Near the top it goes no farther than the window.
-            y: max(8px, level.top - self.height + 5px);
-            width: level.b;
-            height: self.width * 594 / 600;
-            visible: level.top > self.height * 0.9 || MakingView.share < 0;
-            source: @image-url("@booty/../assets/logo-b.png");
-        }
         if MakingView.share >= 0: Rectangle {
             x: 0px;
             y: level.low ? 40px : level.top + 40px;

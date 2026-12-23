@@ -397,32 +397,25 @@ impl App {
             view.set_notice_text(text.into());
         }
 
-        // The game being copied is the last spine, under the name it is known by so far.
-        let coming = match &card.work {
-            Work::Copying { title, .. } if !title.is_empty() => Some(title.clone()),
-            _ => None,
-        };
+        // The games on their way are the last spines, under the names they are known by so far.
+        let coming: Vec<String> = self.flow.coming().into_iter().map(str::to_owned).collect();
         let games = card.shelf.games.clone();
         let keys: Vec<GameKey> = games.iter().map(|g| g.key.clone()).collect();
         if keys != self.keys {
             let new = matches!(card.work, Work::Copying { .. } | Work::Resting | Work::Art { .. });
-            self.row.set(&keys.iter().collect::<Vec<_>>(), new && !self.keys.is_empty() || coming.is_some());
+            self.row.set(&keys.iter().collect::<Vec<_>>(), new && !self.keys.is_empty() || !coming.is_empty());
             self.keys = keys;
             self.feet.retain(|key, _| self.keys.contains(key));
             self.stills.retain(|key, _| self.keys.contains(key));
         }
-        self.row.coming(coming.is_some());
-        let coming = coming.unwrap_or_default();
-        let (main, sub) = coming.split_once(": ").unwrap_or((&coming, ""));
+        self.row.coming(coming.len());
         let mut faces: Vec<SpineFace> = games.iter().map(|game| self.face(game)).collect();
-        faces.push(SpineFace {
-            main: capitals(main),
-            rest: capitals(sub),
-            field: slint::Color::from_rgb_u8(0x8A, 0x1D, 0x68),
-            text_color: slint::Color::from_rgb_u8(255, 255, 255),
-            got: got.max(0.0),
-            ..Default::default()
-        });
+        faces.push(on_its_way("", 1.0, false));
+        // Counted from the end, so that none changes its color when the first is done.
+        let spine = |(n, name): (usize, &String)| {
+            on_its_way(name, if n == 0 { got.max(0.0) } else { 0.0 }, (coming.len() - n).is_multiple_of(2))
+        };
+        faces.extend(coming.iter().enumerate().map(spine));
         self.place();
         update(&self.faces, faces);
         self.move_on();
@@ -477,7 +470,7 @@ impl App {
 
     fn place(&mut self) {
         let (games, coming, room) = self.row.places();
-        let places = games.into_iter().chain([coming]).map(|p| SpinePlace {
+        let places = games.into_iter().chain(coming).map(|p| SpinePlace {
             x: p.x,
             width: p.width,
             open: p.open,
@@ -691,6 +684,20 @@ fn capitals(text: &str) -> SharedString {
     text.to_uppercase().into()
 }
 
+/// `got`: how much of it is on the SD card. Every other one is `darker`, to tell them apart.
+fn on_its_way(name: &str, got: f32, darker: bool) -> SpineFace {
+    let (red, green, blue) = if darker { (0x68, 0x16, 0x4E) } else { (0x8A, 0x1D, 0x68) };
+    let (main, rest) = name.split_once(": ").unwrap_or((name, ""));
+    SpineFace {
+        main: capitals(main),
+        rest: capitals(rest),
+        field: slint::Color::from_rgb_u8(red, green, blue),
+        text_color: slint::Color::from_rgb_u8(255, 255, 255),
+        got,
+        ..Default::default()
+    }
+}
+
 /// A name on two lines, as even as its words allow.
 fn halves(name: &str) -> (&str, &str) {
     let spaces = name.match_indices(' ').map(|(at, _)| at);
@@ -716,7 +723,9 @@ fn this_file(done: usize, of: usize, written: u64, total: u64) -> f32 {
 }
 
 fn painting(system: System) -> Cut {
-    Cut::new(Source::Painting(system), WHOLE, 1350, 900)
+    // The wall at Chihiro's top left is too light for the white lettering there, so that side is left out.
+    let part = if system == System::Chihiro { Crop { left: 0.138, bottom: 0.862, ..WHOLE } } else { WHOLE };
+    Cut::new(Source::Painting(system), part, 1350, 900)
 }
 
 fn name_of(system: System) -> &'static str {
