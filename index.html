@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<!-- Everything that shows a game is kept apart from this page, in the place data-media names. Without it, the page still
+     looks whole. -->
+<html lang="en" data-media="/booty-media/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booty: a touchscreen for your arcade cabinet</title>
+<meta name="description" content="Browse your own NAOMI, NAOMI 2, Triforce, Chihiro and Atomiswave games on a touchscreen on the cabinet’s door. Tap PLAY, and Booty sends the game to the arcade board. Free and open source.">
+<meta name="theme-color" content="#ffc917">
+<link rel="canonical" href="https://crgklr.github.io/booty/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://crgklr.github.io/booty/">
+<meta property="og:title" content="Booty: a touchscreen for your arcade cabinet">
+<meta property="og:description" content="Browse your own games on the cabinet’s door. Tap PLAY, and Booty sends the game to the arcade board. Free and open source.">
+<meta property="og:image" content="https://crgklr.github.io/booty/img/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Booty logo with a painting of a Sega NAOMI inside it, and the words The First Bite.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/touch-icon.png">
+<link rel="preload" href="fonts/Poster.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Body.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="booty.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="word" viewBox="0 0 905 214"><path fill-rule="evenodd" d="M27.6 210.2C27.6 210.2 102 210.2 102 210.2C150.7 210.2 169 175.5 169 147.6C169 129.9 160 112.9 140.8 107.6C166.8 105.1 186.7 79.4 186.7 52.7C186.7 27.9 168.4 3.4 129 3.4C129 3.4 66 3.4 66 3.4C47.4 3.4 36 12.4 31.9 30.7C31.9 30.7 0 175.8 0 175.8C-4.7 197.2 5.6 210.2 27.6 210.2ZM124.3 64.2C124.3 72.6 119.1 81.5 107.6 81.5C107.6 81.5 79.7 81.5 79.7 81.5C79.7 81.5 86.2 51.2 86.2 51.2C86.2 51.2 111.3 51.2 111.3 51.2C120.3 51.2 124.3 56.7 124.3 64.2ZM110.7 142.6C110.7 153.8 102.6 162.5 91.2 162.5C91.2 162.5 61.7 162.5 61.7 162.5C61.7 162.5 68.8 129.3 68.8 129.3C68.8 129.3 97.7 129.3 97.7 129.3C106.4 129.3 110.7 135.5 110.7 142.6ZM188.2 129.9C188.2 178.6 221.7 213.9 274.7 213.9C345.1 213.9 384.5 142.3 384.5 83.7C384.5 35.3 350.7 0 298.3 0C227.6 0 188.2 71.6 188.2 129.9ZM324.3 85.6C324.3 114.4 305.4 162.2 277.5 162.2C259.2 162.2 248.4 147.9 248.4 128.4C248.4 99.5 267 51.8 294.9 51.8C313.2 51.8 324.3 66 324.3 85.6ZM387.9 129.9C387.9 178.6 421.4 213.9 474.4 213.9C544.8 213.9 584.2 142.3 584.2 83.7C584.2 35.3 550.4 0 498 0C427.3 0 387.9 71.6 387.9 129.9ZM524 85.6C524 114.4 505.1 162.2 477.2 162.2C458.9 162.2 448.1 147.9 448.1 128.4C448.1 99.5 466.7 51.8 494.6 51.8C512.9 51.8 524 66 524 85.6ZM625.7 213.3C639.4 213.3 650.9 203.4 653.7 190.7C653.7 190.7 683.7 54.6 683.7 54.6C683.7 54.6 706.4 54.6 706.4 54.6C720.3 54.6 731.8 43.1 731.8 28.8C731.8 14.6 720.3 3.4 706.4 3.4C706.4 3.4 608.7 3.4 608.7 3.4C594.7 3.4 583 14.6 583 28.8C583 43.1 594.7 54.6 608.7 54.6C608.7 54.6 624.8 54.6 624.8 54.6C624.8 54.6 597.5 178.3 597.5 178.3C593.2 197.2 607.5 213.3 625.7 213.3ZM904.2 26.7C904.2 12.1 892.4 0.3 877.8 0.3C868.5 0.3 860.8 5.6 855.8 12.7C855.8 12.7 809.6 75.3 809.6 75.3C809.6 75.3 793.8 23.3 793.8 23.3C790.1 10.2 779.9 0.3 766.2 0.3C747 0.3 732.4 18.6 739.2 36.9C739.2 36.9 770.6 127.7 770.6 127.7C770.6 127.7 759.4 178.3 759.4 178.3C755.1 197.2 769.3 213.3 787.3 213.3C801.3 213.3 812.7 203.7 815.5 190.7C815.5 190.7 828.8 128.1 828.8 128.1C828.8 128.1 898.9 42.5 898.9 42.5C902.3 38.1 904.2 32.6 904.2 26.7Z"/></symbol>
+</svg>
+<a class="skip" href="#systems">Skip to the systems</a>
+
+<!-- Words in .lines each fill the width of their column. In their style, w is the width of the words and l the space
+     before the first letter, both per unit of type size. New words need new numbers. -->
+
+<main>
+<div class="stack">
+
+  <header class="panel hero" id="top">
+    <div class="splash">
+      <svg class="word" role="img" aria-label="Booty"><use href="#word"/></svg>
+      <svg class="b" viewBox="0 0 610 607" aria-hidden="true">
+        <clipPath id="b-shape"><path clip-rule="evenodd" d="M0 81.4C0 81.4 0 300.9 0 300.9C0 444.5 102.4 498.4 184.7 498.4C236.9 498.4 287.2 471.9 302.7 415.2C310 492 385.9 550.6 464.6 550.6C537.7 550.6 610 496.6 610 380.4C610 380.4 610 194.8 610 194.8C610 139.9 583.5 106.1 529.5 94.2C529.5 94.2 101.5 0 101.5 0C38.4 -13.7 0 16.5 0 81.4ZM430.8 366.7C406.1 366.7 379.5 351.2 379.5 317.3C379.5 317.3 379.5 235 379.5 235C379.5 235 469.2 254.2 469.2 254.2C469.2 254.2 469.2 328.3 469.2 328.3C469.2 354.8 452.7 366.7 430.8 366.7ZM199.4 326.5C166.4 326.5 140.8 302.7 140.8 268.9C140.8 268.9 140.8 182 140.8 182C140.8 182 238.7 203 238.7 203C238.7 203 238.7 288.1 238.7 288.1C238.7 313.7 220.4 326.5 199.4 326.5Z"/></clipPath>
+        <path class="b-under" fill-rule="evenodd" transform="translate(0 53)" d="M0 81.4C0 81.4 0 300.9 0 300.9C0 444.5 102.4 498.4 184.7 498.4C236.9 498.4 287.2 471.9 302.7 415.2C310 492 385.9 550.6 464.6 550.6C537.7 550.6 610 496.6 610 380.4C610 380.4 610 194.8 610 194.8C610 139.9 583.5 106.1 529.5 94.2C529.5 94.2 101.5 0 101.5 0C38.4 -13.7 0 16.5 0 81.4ZM430.8 366.7C406.1 366.7 379.5 351.2 379.5 317.3C379.5 317.3 379.5 235 379.5 235C379.5 235 469.2 254.2 469.2 254.2C469.2 254.2 469.2 328.3 469.2 328.3C469.2 354.8 452.7 366.7 430.8 366.7ZM199.4 326.5C166.4 326.5 140.8 302.7 140.8 268.9C140.8 268.9 140.8 182 140.8 182C140.8 182 238.7 203 238.7 203C238.7 203 238.7 288.1 238.7 288.1C238.7 313.7 220.4 326.5 199.4 326.5Z"/>
+        <g class="b-art" clip-path="url(#b-shape)">
+          <image href="img/naomi-900.webp" x="-130" y="-6" width="850" height="567" preserveAspectRatio="xMidYMid slice"/>
+        </g>
+      </svg>
+      <p class="bite lines"><span style="--w:5.697;--l:0.000">THE FIRST BITE</span></p>
+    </div>
+    <div class="about">
+      <h1 class="lines"><span style="--w:6.167;--l:0.000">A TOUCHSCREEN</span> <span style="--w:3.682;--l:0.031">FOR YOUR</span> <span style="--w:6.506;--l:0.000">ARCADE CABINET</span></h1>
+      <div class="says">
+        <p>Booty shows the games you own, with art and gameplay video. Tap PLAY, and it sends the game to the arcade board over a network cable.</p>
+        <p>It runs on a Raspberry Pi, with a touchscreen on the cabinet’s door. Free and open source, by Craig Keller.</p>
+      </div>
+    </div>
+    <nav class="strip" aria-label="Page">
+      <a class="block go" href="#systems">Systems</a>
+      <a class="block go" href="#find">What it does</a>
+      <a class="block go" href="#status">Where it stands</a>
+      <a class="block code" href="https://github.com/crgklr/booty"><span class="lines"><span style="--w:5.296;--l:0.016">SEE THE CODE</span></span></a>
+      <a class="block play" href="#play" data-tour><span class="lines wide"><span style="--w:3.356;--l:0.063">PLAY</span></span><span class="more">Watch the tour</span></a>
+    </nav>
+  </header>
+
+  <span class="anchor" id="systems"></span>
+  <section class="panel home" aria-labelledby="systems-title">
+    <div class="column">
+      <h2 class="lines" id="systems-title"><span style="--w:1.577;--l:0.031">FIVE</span> <span style="--w:3.464;--l:0.016">SYSTEMS</span></h2>
+      <p class="count"><b>173</b> <span>Games it knows</span></p>
+      <p class="yours">It shows only the ones you own.</p>
+      <button class="block random" type="button"><b aria-hidden="true">?</b> <span>Random</span></button>
+    </div>
+    <ul class="shelf">
+      <li class="sys naomi open">
+        <button class="spine" type="button" aria-expanded="true" aria-controls="sys-naomi"><span class="name">NAOMI</span><span class="games" aria-hidden="true">117</span></button>
+        <div class="pulled" id="sys-naomi">
+          <img src="img/naomi-1536.webp" srcset="img/naomi-900.webp 900w, img/naomi-1536.webp 1536w" sizes="(min-width: 900px) 62vw, 100vw" width="1536" height="1024" loading="lazy" alt="A large, flat beige arcade board with a cartridge on top.">
+          <div class="label"><h3 class="lines"><span style="--w:2.505;--l:0.031">NAOMI</span></h3><p>117 games, 1998–2009</p></div>
+          <p class="note"><b>On real hardware</b><span>First games sent December 22, 2026.</span></p>
+        </div>
+      </li>
+      <li class="sys naomi2">
+        <button class="spine" type="button" aria-expanded="false" aria-controls="sys-naomi2"><span class="name">NAOMI 2</span><span class="games" aria-hidden="true">13</span></button>
+        <div class="pulled" id="sys-naomi2" inert>
+          <img src="img/naomi2-1536.webp" srcset="img/naomi2-900.webp 900w, img/naomi2-1536.webp 1536w" sizes="(min-width: 900px) 62vw, 100vw" width="1536" height="1024" loading="lazy" alt="A dark arcade board with its name on a label and its chips showing.">
+          <div class="label"><h3 class="lines"><span style="--w:3.160;--l:0.031">NAOMI 2</span></h3><p>13 games, 2001–2004</p></div>
+          <p class="note"><b>Not tested yet</b><span>Booty has not been tried on a real NAOMI 2.</span></p>
+        </div>
+      </li>
+      <li class="sys triforce">
+        <button class="spine" type="button" aria-expanded="false" aria-controls="sys-triforce"><span class="name">TRIFORCE</span><span class="games" aria-hidden="true">6</span></button>
+        <div class="pulled" id="sys-triforce" inert>
+          <img src="img/triforce-1536.webp" srcset="img/triforce-900.webp 900w, img/triforce-1536.webp 1536w" sizes="(min-width: 900px) 62vw, 100vw" width="1536" height="1024" loading="lazy" alt="A black metal box with a blue Triforce label on top.">
+          <div class="label"><h3 class="lines"><span style="--w:3.678;--l:0.000">TRIFORCE</span></h3><p>6 games, 2002–2007</p></div>
+          <p class="note"><b>Not tested yet</b><span>Booty has not been tried on a real Triforce.</span></p>
+        </div>
+      </li>
+      <li class="sys chihiro">
+        <button class="spine" type="button" aria-expanded="false" aria-controls="sys-chihiro"><span class="name">CHIHIRO</span><span class="games" aria-hidden="true">13</span></button>
+        <div class="pulled" id="sys-chihiro" inert>
+          <img src="img/chihiro-1536.webp" srcset="img/chihiro-900.webp 900w, img/chihiro-1536.webp 1536w" sizes="(min-width: 900px) 62vw, 100vw" width="1536" height="1024" loading="lazy" alt="A gray metal box with a short cable looped between its two halves.">
+          <div class="label"><h3 class="lines"><span style="--w:3.090;--l:0.016">CHIHIRO</span></h3><p>13 games, 2002–2005</p></div>
+          <p class="note"><b>Not tested yet</b><span>Booty has not been tried on a real Chihiro.</span></p>
+        </div>
+      </li>
+      <li class="sys atomiswave">
+        <button class="spine" type="button" aria-expanded="false" aria-controls="sys-atomiswave"><span class="name">ATOMISWAVE</span><span class="games" aria-hidden="true">24</span></button>
+        <div class="pulled" id="sys-atomiswave" inert>
+          <img src="img/atomiswave-1536.webp" srcset="img/atomiswave-900.webp 900w, img/atomiswave-1536.webp 1536w" sizes="(min-width: 900px) 62vw, 100vw" width="1536" height="1024" loading="lazy" alt="A blue gray console with an Atomiswave label and a cartridge slot.">
+          <div class="label"><h3 class="lines"><span style="--w:5.038;--l:0.000">ATOMISWAVE</span></h3><p>24 games, 2003–2009</p></div>
+          <p class="note"><b>Not tested yet</b><span>Booty has not been tried on a real Atomiswave.</span></p>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <span class="anchor" id="find"></span>
+  <section class="panel screen find" aria-labelledby="find-title">
+    <div class="film naomi-under" data-film="shelf" data-words="The shelf in Booty: games stand side by side like books, and the one pulled out shows its gameplay, its name and PLAY."></div>
+    <p class="side roster lines" aria-hidden="true"><span style="--w:4.136;--l:0.031">BY SYSTEM</span> <span style="--w:3.979;--l:0.031">BY LETTER</span> <span style="--w:2.933;--l:0.031">BY KIND</span> <span style="--w:4.047;--l:0.031">FAVORITES</span> <span style="--w:3.261;--l:0.031">RANDOM</span></p>
+    <div class="foot">
+      <h2 class="lines" id="find-title"><span style="--w:4.862;--l:0.031">FIND A GAME</span></h2>
+      <p>Look through your games by system, letter, kind or favorites, or tap Random. Each one can show its art and a video of it being played.</p>
+      <button class="block still" type="button" hidden>Stop the motion</button>
+    </div>
+  </section>
+
+  <span class="anchor" id="play"></span>
+  <section class="panel screen send" aria-labelledby="play-title">
+    <div class="film arcade-under" data-film="play" data-words="Options for Marvel vs. Capcom 2 in Booty, next to its gameplay, with PLAY below them."></div>
+    <div class="side meter" aria-hidden="true"><div class="level"></div><p class="percent">0%</p><p class="eyes lines"><span style="--w:1.842;--l:0.031">EYES</span> <span style="--w:0.956;--l:0.031">UP</span></p></div>
+    <div class="foot">
+      <h2 class="lines wide" id="play-title"><span style="--w:6.248;--l:0.016">TAP PLAY</span></h2>
+      <p>Booty sends the game to the arcade board and shows how far along it is. When it’s done, look up and play.</p>
+      <button class="block still" type="button" hidden>Stop the motion</button>
+    </div>
+  </section>
+  <div class="hold"></div>
+</div>
+
+<section class="wall" aria-label="More that Booty does">
+  <div class="fact unlock">
+    <h2 class="lines"><span style="--w:4.642;--l:0.031">EVERYTHING</span> <span style="--w:3.915;--l:0.031">UNLOCKED</span></h2>
+    <p>Some games start with characters or other parts locked. Booty unlocks them every time it sends the game, like the locked characters in Marvel vs. Capcom 2.</p>
+  </div>
+  <div class="fact free">
+    <h2 class="lines"><span style="--w:3.921;--l:0.031">FREE PLAY</span></h2>
+    <p>Turn on free play and change other options, game by game, where the game supports them.</p>
+  </div>
+  <div class="fact fit">
+    <h2 class="lines"><span style="--w:4.970;--l:0.000">WILL IT RUN?</span></h2>
+    <p>Booty tells you when a game needs a different system from yours.</p>
+  </div>
+  <div class="fact offline">
+    <h2 class="lines"><span style="--w:4.936;--l:0.031">NO INTERNET</span></h2>
+    <p>The cabinet doesn’t need a connection. One network cable joins the Pi to the arcade board.</p>
+  </div>
+</section>
+
+<section class="empty" id="games" aria-labelledby="games-title">
+  <div class="nogames" data-moves>
+    <p class="no lines" aria-hidden="true"><span style="--w:1.018;--l:0.031">NO</span> <span style="--w:2.693;--l:0.016">GAMES</span></p>
+    <p class="scared lines" aria-hidden="true"><span style="--w:5.381;--l:0.000">ARE YOU THAT</span> <span style="--w:6.998;--l:0.016">SCARED TO FIGHT?</span></p>
+    <div class="geese" role="img" aria-label="Geese laughs at an empty cabinet, as he does in Booty when there are no games."></div>
+  </div>
+  <div class="bring">
+    <h2 class="lines" id="games-title"><span style="--w:2.272;--l:0.031">BRING</span> <span style="--w:4.020;--l:-0.016">YOUR OWN</span></h2>
+    <p>Booty comes with no games, no game art and no video. Copy your own game files into the Games folder on the SD card. Booty recognizes them by what is inside, not by the filename.</p>
+  </div>
+  <div class="need">
+    <h3>You also need</h3>
+    <ul>
+      <li>An arcade board set up for network loading, with a NetDIMM and a zero key chip</li>
+      <li>A Raspberry Pi and a touchscreen</li>
+      <li>A network cable between the two</li>
+    </ul>
+    <button class="block still" type="button" hidden>Stop the motion</button>
+  </div>
+</section>
+
+<section class="status" id="status" aria-labelledby="status-title">
+  <h2 class="lines" id="status-title"><span style="--w:4.212;--l:0.031">IT IS EARLY</span></h2>
+  <div class="fact works">
+    <h3 class="lines"><span style="--w:5.015;--l:0.031">FIRST GAMES</span> <span style="--w:1.902;--l:0.016">SENT</span></h3>
+    <p>On December 22, 2026, Booty sent its first games to a real NAOMI, from a Raspberry Pi 3.</p>
+  </div>
+  <div class="fact untested">
+    <h3 class="lines"><span style="--w:4.523;--l:0.031">NOT TESTED</span> <span style="--w:4.855;--l:0.016">ON THE REST</span></h3>
+    <p>Booty has not been tried on NAOMI 2, Triforce, Chihiro or Atomiswave hardware, or on a Raspberry Pi 4 or 5.</p>
+  </div>
+  <div class="fact unmade">
+    <h3 class="lines"><span style="--w:4.122;--l:0.000">THE APP IS</span> <span style="--w:4.547;--l:0.031">BEING BUILT</span></h3>
+    <p>The Booty app for Mac, Windows and Linux makes the SD card, adds your games, and fetches their art and video. You can’t download it yet. For now, there is only the code.</p>
+  </div>
+  <!-- For the day there is a download: take away these arrows and set the address.
+  <a class="block get" href=""><span class="lines"><span style="--w:4.29;--l:0.03">DOWNLOAD</span></span><span class="more">For Mac, Windows and Linux</span></a> -->
+</section>
+
+<section class="source" aria-label="The code">
+  <img class="arcade" src="img/arcade-1280.webp" srcset="img/arcade-800.webp 800w, img/arcade-1280.webp 1280w" sizes="(min-width: 900px) 70vw, 100vw" width="1280" height="800" loading="lazy" alt="Craig Keller’s picture of two rows of arcade cabinets in purple light.">
+  <p class="gratis lines"><span style="--w:1.795;--l:0.031">FREE</span> <span style="--w:2.768;--l:0.031">NO ADS</span></p>
+  <a class="block code" href="https://github.com/crgklr/booty"><span class="lines"><span style="--w:5.296;--l:0.016">SEE THE CODE</span></span><span class="more">On GitHub, GPL-3.0</span></a>
+  <a class="block play" href="#play" data-tour><span class="lines wide"><span style="--w:3.356;--l:0.063">PLAY</span></span><span class="more">Watch the tour</span></a>
+</section>
+</main>
+
+<footer>
+  <svg class="word" role="img" aria-label="Booty"><use href="#word"/></svg>
+  <div>
+    <p>Booty and its pictures of the five systems are by Craig Keller. Sending is ported from DragonMinded’s public domain netboot tools. Game information and media in the pictures here come from ScreenScraper and IGDB.</p>
+    <p>Sega, NAOMI, Atomiswave, Triforce, Chihiro and the games’ names, art and characters belong to their owners. Booty is a fan project, not connected to or endorsed by them.</p>
+  </div>
+</footer>
+
+<dialog class="tour" aria-label="The tour of Booty">
+  <video controls playsinline preload="none" aria-label="A tour of Booty. It has no sound."></video>
+  <p class="lost" hidden>The tour didn’t load. Try again in a moment.</p>
+  <p class="made">Recorded on a computer. Waits are shortened.</p>
+  <button class="block" type="button" autofocus>Close</button>
+</dialog>
+</body>
+</html>
