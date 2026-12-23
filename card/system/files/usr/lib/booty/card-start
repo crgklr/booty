@@ -37,7 +37,7 @@ fi
 if [ "${state:-}" = dirty ]; then
   # Both repair without asking, and 1 means they found faults and fixed them all.
   check="fsck.vfat -a"
-  [ "$exfat" = false ] || check="fsck.exfat -p"
+  [ "${exfat:-}" != true ] || check="fsck.exfat -p"
   if timeout 200 $check "${part}2" || [ $? = 1 ]; then
     /usr/lib/booty/booty-card clean "$disk"
   else
@@ -45,7 +45,7 @@ if [ "${state:-}" = dirty ]; then
   fi
 fi
 open() { mount -t "$1" -o "$2,nosuid,nodev,noexec,umask=022,iocharset=utf8" "${part}2" /games; }
-if open vfat ro; then
+if [ "${exfat:-}" != true ] && open vfat ro; then
   if [ -d /games/Logs ] && umount /games && open vfat rw; then
     cp /data/system/logs/* /games/Logs/ && logs=true
     umount /games && open vfat ro

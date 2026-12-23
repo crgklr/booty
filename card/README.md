@@ -235,8 +235,8 @@ QEMU runs the real kernel, start code, system and services. It does not run the 
 watchdog fires the moment it is armed, and its timing means nothing. It has no screen, so one test puts a pretended
 "connected" where the kernel would say it.
 
-QEMU's SD card slot sometimes loses a write to BOOTY when busy, and twice the kernel's SD card driver broke down there, once
-while an update was being tried, and nothing could be read from the SD card any more. The same writes through a USB SD card
+QEMU's SD card slot sometimes loses a write to BOOTY when busy, and now and then the kernel's SD card driver breaks down
+there, and nothing can be read from the SD card any more until the next start. The same writes through a USB SD card
 reader have not failed, so the tests that write the most, updates and copies to BOOTY, go that way. We take it for
 QEMU's fault, because every Raspberry Pi OS SD card is written this way by this driver, but only a real Pi 3 can settle it.
 

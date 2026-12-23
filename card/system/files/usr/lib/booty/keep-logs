@@ -12,6 +12,7 @@ if cmp -s "$logs/new.tmp" "$file"; then
 else
   sync "$logs/new.tmp"
   mv "$logs/new.tmp" "$file"
+  sync "$logs" # its name too, or a power cut in the next seconds takes it
 fi
 ls "$logs" | grep '^start-' | head -n -10 | while read -r old; do rm "$logs/$old"; done
 
