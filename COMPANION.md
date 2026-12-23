@@ -38,6 +38,47 @@ A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOT
 
 `./dev.sh crates/companion/tools/look.sh` makes a picture of every screen on pretend SD cards (`SIZE=900x600` for the smallest window). The pretend world is behind the `dev` feature, which refuses to be in a release build.
 
+## Packages
+
+`.github/workflows/packages.yml` builds them on GitHub at every push to `companion`, starts each one there, and keeps it with the run for as long as GitHub does. The steps are in `crates/companion/packaging`, whose `make_icons.py` makes the icons.
+
+| System | Package | Runs on |
+|---|---|---|
+| Mac | `Booty.dmg`: one app for Apple's own chips and Intel's | made for macOS 11 and newer, started on 15 |
+| Windows | `Booty-Windows.zip`: `Booty.exe`, and next to it `booty-sd-writer.exe`, which it needs | 64-bit Windows, started on Server 2025 |
+| Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
+
+These have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. No other run is given them. Whoever has a package with the login in it can dig it out, as with any app.
+
+### Opening one, for testers
+
+Nobody has signed these, so every system warns once. Only go on with a file that came from this project's own page. From a run on GitHub it comes inside one more zip: unpack that first.
+
+**Mac.** Open `Booty.dmg` and drag Booty to Applications.
+
+1. Open Booty. The Mac says that it cannot check it. Press Done, not Move to Trash.
+2. Open System Settings, then Privacy & Security, and scroll down to Security.
+3. Press Open Anyway next to the line about Booty. It is there for about an hour after step 1.
+4. Enter the password of the Mac and confirm. From then on Booty opens like any app.
+
+A Mac run by a school or a company may not allow this. ([Apple's page](https://support.apple.com/guide/mac-help/mh40616/mac))
+
+**Windows.**
+
+1. Before unpacking, right-click `Booty-Windows.zip`, choose Properties, tick Unblock at the bottom if it is there, and press OK.
+2. Right-click the zip again and choose Extract All. Do not start Booty from inside the zip: it needs the other file next to it.
+3. Open `Booty.exe`. If a blue window says "Windows protected your PC", press More info, then Run anyway.
+4. When an SD card is written, Windows asks whether "Booty SD Card Writer" may make changes, and says that its publisher is unknown. That is the helper.
+
+Where Smart App Control is on, Windows 11 blocks Booty, and there is no way to let one app through. It can only be turned off for the whole computer, in Windows Security under App & browser control. Do not do that for a test: use another computer. A computer run by a company may not allow Booty either. ([Microsoft on SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation))
+
+**Linux.**
+
+1. Right-click the file, choose Properties, and allow it to run as a program. Or, in a terminal: `chmod +x Booty-x86_64.AppImage`.
+2. Open it.
+
+If nothing happens, start it in a terminal and read what it says. It needs `fusermount3` (package `fuse3`) and `libxkbcommon-x11`, which most desktops have. Without the first it still starts with `--appimage-extract-and-run` after its name.
+
 ## Rules
 
 1. **Never erase the wrong drive.** Only removable drives are offered, never one that holds the running system or a mounted system folder. Once the drive is open for writing, and just before the first byte, its identity (path, size, model, serial, and the system's count of SD cards put in) is checked again on the open drive itself. Anything different is a refusal. No "show all drives" switch.
