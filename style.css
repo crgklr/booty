@@ -77,9 +77,9 @@ p { text-wrap: pretty; }
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 .loader { animation: arrive 0.3s 0.58s linear both; }
 
-/* On a phone the splash is the whole first screen, and the arrow says there is more. */
-.down { position: absolute; left: 50%; bottom: 0; margin-left: -44px; width: 88px; padding: 14px 14px 26px; display: grid; animation: bounce 1.1s infinite; }
-.down svg { width: 60px; fill: var(--ink); }
+/* On a phone the splash is the whole first screen, and the chevron says there is more. */
+.down { position: absolute; left: 50%; bottom: 0; margin-left: -56px; width: 112px; padding: 14px 14px 30px; display: grid; animation: bounce 1.1s infinite; }
+.down svg { width: 84px; fill: #d99a00; }
 .down:active svg { fill: var(--white); }
 @keyframes bounce { 0%, 100% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); } 50% { transform: translateY(-20px); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); } }
 @media (max-width: 899px) { .splash { min-height: 100vh; min-height: 100svh; justify-content: center; padding-bottom: 104px; } }
