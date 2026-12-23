@@ -29,14 +29,10 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST" && mkdir "$BOOTY_DISKS"
-      - name: How long the system takes for file tables of different sizes
+      - name: How long the system takes to open each kind and size
         continue-on-error: true
         timeout-minutes: 20
-        run: |
-          cargo test --locked -p booty-cardmaker --features virtual-disks --test drives look -- --ignored --nocapture
-          rm -r "$BOOTY_DISKS"/*
-        env:
-          BOOTY_TEST_HOOK: ${{ github.workspace }}/crates/cardmaker/tests/drives/mac.sh
+        run: crates/cardmaker/tests/drives/mac-look.sh
       - name: Drives of our own
         run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives sd_cards -- --ignored --nocapture
         env:
