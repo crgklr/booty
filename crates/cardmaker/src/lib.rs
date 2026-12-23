@@ -3,7 +3,7 @@
 //! ```no_run
 //! # use booty_cardmaker::*;
 //! # fn main() -> Result<(), Problem> {
-//! let maker = pretend::Pretend::new("/tmp/pretend", std::time::Duration::from_secs(5)).maker();
+//! let maker = CardMaker::new("/home/me/.cache/booty");
 //! let drive = maker.drives()?.remove(0); // the one the person picked
 //! let image = Download { from: Source::File("booty-0.1.0.img.xz".into()), sha256: "00".repeat(32).parse()? };
 //! let job = maker.make(&drive, image, |event| match event {
@@ -32,20 +32,37 @@
 //! drive is 12 GB until its first start in a Pi, which makes it fill the SD card.
 
 mod drive;
+mod file;
 mod job;
+#[cfg(target_os = "linux")]
+#[path = "linux/mod.rs"]
+mod os;
+#[cfg(target_os = "macos")]
+#[path = "macos/mod.rs"]
+mod os;
+#[cfg(windows)]
+#[path = "windows/mod.rs"]
+mod os;
 pub mod pretend;
 mod problem;
+mod real;
+mod update;
+mod write;
 
 pub use drive::{Card, Drive, DriveId, Volume};
 pub use job::{Download, Event, Job, Progress, Sha256, Source, Stage, Watch};
 pub use problem::{Problem, Refusal};
 
 use job::Reporter;
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 /// Does the work on one kind of computer, or pretends to.
 trait System: Send + Sync {
     fn drives(&self) -> Result<Vec<Drive>, Problem>;
+    /// See [`real::Computer::sign`].
+    fn sign(&self) -> Option<String> {
+        None
+    }
     fn make(&self, drive: &DriveId, image: &Download, report: &mut Reporter) -> Result<Card, Problem>;
     fn card(&self, drive: &DriveId) -> Result<Card, Problem>;
     fn update(&self, card: &Card, update: &Download, report: &mut Reporter) -> Result<Card, Problem>;
@@ -58,6 +75,14 @@ pub struct CardMaker {
 }
 
 impl CardMaker {
+    /// `downloads` is a folder of this computer where files from the web are kept, whole or in part. It is made when it
+    /// is first needed.
+    pub fn new(downloads: impl Into<PathBuf>) -> Self {
+        let real =
+            real::Real { computer: os::this_computer(), downloads: downloads.into(), working: Default::default() };
+        Self { system: Arc::new(real) }
+    }
+
     /// The drives an SD card can be made on, now. Never one that is not removable or that the computer runs from.
     pub fn drives(&self) -> Result<Vec<Drive>, Problem> {
         self.system.drives()
