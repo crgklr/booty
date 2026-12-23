@@ -58,8 +58,14 @@ pub(crate) struct Found {
 }
 
 impl Found {
+    pub fn alone(path: &Path, filename: &str) -> io::Result<Self> {
+        let metadata = fs::metadata(path)?;
+        let (size, modified) = (metadata.len(), modified(&metadata));
+        Ok(Self { name: filename.to_owned(), path: path.to_path_buf(), size, modified })
+    }
+
     pub fn filename(&self) -> String {
-        self.path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+        Path::new(&self.name).file_name().unwrap_or_default().to_string_lossy().into_owned()
     }
 
     pub fn same_as(&self, facts: &FileFacts) -> bool {
