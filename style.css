@@ -62,7 +62,7 @@ p { text-wrap: pretty; }
 .hero { background: var(--ink); display: grid; }
 .splash { background: var(--yellow); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: var(--edge); }
 .splash .word { position: absolute; left: var(--edge); top: var(--edge); width: clamp(92px, 9vw, 168px); }
-.b { width: min(76vw, 420px); margin: 44px 0 26px; overflow: visible; }
+.b { width: min(76vw, 420px, 56vh); margin: 44px 0 26px; overflow: visible; }
 .b-under { fill: #e3127e; }
 /* 29px, as on the app's own splash; it breaks into two lines where one does not fit. */
 .loader { font: 29px/1.15 "Booty Label", sans-serif; text-align: center; text-wrap: balance; }
@@ -76,6 +76,14 @@ p { text-wrap: pretty; }
 
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 .loader { animation: arrive 0.3s 0.58s linear both; }
+
+/* On a phone the splash is the whole first screen, and the arrow says there is more. */
+.down { position: absolute; left: 50%; bottom: 0; margin-left: -44px; width: 88px; padding: 14px 14px 26px; display: grid; animation: bounce 1.1s infinite; }
+.down svg { width: 60px; fill: var(--ink); }
+.down:active svg { fill: var(--white); }
+@keyframes bounce { 0%, 100% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); } 50% { transform: translateY(-20px); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); } }
+@media (max-width: 899px) { .splash { min-height: 100vh; min-height: 100svh; justify-content: center; padding-bottom: 104px; } }
+@media (min-width: 900px) { .down { display: none; } }
 
 /* Five systems */
 .home { background: var(--ink); color: var(--white); display: grid; }
@@ -218,7 +226,7 @@ footer p + p { margin-top: 0.8em; }
 @keyframes pulled { from { transform: translateX(100%); } }
 @media (min-width: 600px) and (max-width: 899px) {
   :root { --body: 22px; }
-  .b { width: 460px; }
+  .b { width: min(460px, 42vh); }
   .column h2 { padding-right: 56vw; }
   .roster, .gratis { padding-right: 50vw; }
   .screen .foot { grid-template-columns: 1fr 1fr; }

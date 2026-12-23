@@ -15,7 +15,7 @@ addEventListener('pointerdown', (event) => {
   setTimeout(() => block.classList.remove('hit'), 90);
 });
 
-// The splash: the paintings of the five systems take turns in the B, then it rests.
+// The splash: the paintings of the five systems take turns in the B for as long as it can be seen.
 addEventListener('load', async () => {
   if (still) return;
   const art = $('.b-art');
@@ -30,12 +30,15 @@ addEventListener('load', async () => {
     art.append(image);
     return image;
   }));
-  const pictures = [...others, first];
+  const pictures = [first, ...others];
   let turn = 0;
-  const timer = setInterval(() => {
-    pictures.forEach((picture, n) => { picture.style.visibility = n === turn % 5 ? '' : 'hidden'; });
-    if (++turn === 10) clearInterval(timer);
-  }, 420);
+  let inView = true;
+  new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }).observe($('.b'));
+  setInterval(() => {
+    if (!inView || document.hidden) return;
+    turn = (turn + 1) % pictures.length;
+    pictures.forEach((picture, n) => { picture.style.visibility = n === turn ? '' : 'hidden'; });
+  }, 1000);
 });
 
 // Five systems, one pulled out.
