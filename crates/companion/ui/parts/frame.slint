@@ -1,0 +1,139 @@
+import { Theme } from "@booty/theme.slint";
+import { Touch } from "@booty/block.slint";
+
+// What the system's title bar did, where Booty has none.
+export global Frame {
+    // Linux and Windows. A Mac keeps the system's title bar.
+    in property <bool> own;
+    // The buttons are this tall, and what starts at the top right corner stays below them.
+    out property <length> tall: 24px;
+    // What the buttons are drawn in, on the screen that is there.
+    in-out property <color> on: Theme.white;
+    out property <length> clear: root.own ? root.tall + 10px : 0px;
+    callback close;
+    // Pulls at an edge or a corner: -1 left or up, 1 right or down.
+    callback resize(int, int);
+}
+
+component FrameButton inherits Rectangle {
+    in property <string> name;
+    out property <color> ink: !touch.pressed ? Frame.on : Frame.on == Theme.white ? Theme.ink : Theme.white;
+    callback go;
+    width: 38px;
+    height: Frame.tall;
+    background: Frame.on.with-alpha(touch.pressed ? 1 : touch.has-hover ? 0.25 : 0);
+    animate background { duration: touch.pressed ? 0ms : 80ms; }
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => { root.go(); }
+    touch := TouchArea {
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+        clicked => { root.go(); }
+    }
+    @children
+}
+
+// A press here goes on as the desktop's own resizing.
+component Grip inherits TouchArea {
+    in property <int> across;
+    in property <int> down;
+    mouse-cursor: root.across == 0 ? MouseCursor.ns-resize : root.down == 0 ? MouseCursor.ew-resize
+        : root.across == root.down ? MouseCursor.nwse-resize : MouseCursor.nesw-resize;
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+            Frame.resize(root.across, root.down);
+        }
+    }
+}
+
+// Over every screen, and with no bar behind it: the top moves the window, the edges resize it, and two buttons are in the corner.
+export component WindowFrame {
+    in-out property <bool> maximized;
+    property <length> edge: 5px;
+    property <length> corner: 16px;
+    // Whole pixels of the screen, so that lines stay sharp at every scale.
+    property <length> line: max(1phx, round(2.4px / 1phx) * 1phx);
+
+    WindowMoveArea {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: Frame.tall;
+        TouchArea { double-clicked => { root.maximized = !root.maximized; } }
+    }
+
+    FrameButton {
+        x: root.width - 2 * self.width;
+        y: 0px;
+        name: root.maximized ? @tr("Restore down") : @tr("Maximize");
+        go => { root.maximized = !root.maximized; }
+        Rectangle {
+            property <length> side: round(11px / 1phx) * 1phx;
+            x: round((parent.width - self.width) / 2 / 1phx) * 1phx;
+            y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+            width: self.side;
+            height: root.maximized ? root.line : self.side;
+            border-width: root.line;
+            border-color: parent.ink;
+        }
+    }
+    FrameButton {
+        x: root.width - self.width;
+        y: 0px;
+        name: @tr("Close Booty");
+        go => { Frame.close(); }
+        Path {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 11px;
+            height: 11px;
+            viewbox-width: 11;
+            viewbox-height: 11;
+            stroke: parent.ink;
+            stroke-width: 2.6px;
+            commands: "M 0 0 L 11 11 M 11 0 L 0 11";
+        }
+    }
+
+    if !root.maximized: Rectangle {
+        for side in [-1, 1]: Grip {
+            across: side;
+            x: side < 0 ? 0px : root.width - root.edge;
+            y: root.corner;
+            width: root.edge;
+            height: root.height - 2 * root.corner;
+        }
+        for side in [-1, 1]: Grip {
+            down: side;
+            x: root.corner;
+            y: side < 0 ? 0px : root.height - root.edge;
+            width: root.width - 2 * root.corner;
+            height: root.edge;
+        }
+        // A corner is held at either of its two edges, so it takes nothing from the button in it.
+        for corner in [{ across: -1, down: -1 }, { across: 1, down: -1 }, { across: -1, down: 1 }, { across: 1, down: 1 }]: Rectangle {
+            x: corner.across < 0 ? 0px : root.width - root.corner;
+            y: corner.down < 0 ? 0px : root.height - root.corner;
+            width: root.corner;
+            height: root.corner;
+            Grip {
+                across: corner.across;
+                down: corner.down;
+                x: 0px;
+                y: corner.down < 0 ? 0px : root.corner - root.edge;
+                width: root.corner;
+                height: root.edge;
+            }
+            Grip {
+                across: corner.across;
+                down: corner.down;
+                x: corner.across < 0 ? 0px : root.corner - root.edge;
+                y: 0px;
+                width: root.edge;
+                height: root.corner;
+            }
+        }
+        // The desktop draws no shadow around a window without a title bar.
+        Rectangle { border-width: 1phx; border-color: Theme.char(0.3); }
+    }
+}

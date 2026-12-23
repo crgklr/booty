@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleExecutable</key><string>booty-companion</string>
+    <key>CFBundleIconFile</key><string>booty</string>
+    <key>CFBundleIdentifier</key><string>io.github.crgklr.booty</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Booty</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>VERSION</string>
+    <key>CFBundleVersion</key><string>VERSION</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key><string>SYSTEM</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSRemovableVolumesUsageDescription</key><string>Booty puts your games on the SD card.</string>
+</dict>
+</plist>

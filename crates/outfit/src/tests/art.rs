@@ -127,7 +127,9 @@ fn one_file_that_will_not_come_is_left_out() {
     shop.server.on("11/video", [Reply::CutOff(shop.clip.clone())]);
     let card = shop.card();
     let report = fetch(&card);
-    assert_eq!(report.without, [("Alpha".into(), ArtProblem::Gone), ("Alpha".into(), ArtProblem::Damaged)]);
+    // Two come at once, so either may be given up first.
+    assert_eq!(report.without.len(), 2);
+    assert!([ArtProblem::Gone, ArtProblem::Damaged].iter().all(|why| report.without.contains(&("Alpha".into(), *why))));
     assert_eq!((report.got, report.stopped, report.wanted.files), (2, vec![], 0), "nothing more to try today");
     assert_eq!(shop.art(), ALL[..2]);
     let asked = shop.server.asked().len();
@@ -137,6 +139,33 @@ fn one_file_that_will_not_come_is_left_out() {
     shop.server.on("11/wheel(wor)", [Reply::File(shop.logo.clone())]);
     shop.server.on("11/video", [Reply::File(shop.clip.clone())]);
     assert_eq!((fetch(&shop.card()).got, shop.art()), (3, ALL.map(String::from).to_vec()));
+}
+
+#[test]
+fn a_picture_that_fails_is_fetched_later_in_the_same_session() {
+    // A refusal is taken at its word until later. Everything else is tried three times at once.
+    for (bad, times) in [(Reply::Status(503, ""), 5), (Reply::Status(403, ""), 3), (Reply::CutOff(jpeg(60, 80, 1)), 5)]
+    {
+        let shop = Shop::new();
+        let mut replies = vec![bad; times];
+        replies.push(Reply::File(jpeg(60, 80, 1)));
+        shop.server.on("t_cover_big_2x/cover.jpg", replies);
+        let report = fetch(&shop.card());
+        assert_eq!((report.got, report.without, report.stopped), (5, vec![], vec![]));
+        assert_eq!(shop.art(), ALL);
+    }
+}
+
+#[test]
+fn a_picture_that_never_comes_is_named_and_comes_with_the_next_opening() {
+    let shop = Shop::new();
+    shop.server.on("t_cover_big_2x/cover.jpg", [Reply::Status(503, "")]);
+    let report = fetch(&shop.card());
+    assert_eq!((report.got, report.stopped), (4, vec![]), "the others came, so the connection is there");
+    assert_eq!(report.without, [("Alpha".to_owned(), ArtProblem::NoAnswer)]);
+    assert_eq!(report.wanted.files, 1);
+    shop.server.on("t_cover_big_2x/cover.jpg", [Reply::File(jpeg(60, 80, 1))]);
+    assert_eq!((fetch(&shop.card()).got, shop.art()), (1, ALL.map(String::from).to_vec()));
 }
 
 #[test]
@@ -152,7 +181,10 @@ fn a_changed_file_is_taken_only_if_it_fits() {
         shop.server.on("11/video", [Reply::File(new)]);
         let report = fetch(&shop.card());
         assert_eq!(report.stopped, []);
-        (report.got, report.without.into_iter().map(|(_, why)| why).collect::<Vec<_>>())
+        // The clip and the picture come from two sites at once, and either may be first.
+        let mut why: Vec<_> = report.without.into_iter().map(|(_, why)| why).collect();
+        why.sort_by_key(|why| *why == ArtProblem::Damaged);
+        (report.got, why)
     };
     let shot = jpeg(64, 48, 5);
     assert_eq!(try_with(png(800, 200, 2), clip(8, false), shot.clone()), (5, vec![]));
@@ -235,17 +267,18 @@ fn cancelling_ends_a_stuck_download_at_once() {
 #[test]
 fn an_sd_card_pulled_out_ends_it_and_the_rest_comes_later() {
     let shop = Shop::new();
+    shop.desk.can_be_pulled_out();
     shop.server.on("11/video", [Reply::Slow(shop.clip.clone())]);
     let card = shop.card();
     let mut pulled = false;
     let report = card.fetch_art(Some(&login()), &Cancel::new(), &mut |step| {
         if matches!(step, ArtStep::Coming { done: 3, .. }) && !pulled {
             pulled = true;
-            fs::rename(shop.desk.at("sd"), shop.desk.at("pocket")).unwrap();
+            shop.desk.pull_out();
         }
     });
     assert_eq!(report.stopped, [Stopped::Card(CardProblem::Gone)]);
-    fs::rename(shop.desk.at("pocket"), shop.desk.at("sd")).unwrap();
+    shop.desk.put_in();
     let report = fetch(&card);
     assert_eq!((report.got, report.stopped, shop.art()), (2, vec![], ALL.map(String::from).to_vec()));
 }

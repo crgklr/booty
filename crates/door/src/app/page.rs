@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::{
-    Face, OptionRow, PageView, ReplaceView, RosterName,
+    OptionRow, PageView, ReplaceView, RosterName,
     flip::Flip,
-    ink::{self, CAP},
+    ink::{self, CAP, Face},
     slam::Rect,
 };
 use booty_library::{GameKey, Highlight, Need, Options};

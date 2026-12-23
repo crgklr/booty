@@ -1,0 +1,190 @@
+# Tests the companion app on Mac, Windows and Linux, packs it for each, and starts what it packed.
+# The packages, and pictures of their first screens, stay with the run.
+name: packages
+
+on:
+  push:
+    branches: [companion]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build in Booty's ScreenScraper login, from the repository's secrets
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: 1.100.1
+  CARGO_PROFILE_DEV_OPT_LEVEL: 1
+  TESTED: -p booty-companion -p booty-outfit -p booty-library -p booty-rom -p booty-ui --features booty-companion/dev
+  # Only a release started by hand has the login. No other build is told it, and each says that it cannot get art.
+  RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST" --profile minimal -c clippy -t x86_64-apple-darwin,aarch64-apple-darwin && rustup default "$RUST"
+      - name: Pack
+        run: |
+          [ "$RELEASE" = false ] || [ -n "$BOOTY_SS_DEVID" -a -n "$BOOTY_SS_DEVPASSWORD" ] || { echo "The login is not in the secrets"; exit 1; }
+          crates/companion/packaging/mac.sh packed
+        env:
+          BOOTY_SS_DEVID: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVID || '' }}
+          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVPASSWORD || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Booty for Mac
+          path: packed/Booty.dmg
+          if-no-files-found: error
+
+  mac-start:
+    needs: mac
+    # The tests say something even when the packing failed.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Booty for Mac
+      - name: Start
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" Booty.dmg
+          cp -R "$RUNNER_TEMP/disk/Booty.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          lipo -archs /Applications/Booty.app/Contents/MacOS/booty-companion
+          open --stdout "$PWD/said.txt" --stderr "$PWD/said.txt" /Applications/Booty.app
+          sleep 25
+          cat said.txt
+          mkdir pictures
+          screencapture -x "pictures/${{ matrix.on }}.png"
+          pgrep -x booty-companion
+          sips -s format bmp "pictures/${{ matrix.on }}.png" --out screen.bmp
+          python3 crates/companion/packaging/drawn.py screen.bmp
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: First screen on ${{ matrix.on }}
+          path: pictures
+      - if: ${{ !cancelled() }}
+        run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST"
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked $TESTED
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked $TESTED --all-targets -- -D warnings
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install $env:RUST --profile minimal -c clippy; rustup default $env:RUST
+      - name: Pack
+        run: |
+          if ($env:RELEASE -ne 'false' -and -not ($env:BOOTY_SS_DEVID -and $env:BOOTY_SS_DEVPASSWORD)) { throw 'The login is not in the secrets' }
+          crates\companion\packaging\windows.ps1 packed
+        env:
+          BOOTY_SS_DEVID: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVID || '' }}
+          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVPASSWORD || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Booty for Windows
+          path: packed/Booty-Windows.zip
+          if-no-files-found: error
+      - name: Start
+        run: |
+          Expand-Archive packed\Booty-Windows.zip "$env:RUNNER_TEMP\unpacked"
+          $app = Start-Process "$env:RUNNER_TEMP\unpacked\Booty\Booty.exe" -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = [Drawing.Bitmap]::new($size.Width, $size.Height)
+          [Drawing.Graphics]::FromImage($picture).CopyFromScreen($size.Location, [Drawing.Point]::Empty, $size.Size)
+          mkdir pictures | Out-Null
+          $picture.Save("$PWD\pictures\windows-2025.png")
+          $picture.Save("$PWD\screen.bmp", [Drawing.Imaging.ImageFormat]::Bmp)
+          if ($app.HasExited) { throw "It ended by itself: $($app.ExitCode)" }
+          python crates\companion\packaging\drawn.py screen.bmp
+          if ($LASTEXITCODE) { throw 'Its first screen is not there' }
+          Stop-Process $app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: First screen on windows-2025
+          path: pictures
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked $env:TESTED.Split(' ')
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked $env:TESTED.Split(' ') --all-targets -- -D warnings
+
+  linux:
+    # Old on purpose: what is built here runs on Ubuntu 22.04, Debian 12, Fedora 36 and everything newer.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST"
+      - name: What it is built with, and a screen
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libfontconfig-dev libxkbcommon-x11-0 libgl1-mesa-dri libegl1 fuse3 xvfb imagemagick
+          get() { curl -fsSLo "$1" "$2" && echo "$3  $1" | sha256sum -c; }
+          get appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          get runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+          chmod +x appimagetool
+      - name: Pack
+        run: |
+          [ "$RELEASE" = false ] || [ -n "$BOOTY_SS_DEVID" -a -n "$BOOTY_SS_DEVPASSWORD" ] || { echo "The login is not in the secrets"; exit 1; }
+          crates/companion/packaging/linux.sh packed appimagetool runtime
+        env:
+          BOOTY_SS_DEVID: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVID || '' }}
+          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVPASSWORD || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Booty for Linux
+          path: packed/Booty-x86_64.AppImage
+          if-no-files-found: error
+      - name: Start
+        run: |
+          mkdir pictures
+          export DISPLAY=:9
+          Xvfb :9 -screen 0 1280x800x24 &
+          sleep 2
+          packed/Booty-x86_64.AppImage &
+          app=$!
+          sleep 20
+          import -window root pictures/ubuntu-22.04.png
+          kill -0 "$app"
+          convert pictures/ubuntu-22.04.png -type TrueColor BMP3:screen.bmp
+          python3 crates/companion/packaging/drawn.py screen.bmp
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: First screen on ubuntu-22.04
+          path: pictures
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked $TESTED
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked $TESTED --all-targets -- -D warnings

@@ -47,7 +47,8 @@ card.fetch_art(Some(&login), &cancel, &mut |step| ...);     // for those games o
 ## Logins
 
 - Booty's own comes from `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD` when this crate is compiled. Without them `can_download()` is false.
-  Anyone who takes a release apart can find it in there; no app can prevent that.
+  `build.rs` scrambles it with a new key each time, so it is not in the program as plain text. Somebody determined can still
+  dig it out; no app can prevent that. GitHub keeps it as a secret of the repository and gives it only to a release run.
 - ScreenScraper wants both logins in the address. No address is put in an error or a log. ureq would log it at trace level, so this
   crate turns that level off for the whole program (`max_level_debug` in `Cargo.toml`). A test listens in and checks.
 

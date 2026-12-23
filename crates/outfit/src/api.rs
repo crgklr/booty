@@ -123,6 +123,8 @@ pub struct ArtWanted {
 pub enum AddStep {
     /// Looking through folders and zip files. `found` game files so far.
     Looking { found: usize },
+    /// All of them, in the order they are copied: what each is called until it has been read.
+    Found(Vec<String>),
     /// `done` files are finished. This one is being read to see what it is.
     Reading { file: String, done: usize, of: usize },
     /// `written` counts over all files, and so does `total`, which can grow or shrink a little on the way.
@@ -231,6 +233,9 @@ pub enum ArtProblem {
     Changed,
     #[error("This file kept arriving damaged.")]
     Damaged,
+    /// Other files of the same site came. It is asked for again when the SD card is opened next.
+    #[error("The site did not answer for this file.")]
+    NoAnswer,
 }
 
 /// Where a person stands with ScreenScraper today.
@@ -264,11 +269,11 @@ pub enum OpenProblem {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CardProblem {
-    #[error("The SD card is gone. Put it back in to carry on.")]
+    #[error("The SD card is gone. Reconnect it to carry on.")]
     Gone,
     #[error("The SD card is full.")]
     Full,
-    #[error("The SD card is locked. Slide the small switch on its side, then put it back in.")]
+    #[error("The SD card is locked. Slide the small switch on its side, then reconnect it.")]
     ReadOnly,
     /// The text is for the log.
     #[error("The SD card is not working right. Try another one.")]
@@ -277,7 +282,7 @@ pub enum CardProblem {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LoginProblem {
-    #[error("This build of the app cannot download art.")]
+    #[error("This copy is only for testing. It cannot sign in to ScreenScraper.")]
     NotInThisBuild,
     #[error("ScreenScraper does not know this name and password.")]
     WrongLogin,

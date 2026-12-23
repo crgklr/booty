@@ -191,6 +191,8 @@ impl Outfit for Card {
         let _turn = self.turn();
         let mut report = AddReport::default();
         step(AddStep::Looking { found: dropped.len() });
+        let name = |path: &PathBuf| booty_library::title_of(&path.file_name().unwrap_or_default().to_string_lossy());
+        step(AddStep::Found(dropped.iter().map(name).collect()));
         for (n, path) in dropped.iter().enumerate() {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             match self.add_one(&name, n, dropped.len(), cancel, step) {

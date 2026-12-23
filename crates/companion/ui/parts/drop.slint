@@ -1,0 +1,246 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Side } from "@booty/words.slint";
+import { Touch } from "@booty/block.slint";
+import { Key, Keyboard } from "key.slint";
+
+// What the drop zone is laid out by. While its size changes, all of it changes evenly.
+export struct ZoneLook {
+    // Its width before it was fitted to whole pixels.
+    exact: length,
+    // The words are laid out for this width, with this much room and this far from the top and the bottom.
+    words-for: length,
+    words-room: length,
+    words-edge: length,
+    inset: length,
+    head: length,
+    thick: length,
+    pad: length,
+    // From one dash to the next.
+    across: length,
+    down: length,
+}
+
+// One side of the outline. Its first dash stays where it is: at the right, or at the top. The last one closes the
+// corner at the other end, and while the side changes its length the others slide under it.
+component Dashes inherits Rectangle {
+    in property <bool> across;
+    in property <length> thick;
+    in property <color> ink;
+    in property <length> each;
+    // 1: dashes. 0: one solid line.
+    in property <float> open;
+    // Sharp edges at rest, and even steps on the way.
+    in property <bool> moving;
+    property <length> long: root.across ? root.width : root.height;
+    property <length> dash: root.each - root.thick * 2.2;
+    property <int> count: max(1, ceil((root.long - root.dash) / root.each - 0.01)) + 1;
+    pure function sharp(at: length) -> length { root.moving ? at : round(at / 1px) * 1px }
+    for n in root.count: Rectangle {
+        property <length> start: n == root.count - 1 ? root.long - root.dash : root.sharp(n * root.each);
+        property <length> size: n == root.count - 1 ? root.dash
+            : min(root.long - self.start, root.each - root.thick * 2.2 * root.open + 0.5px + (1 - root.open) * 1px);
+        x: root.across ? root.long - self.start - self.size : 0px;
+        y: root.across ? 0px : self.start;
+        width: root.across ? self.size : root.thick;
+        height: root.across ? root.thick : self.size;
+        background: root.ink;
+    }
+}
+
+component Outline inherits Rectangle {
+    in property <ZoneLook> look;
+    in property <color> ink;
+    in property <float> open;
+    in property <bool> moving;
+    property <length> thick: root.look.thick;
+    Dashes { x: 0px; y: 0px; width: root.width; height: root.thick; across: true; each: root.look.across; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+    Dashes { x: 0px; y: root.height - root.thick; width: root.width; height: root.thick; across: true; each: root.look.across; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+    Dashes { x: 0px; y: 0px; width: root.thick; height: root.height; each: root.look.down; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+    Dashes { x: root.width - root.thick; y: 0px; width: root.thick; height: root.height; each: root.look.down; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+}
+
+// A game file on its way to the SD card.
+component Picture inherits Rectangle {
+    in property <color> sheet;
+    in property <color> arrow;
+    in property <bool> moving;
+    property <bool> down;
+    clip: true;
+    Timer {
+        interval: 320ms;
+        running: root.moving;
+        triggered => { root.down = !root.down; }
+    }
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.moving && root.down ? root.height * 0.13 : 0px;
+        animate y { duration: 300ms; easing: ease-in-out-quad; }
+        width: root.width * 0.62;
+        height: self.width * 1.3;
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: 130;
+            fill: root.sheet;
+            commands: "M 0 0 L 70 0 L 100 30 L 100 130 L 0 130 Z";
+        }
+        Path {
+            x: parent.width * 0.16;
+            y: parent.height * 0.17;
+            width: parent.width * 0.68;
+            height: parent.height * 0.508;
+            viewbox-width: 68;
+            viewbox-height: 66;
+            fill: root.arrow;
+            commands: "M 22 0 L 46 0 L 46 30 L 68 30 L 34 66 L 0 30 L 22 30 Z";
+        }
+    }
+    front := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height;
+        width: root.width * 0.86;
+        height: root.height * 0.5;
+        clip: true;
+        Path {
+            x: 0px;
+            y: 0px;
+            width: front.width;
+            height: front.width * 4 / 3;
+            viewbox-width: 300;
+            viewbox-height: 400;
+            fill: Theme.ink;
+            commands: "M 0 0 L 243 0 L 300 57 L 300 400 L 0 400 Z";
+        }
+        Image {
+            width: front.width * 0.5;
+            height: self.width * 594 / 600;
+            y: (front.height - self.height) / 2 + front.width * 0.03;
+            source: @image-url("@booty/../assets/logo-b.png");
+        }
+    }
+}
+
+// Where games are dropped. All of it is one button, too: it opens the system's window for picking files.
+export component DropZone inherits Rectangle {
+    // Files are over the window now, and how many.
+    in property <bool> over;
+    in property <int> files;
+    in property <ZoneLook> look;
+    in property <bool> moving;
+    // The only thing on the shelf: it also has a button to see, and says what it takes.
+    in property <bool> alone;
+    callback choose;
+
+    property <bool> down: touch.pressed || scope.down;
+    property <bool> focused: scope.has-focus && Keyboard.used;
+    // It lights up: white, as every block does under a press, and stays so for as long as files are over it.
+    out property <bool> lit: root.over || root.down;
+    property <color> on: root.lit ? Theme.ink : Theme.white;
+    background: root.lit ? Theme.white : touch.has-hover ? #000000.mix(Theme.pink, 0.1) : Theme.pink;
+    animate background { duration: root.lit ? 0ms : 90ms; }
+    clip: true;
+    accessible-role: button;
+    accessible-label: @tr("Drop games here, or choose files");
+    accessible-action-default => { root.choose(); }
+
+    scope := FocusScope {
+        property <bool> down;
+        enabled: !root.alone;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { Keyboard.used = true; self.down = true; return accept; }
+            reject
+        }
+        key-released(event) => {
+            if (self.down) { self.down = false; root.choose(); return accept; }
+            reject
+        }
+        focus-lost(reason) => { self.down = false; }
+    }
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+        clicked => { root.choose(); }
+    }
+
+    // Dashed while it waits, closed when files are over it or the keyboard is on it.
+    property <length> inset: root.look.inset;
+    property <length> head: root.look.head;
+    property <length> thick: root.look.thick;
+    property <float> open: root.over || root.focused ? 0 : 1;
+    animate open { duration: 160ms; easing: ease-out; }
+    Outline {
+        x: root.inset;
+        y: root.head;
+        width: root.width - 2 * root.inset;
+        height: root.height - root.head - root.inset;
+        look: root.look;
+        moving: root.moving;
+        ink: root.lit ? Theme.pink : Theme.white;
+        open: root.open;
+    }
+
+    // What is in it, from the top down, in the middle.
+    property <string> count: @tr("{n} FILE" | "{n} FILES" % root.files);
+    property <[string]> lines: root.over
+        ? (root.look.words-for > 560px ? [@tr("DROP {}", root.count)] : [@tr("DROP"), root.count])
+        : root.look.words-for > 560px ? [@tr("DROP GAMES HERE")]
+        : root.look.words-for > 260px ? [@tr("DROP GAMES"), @tr("HERE")]
+        : [@tr("DROP"), @tr("GAMES"), @tr("HERE")];
+    // They keep one size, unless there is no room for it yet, or no longer. A soft landing a little too far is no reason.
+    property <length> room: min(root.look.words-room, root.look.exact - 2 * (root.inset + root.thick) - root.look.pad / 2);
+    property <length> inside: root.height - 2 * root.look.words-edge;
+    pure function wide(n: int) -> float { n < root.lines.length ? Ink.width(root.lines[n], Face.poster) : 0 }
+    property <length> size: min(root.room / max(0.1, max(root.wide(0), max(root.wide(1), root.wide(2)))),
+        root.inside * (root.lines.length == 1 ? 0.27 : root.lines.length == 2 ? 0.25 : 0.16));
+    property <length> lead: root.size * (Theme.cap + 0.14);
+    property <length> words: root.lines.length * root.lead - root.size * 0.14;
+    property <length> gap: root.inside * 0.05;
+    property <length> picture: min(root.inside * (root.alone ? 0.36 : 0.42), root.room * 1.5);
+    property <length> key-tall: root.alone ? max(64px, root.inside * 0.16) : 0px;
+    property <length> note: root.alone ? min(26px, root.room / 18) : 0px;
+    property <length> all: root.picture + root.gap + root.words
+        + (root.alone ? 2 * root.gap + root.note * Theme.cap + root.key-tall : 0px);
+    property <length> top: (root.height - root.all) / 2;
+    // Counted from the right, the side that never moves.
+    property <length> middle: root.width - root.look.exact / 2;
+
+    Picture {
+        x: root.middle - self.width / 2;
+        y: root.top;
+        width: root.picture * 0.66;
+        height: root.picture;
+        sheet: root.lit ? Theme.pink : Theme.white;
+        arrow: root.lit ? Theme.white : Theme.pink;
+        moving: root.over;
+    }
+    for line[n] in root.lines: Words {
+        x: root.middle;
+        y: root.top + root.picture + root.gap + n * root.lead;
+        text: line;
+        face: Face.poster;
+        size: root.size;
+        side: Side.center;
+        color: root.on;
+    }
+    if root.alone: Words {
+        x: root.middle;
+        y: root.top + root.picture + 2 * root.gap + root.words;
+        text: @tr("Game files, folders or zips.");
+        size: root.note;
+        side: Side.center;
+        color: root.on;
+    }
+    // Nobody can click with files in hand.
+    if root.alone && !root.over: Key {
+        x: root.middle - self.width / 2;
+        y: root.top + root.all - self.height;
+        width: min(root.room, max(300px, root.key-tall * 4));
+        height: root.key-tall;
+        big: true;
+        most: self.height * 0.62;
+        text: @tr("CHOOSE FILES");
+        fill: Theme.ink;
+        go => { root.choose(); }
+    }
+}

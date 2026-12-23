@@ -1,0 +1,106 @@
+import { Theme, Ink, Face, Fit } from "@booty/theme.slint";
+import { Touch } from "@booty/block.slint";
+import { Keyboard } from "parts/key.slint";
+import { Frame, WindowFrame } from "parts/frame.slint";
+import { Slot, SlotView, SlotScene } from "screens/slot.slint";
+import { Pick, PickView, DriveFace } from "screens/pick.slint";
+import { Ask, AskView, Question } from "screens/ask.slint";
+import { Making, MakingView, Doing } from "screens/making.slint";
+import { Shelf, ShelfView, SpineFace, SpinePlace, ClipFace, Band, Notice } from "screens/shelf.slint";
+import { ZoneLook } from "parts/drop.slint";
+import { LeftOut, LeftOutView, LeftFile } from "screens/left_out.slint";
+import { SignIn, SignInView } from "screens/sign_in.slint";
+import { About, AboutView } from "screens/about.slint";
+
+export {
+    Ink, Face, Fit, Touch, Keyboard, Frame, SlotView, SlotScene, PickView, DriveFace, AskView, Question, MakingView, Doing, ShelfView,
+    SpineFace, SpinePlace, ClipFace, ZoneLook, Band, Notice, LeftOutView, LeftFile, SignInView, AboutView,
+}
+
+export enum Kind { slot, pick, ask, making, shelf, left-out, sign-in, about }
+
+// Calls back once for every frame drawn while something moves, and not at all when nothing does.
+export global Motion {
+    in property <bool> running;
+    callback frame();
+}
+
+export component Companion inherits Window {
+    title: "Booty";
+    // Smaller where the screen is.
+    in property <length> opens-width: 1200px;
+    in property <length> opens-height: 760px;
+    preferred-width: root.opens-width;
+    preferred-height: root.opens-height;
+    min-width: 900px;
+    min-height: 600px;
+    no-frame: Frame.own;
+    background: Theme.ink;
+    icon: @image-url("@booty/../assets/logo-b.png");
+
+    in property <Kind> now: Kind.slot;
+    // The screen being left, drawn until the new one has pushed it out.
+    in property <Kind> other: Kind.slot;
+    // 1 when the new screen is still outside the window, 0 when it has arrived.
+    in property <float> away;
+    // A new screen comes from the right. Going back, it comes from the left.
+    in property <bool> back;
+
+    // Escape, and Ctrl or Command with O.
+    callback escape;
+    callback open-files;
+
+    property <duration> tick: Motion.running ? animation-tick() : 0ms;
+    changed tick => {
+        if (Motion.running) {
+            Motion.frame();
+        }
+    }
+
+    // What reads well on the top right corner of the screen that is there.
+    property <color> corner: root.now == Kind.slot ? SlotView.on : root.now == Kind.pick ? PickView.corner : root.now == Kind.ask ? AskView.on
+        : root.now == Kind.making ? MakingView.corner : root.now == Kind.shelf ? ShelfView.corner : root.now == Kind.about ? Theme.white : Theme.ink;
+    changed corner => { Frame.on = root.corner; }
+    init => { Frame.on = root.corner; }
+
+    pure function shows(kind: Kind) -> bool { root.now == kind || (root.away > 0 && root.other == kind) }
+    pure function place(kind: Kind) -> length {
+        round(root.width * (root.back ? -1 : 1) * (root.now == kind ? root.away : root.away - 1) / 1px) * 1px
+    }
+
+    // Hears every key first. Where a screen has nothing to begin with, it holds the keyboard, but Tab never stops here.
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        init => { self.focus(); }
+        capture-key-pressed(event) => {
+            if (event.text == Key.Tab || event.text == Key.Backtab) {
+                Keyboard.used = true;
+                return reject;
+            }
+            if (event.text == Key.Escape) {
+                root.escape();
+                return accept;
+            }
+            if (event.modifiers.control && event.text == "o") {
+                root.open-files();
+                return accept;
+            }
+            reject
+        }
+        if root.shows(Kind.slot): Slot { x: root.place(Kind.slot); width: root.width; height: root.height; init => { keys.focus(); } }
+        if root.shows(Kind.pick): Pick { x: root.place(Kind.pick); width: root.width; height: root.height; init => { keys.focus(); } }
+        // The keyboard goes to the new screen as it starts to come in.
+        if root.shows(Kind.ask): Ask { x: root.place(Kind.ask); width: root.width; height: root.height; init => { self.take(); } }
+        if root.shows(Kind.making): Making { x: root.place(Kind.making); width: root.width; height: root.height; init => { self.take(); } }
+        if root.shows(Kind.shelf): Shelf { x: root.place(Kind.shelf); width: root.width; height: root.height; init => { self.take(); } }
+        if root.shows(Kind.left-out): LeftOut { x: root.place(Kind.left-out); width: root.width; height: root.height; init => { self.take(); } }
+        if root.shows(Kind.sign-in): SignIn { x: root.place(Kind.sign-in); width: root.width; height: root.height; init => { self.take(); } }
+        if root.shows(Kind.about): About { x: root.place(Kind.about); width: root.width; height: root.height; init => { self.take(); } }
+    }
+
+    if Frame.own: WindowFrame {
+        width: root.width;
+        height: root.height;
+        maximized <=> root.maximized;
+    }
+}

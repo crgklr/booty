@@ -14,7 +14,8 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::{
-        Mutex, PoisonError,
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, RecvTimeoutError, Sender},
     },
     thread,
@@ -27,6 +28,10 @@ const IGDB_AT_ONCE: usize = 4;
 /// Whatever ScreenScraper allows, more than this only makes the SD card slower.
 const MOST_AT_ONCE: u32 = 6;
 const TRIES: u32 = 3;
+/// A picture that still does not come is asked for again after these many seconds, while the others go on.
+const LATER: [u64; 3] = [5, 20, 60];
+/// So many files of one site in a row without an answer, and the connection is gone.
+const SILENT: usize = 3;
 /// A file the catalog does not know may be larger than it says, but not without end.
 const LARGEST_PICTURE: u64 = 40_000_000;
 const LARGEST_VIDEO: u64 = 400_000_000;
@@ -102,6 +107,91 @@ enum Event {
     Stopped(Stopped),
 }
 
+/// The files to get from one site.
+struct Line {
+    turns: Mutex<VecDeque<Turn>>,
+    /// How many files in a row got no answer, and how many of them mean that nobody is there.
+    silent: AtomicUsize,
+    enough: usize,
+    /// Any file has come, so the site can be reached.
+    came: AtomicBool,
+}
+
+struct Turn {
+    job: Job,
+    /// How often it was put off.
+    round: usize,
+    ready: Instant,
+}
+
+enum Next {
+    Turn(Box<Turn>),
+    /// There are more, but not yet.
+    Wait,
+    End,
+}
+
+impl Line {
+    fn new(jobs: VecDeque<Job>) -> Self {
+        let (enough, ready) = (jobs.len().clamp(2, SILENT), Instant::now());
+        let turns = jobs.into_iter().map(|job| Turn { job, round: 0, ready }).collect();
+        Self { turns: Mutex::new(turns), silent: AtomicUsize::new(0), enough, came: AtomicBool::new(false) }
+    }
+
+    fn held(&self) -> MutexGuard<'_, VecDeque<Turn>> {
+        self.turns.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn next(&self) -> Next {
+        let mut turns = self.held();
+        let now = Instant::now();
+        match turns.iter().position(|turn| turn.ready <= now).and_then(|n| turns.remove(n)) {
+            Some(turn) => Next::Turn(Box::new(turn)),
+            None if turns.is_empty() => Next::End,
+            None => Next::Wait,
+        }
+    }
+
+    /// Takes note of how one turn ended. `true`: it was not this file's fault, there is no connection.
+    fn hear(&self, turn: &Turn, end: &Result<bool, Trouble>) -> bool {
+        match end {
+            Err(Trouble::Without(ArtProblem::NoAnswer)) => {
+                let first = turn.round == 0;
+                let silent = self.silent.fetch_add(usize::from(first), Ordering::Relaxed) + usize::from(first);
+                let last = turn.round == LATER.len() && !self.came.load(Ordering::Relaxed);
+                first && silent >= self.enough || last
+            }
+            _ => {
+                self.silent.store(0, Ordering::Relaxed);
+                self.came.fetch_or(end.is_ok(), Ordering::Relaxed);
+                false
+            }
+        }
+    }
+
+    /// Whether it is worth asking for this one again later. If so, it gets another turn.
+    fn put_off(&self, turn: &Turn, why: ArtProblem) -> bool {
+        let rounds = match (&turn.job.art.from, why) {
+            (_, ArtProblem::Changed) => 0,
+            // Its server is a cache in many places, and one of them can be wrong for a moment.
+            (ArtFrom::Igdb { .. }, _) => LATER.len(),
+            (ArtFrom::ScreenScraper { .. }, ArtProblem::NoAnswer) => LATER.len(),
+            // Each request is one of the person's day, and a miss counts more.
+            (ArtFrom::ScreenScraper { .. }, ArtProblem::Damaged) => 1,
+            (ArtFrom::ScreenScraper { .. }, ArtProblem::Gone) => 0,
+        };
+        let name = turn.job.art.path.display();
+        let Some(&seconds) = LATER[..rounds].get(turn.round) else {
+            log::warn!("{name} did not come: {why}");
+            return false;
+        };
+        log::info!("{name} did not come: {why} Again in {seconds} seconds.");
+        let ready = Instant::now() + Duration::from_secs(seconds) / SPEED;
+        self.held().push_back(Turn { job: turn.job.clone(), round: turn.round + 1, ready });
+        true
+    }
+}
+
 /// Why one file did not come.
 enum Trouble {
     Without(ArtProblem),
@@ -159,7 +249,7 @@ impl Fetching<'_> {
         let session = if site.is_empty() { None } else { self.sign_in(&shared, login, &mut report) };
         let threads = session.as_ref().map_or(0, |session| session.account().threads.min(MOST_AT_ONCE) as usize);
         let (site_count, picture_count) = (threads.min(site.len()), IGDB_AT_ONCE.min(pictures.len()));
-        let (site, pictures) = (Mutex::new(site), Mutex::new(pictures));
+        let (site, pictures) = (Line::new(site), Line::new(pictures));
         let (send, events) = mpsc::channel();
         thread::scope(|scope| {
             for _ in 0..site_count {
@@ -263,7 +353,9 @@ impl Fetching<'_> {
                 self.settle(&job, tally, step);
             }
             Event::Without { job, why } => {
-                files(&job.art).for_each(|(path, ..)| (self.give_up)(path));
+                if why != ArtProblem::NoAnswer {
+                    files(&job.art).for_each(|(path, ..)| (self.give_up)(path));
+                }
                 report.without.push((job.title.clone(), why));
                 self.settle(&job, tally, step);
             }
@@ -314,18 +406,35 @@ impl Tally {
 }
 
 impl Shared<'_> {
-    /// One worker: takes files from the queue until it is empty or something ends it.
-    fn work(&self, queue: &Mutex<VecDeque<Job>>, session: Option<&Session>, send: Sender<Event>) {
+    /// One worker: takes files from the line until it is empty or something ends it.
+    fn work(&self, line: &Line, session: Option<&Session>, send: Sender<Event>) {
         while !self.halted() {
-            let Some(job) = queue.lock().unwrap_or_else(PoisonError::into_inner).pop_front() else { return };
-            let event = match self.get(&job, session, &send) {
-                Ok(still) => Event::Got { job, still },
-                Err(Trouble::Without(why)) => Event::Without { job, why },
-                // Everything ends already, and this is only the echo of it.
-                Err(Trouble::Stop(_)) if self.halted() => return,
+            let turn = match line.next() {
+                Next::Turn(turn) => turn,
+                Next::Wait => {
+                    self.pause(TICK);
+                    continue;
+                }
+                Next::End => return,
+            };
+            let end = self.get(&turn.job, session, &send);
+            // Everything ends already, and a failure is only the echo of it.
+            if end.is_err() && self.halted() {
+                return;
+            }
+            let nobody_there = line.hear(&turn, &end);
+            let end = match end {
+                Err(Trouble::Without(_)) if nobody_there => Err(Trouble::Stop(LoginProblem::NoConnection.into())),
+                Err(Trouble::Without(why)) if line.put_off(&turn, why) => continue,
+                end => end,
+            };
+            let event = match end {
+                Ok(still) => Event::Got { job: turn.job, still },
+                Err(Trouble::Without(why)) => Event::Without { job: turn.job, why },
                 Err(Trouble::Stop(why)) => {
                     // The other workers of this site would only hear the same.
-                    queue.lock().unwrap_or_else(PoisonError::into_inner).clear();
+                    let left = std::mem::take(&mut *line.held()).len() + 1;
+                    log::warn!("{left} files did not come: {why}");
                     Event::Stopped(why)
                 }
             };
@@ -361,12 +470,7 @@ impl Shared<'_> {
             let _ = send.send(Event::Lost(counted));
             self.pause(Duration::from_secs(u64::from(n)) / SPEED);
         }
-        // A file that never comes whole is that file's trouble. No answer at all is everyone's.
-        Err(if damaged {
-            Trouble::Without(ArtProblem::Damaged)
-        } else {
-            Trouble::Stop(LoginProblem::NoConnection.into())
-        })
+        Err(Trouble::Without(if damaged { ArtProblem::Damaged } else { ArtProblem::NoAnswer }))
     }
 
     /// `None` when what came is not a whole file.

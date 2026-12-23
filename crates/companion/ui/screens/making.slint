@@ -1,0 +1,155 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Paragraph } from "@booty/words.slint";
+import { Key } from "../parts/key.slint";
+import { Room } from "../parts/lead.slint";
+
+export enum Doing { getting, checking-file, asking, writing, checking, opening, updating }
+
+export global MakingView {
+    in property <Doing> doing;
+    // Of this part of the work, 0 to 1. Below 0 when there is nothing to count.
+    in property <float> share: -1;
+    // Minutes and seconds left. Both 0: too early to say.
+    in property <int> minutes;
+    in property <int> seconds;
+    in property <string> name;
+    in property <string> number;
+    in property <string> unit;
+    // Craig's paintings take turns.
+    in property <[image]> paintings;
+    in property <bool> stopping;
+    // The level's color with what is drawn on it, and what it rises over.
+    out property <color> fill: root.doing == Doing.writing ? Theme.yellow : root.doing == Doing.updating ? Theme.peach : Theme.pink;
+    out property <color> on: root.doing == Doing.writing || root.doing == Doing.updating ? Theme.ink : Theme.white;
+    // Checking rises over what writing left behind.
+    out property <color> under: root.doing == Doing.checking || root.doing == Doing.opening ? Theme.yellow : Theme.char(0.12);
+    out property <color> over: root.under == Theme.yellow ? Theme.ink : Theme.white;
+    out property <color> corner: root.share > 0.97 ? root.on : root.over;
+    callback stop;
+}
+
+export component Making inherits Rectangle {
+    property <Doing> doing: MakingView.doing;
+    property <length> band: Room.band(root.height);
+    property <length> level-width: round(root.width / 4 / 1px) * 1px;
+    property <length> wide: root.width - root.level-width;
+    property <length> tall: root.height - root.band;
+    property <color> fill: MakingView.fill;
+    property <color> on: MakingView.on;
+    property <color> under: MakingView.under;
+    background: Theme.ink;
+    clip: true;
+    public function take() { stop.take(); }
+
+    // The painting is whole wherever its shape allows.
+    property <int> turn;
+    Timer {
+        interval: 14s;
+        running: root.visible && MakingView.paintings.length > 1;
+        triggered => { root.turn += 1; }
+    }
+    for painting[n] in MakingView.paintings: Image {
+        property <int> place: mod(n - root.turn, MakingView.paintings.length);
+        x: self.place == 0 ? 0px : self.place == MakingView.paintings.length - 1 ? -root.wide : root.wide;
+        animate x { duration: self.place == 0 || self.place == MakingView.paintings.length - 1 ? 700ms : 0ms; easing: ease-in-out-quart; }
+        y: 0px;
+        width: root.wide;
+        height: root.tall;
+        visible: self.x < root.wide && self.x > -root.wide;
+        source: painting;
+        image-fit: cover;
+    }
+
+    // Craig's lettering, where the door's splash has it. It stays while the paintings and the steps change.
+    Image {
+        property <float> scale: min(root.width / 1280px, root.height / 800px);
+        x: round(41 * self.scale) * 1px;
+        y: round(37 * self.scale) * 1px;
+        width: round(152 * self.scale) * 1px;
+        height: self.width / 4;
+        source: @image-url("@booty/../assets/wordmark.png");
+        accessible-role: none;
+    }
+
+    // The level is exactly how much is done.
+    level := Rectangle {
+        x: root.wide;
+        y: 0px;
+        width: root.level-width;
+        height: 100%;
+        background: root.under;
+        clip: true;
+        property <float> share: max(0, MakingView.share);
+        property <length> top: root.height * (1 - self.share);
+        animate top { duration: 180ms; easing: ease-out; }
+        property <bool> low: root.height - self.top < 190px;
+        property <color> words: !self.low ? root.on : MakingView.over;
+        Rectangle { x: 0px; y: level.top; width: 100%; height: root.height - level.top; background: root.fill; }
+        if MakingView.share >= 0: Rectangle {
+            x: 0px;
+            y: level.low ? 40px : level.top + 40px;
+            width: 100%;
+            property <string> text: round(MakingView.share * 100) + "%";
+            property <length> size: min(120px, (level.width - 2 * Theme.margin) / max(0.1, Ink.width("100%", Face.poster)));
+            Words { x: Theme.margin; y: 0px; text: parent.text; face: Face.poster; size: parent.size; color: level.words; }
+            Paragraph {
+                x: Theme.margin;
+                y: parent.size * Theme.cap + 28px;
+                room: level.width - 2 * Theme.margin;
+                size: 26px;
+                lead: 34px;
+                color: level.words;
+                text: MakingView.minutes > 0 ? @tr("{n} minute to go" | "{n} minutes to go" % MakingView.minutes)
+                    : MakingView.seconds > 0 ? @tr("{n} second to go" | "{n} seconds to go" % MakingView.seconds) : "";
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: root.tall;
+        width: root.wide - stop.width;
+        height: root.band;
+        background: root.fill;
+        clip: true;
+        property <string> text: root.doing == Doing.getting ? @tr("GETTING BOOTY")
+            : root.doing == Doing.checking-file || root.doing == Doing.checking ? @tr("CHECKING")
+            : root.doing == Doing.asking ? @tr("WAITING FOR YOU")
+            : root.doing == Doing.writing ? @tr("WRITING")
+            : root.doing == Doing.updating ? @tr("UPDATING") : @tr("OPENING");
+        property <length> size: min(root.band * 0.625, (self.width - 2 * Theme.margin) / max(0.1, Ink.width(self.text, Face.poster)));
+        property <length> all: self.size * Theme.cap + 22px + 26px * Theme.cap;
+        Words {
+            x: Theme.margin;
+            y: (parent.height - parent.all) / 2;
+            text: parent.text;
+            face: Face.poster;
+            size: parent.size;
+            color: root.on;
+        }
+        Words {
+            x: Theme.margin;
+            y: (parent.height + parent.all) / 2 - self.size * Theme.cap;
+            text: MakingView.stopping ? @tr("Stopping")
+                : root.doing == Doing.getting ? @tr("From the internet, once. Next time it is here.")
+                : root.doing == Doing.checking-file ? @tr("What came from the internet")
+                : root.doing == Doing.asking ? @tr("Your computer asks before the SD card is written.")
+                : root.doing == Doing.checking ? @tr("Reading it all back from the SD card")
+                : root.doing == Doing.updating ? @tr("Your games and favorites stay.")
+                : @tr("name, size" => "{}, {} {}", MakingView.name, MakingView.number, MakingView.unit);
+            size: min(26px, (parent.width - 2 * Theme.margin) / max(0.1, Ink.width(self.text, Face.body)));
+            color: root.on;
+        }
+    }
+    stop := Key {
+        x: root.wide - self.width;
+        y: root.tall;
+        width: round(root.width / 6 / 1px) * 1px;
+        height: root.band;
+        text: @tr("Stop");
+        enabled: !MakingView.stopping;
+        fill: Theme.char(0.12);
+        text-color: self.enabled ? Theme.white : Theme.char(0.5);
+        go => { MakingView.stop(); }
+    }
+}

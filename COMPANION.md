@@ -16,7 +16,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 - The catalog of all 173 games ships with the app and in the SD card image. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
 - No games, art or video ship with anything. The app never downloads games and never says where to find them.
 - Each person signs in with their own free ScreenScraper account. Threads, quotas and "closed" answers from ScreenScraper are obeyed. IGDB pictures come from their public image addresses, with no key.
-- Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Without it, the app builds and says that art cannot be downloaded in this build.
+- Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Every build that a person gets has it: getting the art is what the app is for. Only builds for tests go without, and they say that they are for testing.
 - A person's own login is kept in the system's keychain, or only for the session where there is none.
 - NAOMI GD-ROM games are NAOMI games. No separate section, here or anywhere.
 - The look is Booty's. Words are plain and short.
@@ -27,9 +27,57 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 |---|---|
 | `cardmaker` | Finds SD cards, writes and checks an image, updates, ejects. None of our code runs with administrator rights on Linux and Mac: the system asks for permission (udisks2, authopen) and hands over the one drive, already open. Windows has no such way, so there a small helper does only the writing |
 | `outfit` | Knows an SD card: which games are on it, what art they lack. Copies games in, downloads art. Uses `library` and `rom` |
-| `companion` | The window. Holds no rules of its own |
+| `companion` | The window. Holds no rules of its own. `flow` says what is on screen, `desk` has the work done, `window` shows it |
+| `ui` | Type, colors, lettering, motion and Craig's paintings, shared with the door |
 
 `cardmaker` and `outfit` know nothing about screens. Long work runs off the drawing thread, reports progress, and can be cancelled.
+
+## Building it
+
+A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOTY_IMAGE_SHA256`, `BOOTY_UPDATE_URL`, `BOOTY_UPDATE_SHA256`, `BOOTY_VERSION`, and ScreenScraper's two above. Without the first two it says that there is nothing to write. To try a release where it was made, `BOOTY_IMAGE_URL` may be `file:///` and a path on this computer; the checksum is as needed as ever. The catalog is inside the program.
+
+`./dev.sh crates/companion/tools/look.sh` makes a picture of every screen on pretend SD cards (`SIZE=900x600` for the smallest window). The pretend world is behind the `dev` feature, which refuses to be in a release build.
+
+## Packages
+
+`.github/workflows/packages.yml` builds them on GitHub at every push to `companion`, starts each one there, and keeps it with the run for as long as GitHub does. The steps are in `crates/companion/packaging`, whose `make_icons.py` makes the icons.
+
+| System | Package | Runs on |
+|---|---|---|
+| Mac | `Booty.dmg`: one app for Apple's own chips and Intel's | made for macOS 11 and newer, started on 15 |
+| Windows | `Booty-Windows.zip`: `Booty.exe`, and next to it `booty-sd-writer.exe`, which it needs | 64-bit Windows, started on Server 2025 |
+| Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
+
+These are for tests only and are never handed to anyone: they have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. No other run is given them. Whoever has a package with the login in it can dig it out, as with any app.
+
+### Opening one, for testers
+
+Nobody has signed these, so every system warns once. Only go on with a file that came from this project's own page. From a run on GitHub it comes inside one more zip: unpack that first.
+
+**Mac.** Open `Booty.dmg` and drag Booty to Applications.
+
+1. Open Booty. The Mac says that it cannot check it. Press Done, not Move to Trash.
+2. Open System Settings, then Privacy & Security, and scroll down to Security.
+3. Press Open Anyway next to the line about Booty. It is there for about an hour after step 1.
+4. Enter the password of the Mac and confirm. From then on Booty opens like any app.
+
+A Mac run by a school or a company may not allow this. ([Apple's page](https://support.apple.com/guide/mac-help/mh40616/mac))
+
+**Windows.**
+
+1. Before unpacking, right-click `Booty-Windows.zip`, choose Properties, tick Unblock at the bottom if it is there, and press OK.
+2. Right-click the zip again and choose Extract All. Do not start Booty from inside the zip: it needs the other file next to it.
+3. Open `Booty.exe`. If a blue window says "Windows protected your PC", press More info, then Run anyway.
+4. When an SD card is written, Windows asks whether "Booty SD Card Writer" may make changes, and says that its publisher is unknown. That is the helper.
+
+Where Smart App Control is on, Windows 11 blocks Booty, and there is no way to let one app through. It can only be turned off for the whole computer, in Windows Security under App & browser control. Do not do that for a test: use another computer. A computer run by a company may not allow Booty either. ([Microsoft on SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation))
+
+**Linux.**
+
+1. Right-click the file, choose Properties, and allow it to run as a program. Or, in a terminal: `chmod +x Booty-x86_64.AppImage`.
+2. Open it.
+
+If nothing happens, start it in a terminal and read what it says. It needs `fusermount3` (package `fuse3`) and `libxkbcommon-x11`, which most desktops have. Without the first it still starts with `--appimage-extract-and-run` after its name.
 
 ## Rules
 

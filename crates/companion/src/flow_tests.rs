@@ -1,0 +1,406 @@
+use super::*;
+use booty_cardmaker::{Download, Refusal, Sha256, Source, Volume};
+use booty_outfit::{Added, ArtWanted, Cancel, GameKey, Outfit, pretend};
+
+const NOW: Duration = Duration::ZERO;
+
+fn drive(name: &str, insertion: u64, booty: bool) -> Drive {
+    let volumes: &[&str] = if booty { &["PI-SYSTEM", "BOOTY GAMES"] } else { &["PHOTOS"] };
+    Drive {
+        id: DriveId {
+            path: "/dev/sdz".into(),
+            size: 64_000_000_000,
+            model: name.into(),
+            serial: String::new(),
+            insertion,
+        },
+        name: name.into(),
+        volumes: volumes.iter().map(|v| Volume { name: (*v).into(), mounted: None }).collect(),
+    }
+}
+
+fn file() -> Download {
+    Download { from: Source::Web("https://example.com/x".into()), sha256: Sha256([0; 32]) }
+}
+
+fn flow() -> Flow {
+    let mut flow = Flow::new(Release { image: Some(file()), update: Some((file(), "0.2.0".into())) }, true);
+    flow.login = Some(Some("me".into()));
+    flow
+}
+
+fn news(flow: &mut Flow, news: News) -> Orders {
+    flow.news(news, NOW)
+}
+
+/// A shelf as the outfit would give it, with this many games.
+fn shelf(games: usize) -> Shelf {
+    pretend::Card::new("/nowhere", games, NOW).scan(&Cancel::new(), &mut |_| ()).unwrap()
+}
+
+fn done(games: usize) -> Shelf {
+    Shelf { wanted: ArtWanted::default(), ..shelf(games) }
+}
+
+/// An open Booty SD card at rest, with all its art.
+fn on_the_shelf(games: usize) -> Flow {
+    let mut flow = flow();
+    let card = drive("A", 1, true);
+    assert_eq!(news(&mut flow, News::Drives(vec![card.clone()])), [Order::Open(card)]);
+    assert!(news(&mut flow, opened("0.2.0")).is_empty());
+    assert!(news(&mut flow, News::Scanned(Ok(done(games)))).is_empty());
+    assert_eq!((&flow.scene, &card_of(&flow).work), (&Scene::Shelf, &Work::Resting));
+    flow
+}
+
+fn opened(version: &str) -> News {
+    News::Opened(Ok(Opened { space: None, version: Some(version.into()) }))
+}
+
+fn card_of(flow: &Flow) -> &Card {
+    flow.card.as_ref().unwrap()
+}
+
+fn added(name: &str) -> Added {
+    Added {
+        from: name.into(),
+        key: GameKey::Catalog(1),
+        title: name.into(),
+        system: None,
+        known: true,
+        file: name.into(),
+        another_version: false,
+    }
+}
+
+fn refused(name: &str, why: Refused) -> Dropped {
+    Dropped { from: name.into(), why }
+}
+
+fn files(names: &[&str]) -> Vec<PathBuf> {
+    names.iter().map(PathBuf::from).collect()
+}
+
+fn making(flow: &mut Flow, stage: Stage) {
+    news(flow, News::Making(Progress { stage, done: 1, total: 2 }));
+}
+
+#[test]
+fn nothing_is_erased_without_asking_about_that_very_drive() {
+    let mut flow = flow();
+    let (a, b) = (drive("A", 1, false), drive("B", 2, false));
+    assert!(news(&mut flow, News::Drives(vec![a.clone(), b.clone()])).is_empty());
+    assert_eq!(flow.scene, Scene::Pick);
+    assert!(flow.pick(1).is_empty());
+    assert_eq!(flow.scene, Scene::Erase(b.clone()));
+    assert_eq!(flow.erase_it(), [Order::Make(b)]);
+}
+
+#[test]
+fn an_sd_card_swapped_during_the_question_is_not_erased() {
+    let mut flow = flow();
+    news(&mut flow, News::Drives(vec![drive("A", 1, false)]));
+    flow.pick(0);
+    news(&mut flow, News::Drives(vec![drive("A", 2, false)]));
+    assert_eq!(flow.scene, Scene::Pick);
+    assert!(flow.erase_it().is_empty());
+}
+
+#[test]
+fn the_only_booty_sd_card_is_opened_at_once() {
+    let mut flow = flow();
+    let booty = drive("B", 2, true);
+    assert_eq!(news(&mut flow, News::Drives(vec![drive("A", 1, false), booty.clone()])), [Order::Open(booty)]);
+    let mut flow = self::flow();
+    assert!(news(&mut flow, News::Drives(vec![drive("A", 1, true), drive("B", 2, true)])).is_empty());
+    assert_eq!(flow.scene, Scene::Pick);
+}
+
+#[test]
+fn a_made_sd_card_is_opened_under_its_new_name() {
+    let mut flow = flow();
+    news(&mut flow, News::Drives(vec![drive("A", 1, false)]));
+    flow.pick(0);
+    flow.erase_it();
+    making(&mut flow, Stage::Writing);
+    news(&mut flow, News::Drives(vec![]));
+    assert!(matches!(flow.scene, Scene::Making { .. }), "the drive may be away while it is written");
+    let new = drive("A", 9, true).id;
+    let orders = news(&mut flow, News::Made(Ok(new.clone())));
+    assert!(matches!(&orders[..], [Order::Open(d)] if d.id == new));
+}
+
+#[test]
+fn stopping_before_writing_harms_nothing_and_after_it_says_so() {
+    for (stage, harmed) in [(Stage::Downloading, false), (Stage::Asking, false), (Stage::Writing, true)] {
+        let mut flow = flow();
+        news(&mut flow, News::Drives(vec![drive("A", 1, false)]));
+        flow.pick(0);
+        flow.erase_it();
+        making(&mut flow, stage);
+        assert_eq!(flow.stop_making(), [Order::Stop]);
+        news(&mut flow, News::Made(Err(Problem::Canceled)));
+        let said = matches!(flow.scene, Scene::Failed { failure: Failure::Unfinished, .. });
+        assert_eq!(said, harmed, "{stage:?}");
+        if harmed {
+            news(&mut flow, News::Drives(vec![]));
+            assert!(matches!(flow.scene, Scene::Failed { .. }), "still said after it is out");
+            news(&mut flow, News::Drives(vec![drive("A", 2, false)]));
+        }
+        assert_eq!(flow.scene, Scene::Pick);
+    }
+}
+
+#[test]
+fn every_failure_can_be_tried_again_or_left() {
+    for problem in [
+        Problem::BadCard,
+        Problem::Offline,
+        Problem::NotAllowed,
+        Problem::Refused(Refusal::NotRemovable),
+        Problem::Busy,
+    ] {
+        let mut flow = flow();
+        let a = drive("A", 1, false);
+        news(&mut flow, News::Drives(vec![a.clone()]));
+        flow.pick(0);
+        flow.erase_it();
+        news(&mut flow, News::Made(Err(problem.clone())));
+        if problem == Problem::BadCard {
+            assert_eq!(flow.keep(), [Order::Make(a)]);
+            news(&mut flow, News::Made(Err(problem)));
+            assert!(flow.again().is_empty());
+            assert_eq!(flow.scene, Scene::PutIn, "this one is no use");
+        } else {
+            assert_eq!(flow.again(), [Order::Make(a)]);
+            news(&mut flow, News::Made(Err(problem)));
+            flow.keep();
+            assert_eq!(flow.scene, Scene::Pick);
+        }
+    }
+}
+
+#[test]
+fn without_a_booty_to_write_nobody_is_asked_to_erase() {
+    let mut flow = Flow::new(Release::default(), true);
+    news(&mut flow, News::Drives(vec![drive("A", 1, false)]));
+    flow.pick(0);
+    assert!(matches!(flow.scene, Scene::Failed { failure: Failure::NoImage, .. }));
+    assert!(flow.again().is_empty());
+}
+
+#[test]
+fn games_are_copied_and_then_their_art_comes() {
+    let mut flow = on_the_shelf(2);
+    assert_eq!(flow.drop_files(files(&["a.bin"])), [Order::Add(files(&["a.bin"]))]);
+    // Dropped during that: it waits its turn.
+    assert!(flow.drop_files(files(&["b.bin"])).is_empty());
+    let report = AddReport { added: vec![added("a")], ..Default::default() };
+    assert_eq!(news(&mut flow, News::Added(report.clone(), shelf(3), None)), [Order::Add(files(&["b.bin"]))]);
+    assert_eq!(news(&mut flow, News::Added(report, shelf(4), None)), [Order::Art]);
+    let end = ArtReport { stopped: vec![Stopped::DayUsedUp(booty_outfit::Limit::Requests)], ..Default::default() };
+    assert!(news(&mut flow, News::ArtDone(end, shelf(4), None)).is_empty(), "it is not asked for again");
+    assert!(matches!(card_of(&flow).notice, Some(Notice::Tomorrow { .. })));
+}
+
+#[test]
+fn a_drop_during_the_art_comes_first_and_the_art_goes_on_after_it() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin"]));
+    let report = AddReport { added: vec![added("a")], ..Default::default() };
+    assert_eq!(news(&mut flow, News::Added(report, shelf(3), None)), [Order::Art]);
+    assert_eq!(flow.drop_files(files(&["b.bin"])), [Order::Stop]);
+    assert!(flow.drop_files(files(&["c.bin"])).is_empty());
+    let end = ArtReport { stopped: vec![Stopped::Cancelled], ..Default::default() };
+    let orders = news(&mut flow, News::ArtDone(end, shelf(3), None));
+    assert_eq!(orders, [Order::Add(files(&["b.bin", "c.bin"]))]);
+    let nothing = AddReport { refused: vec![refused("b", Refused::NotAGame)], ..Default::default() };
+    assert_eq!(news(&mut flow, News::Added(nothing, shelf(3), None)), [Order::Art]);
+}
+
+#[test]
+fn games_on_their_way_are_named_in_order() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin", "b.bin", "c.bin"]));
+    let step = |flow: &mut Flow, step| news(flow, News::Adding(step, None));
+    step(&mut flow, AddStep::Found(vec!["a".into(), "b".into(), "c".into()]));
+    step(&mut flow, AddStep::Reading { file: "a.bin".into(), done: 0, of: 3 });
+    assert_eq!(flow.coming(), ["a", "b", "c"]);
+    step(&mut flow, AddStep::Copying { title: "Crazy Taxi".into(), done: 0, of: 3, written: 0, total: 9 });
+    assert_eq!(flow.coming(), ["Crazy Taxi", "b", "c"]);
+    step(&mut flow, AddStep::Reading { file: "c.bin".into(), done: 2, of: 3 });
+    assert_eq!(flow.coming(), ["c"]);
+    news(&mut flow, News::Added(AddReport { added: vec![added("c")], ..Default::default() }, done(5), None));
+    assert!(flow.coming().is_empty());
+}
+
+#[test]
+fn an_sd_card_that_comes_back_carries_on() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin", "b.bin"]));
+    news(&mut flow, News::Adding(AddStep::Reading { file: "b.bin".into(), done: 1, of: 2 }, None));
+    assert_eq!(news(&mut flow, News::Drives(vec![])), [Order::Stop]);
+    assert_eq!((&flow.scene, flow.waiting()), (&Scene::Pulled, 1));
+    // The work's own last word comes after that, and changes nothing.
+    let end = AddReport { stopped: Some(Stopped::Card(CardProblem::Gone)), ..Default::default() };
+    assert!(news(&mut flow, News::Added(end, done(2), None)).is_empty());
+    assert_eq!((&flow.scene, flow.waiting()), (&Scene::Pulled, 1));
+    // Another SD card is not it.
+    assert!(news(&mut flow, News::Drives(vec![drive("B", 2, true)])).is_empty());
+    let back = drive("A", 3, true);
+    assert_eq!(news(&mut flow, News::Drives(vec![back.clone()])), [Order::Open(back)]);
+    news(&mut flow, opened("0.2.0"));
+    assert_eq!(news(&mut flow, News::Scanned(Ok(done(3)))), [Order::Add(files(&["a.bin", "b.bin"]))]);
+    // The first was there already, which is no news to anyone.
+    let there = refused("a.bin", Refused::AlreadyThere { title: "A".into() });
+    let report = AddReport { added: vec![added("b")], refused: vec![there], stopped: None };
+    news(&mut flow, News::Added(report, done(4), None));
+    assert!(card_of(&flow).refused.is_empty() && flow.over.is_none());
+}
+
+#[test]
+fn what_was_on_its_way_can_be_left_out() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin"]));
+    news(&mut flow, News::Drives(vec![drive("B", 2, false)]));
+    assert_eq!(flow.scene, Scene::Pulled);
+    assert!(flow.leave_out().is_empty());
+    assert_eq!(flow.scene, Scene::Pick);
+    assert!(flow.card.is_none());
+}
+
+#[test]
+fn ejecting_waits_for_the_art_and_never_cuts_a_copy_short() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin"]));
+    assert!(flow.eject().is_empty(), "not while copying");
+    let report = AddReport { added: vec![added("a")], ..Default::default() };
+    assert_eq!(news(&mut flow, News::Added(report, shelf(3), None)), [Order::Art]);
+    assert_eq!(flow.eject(), [Order::Stop]);
+    assert_eq!(flow.scene, Scene::Ejecting);
+    let id = drive("A", 1, true).id;
+    let end = ArtReport { stopped: vec![Stopped::Cancelled], ..Default::default() };
+    assert_eq!(news(&mut flow, News::ArtDone(end, shelf(3), None)), [Order::Eject(id)]);
+    news(&mut flow, News::Ejected(Ok(())));
+    assert_eq!(flow.scene, Scene::SendOff { games: 3 });
+    // It is still in the slot. Only when it has been out does it count again.
+    news(&mut flow, News::Drives(vec![drive("A", 1, true)]));
+    assert_eq!(flow.scene, Scene::SendOff { games: 3 });
+    news(&mut flow, News::Drives(vec![]));
+    assert_eq!(flow.scene, Scene::SendOff { games: 3 });
+    assert_eq!(news(&mut flow, News::Drives(vec![drive("A", 1, true)])).len(), 1);
+}
+
+#[test]
+fn an_ejected_sd_card_that_is_listed_again_was_not_put_in() {
+    let mut flow = on_the_shelf(2);
+    assert_eq!(flow.eject().len(), 1);
+    news(&mut flow, News::Drives(vec![]));
+    news(&mut flow, News::Ejected(Ok(())));
+    assert!(news(&mut flow, News::Drives(vec![drive("A", 1, true)])).is_empty());
+    assert_eq!(flow.scene, Scene::SendOff { games: 2 });
+    assert!(flow.another().is_empty());
+    assert_eq!(flow.scene, Scene::PutIn);
+    // The same SD card, put in once more.
+    assert_eq!(news(&mut flow, News::Drives(vec![drive("A", 2, true)])).len(), 1);
+}
+
+#[test]
+fn an_eject_that_fails_can_be_tried_again() {
+    let mut flow = on_the_shelf(2);
+    assert_eq!(flow.eject().len(), 1);
+    news(&mut flow, News::Ejected(Err(Problem::InUse)));
+    assert!(matches!(flow.scene, Scene::Failed { again: Again::Eject, .. }));
+    assert_eq!(flow.again().len(), 1);
+    news(&mut flow, News::Ejected(Err(Problem::InUse)));
+    flow.keep();
+    assert_eq!(flow.scene, Scene::Shelf);
+}
+
+#[test]
+fn files_that_did_not_fit_are_said_and_the_art_still_comes() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin", "b.bin"]));
+    let big = refused("b.bin", Refused::TooBig { title: "B".into(), needs: 2, free: 1 });
+    let report = AddReport { added: vec![added("a")], refused: vec![big], stopped: None };
+    assert_eq!(news(&mut flow, News::Added(report, shelf(3), None)), [Order::Art]);
+    assert_eq!(card_of(&flow).notice, Some(Notice::Full { games: 1 }));
+    news(&mut flow, News::ArtDone(ArtReport::default(), done(3), None));
+    assert_eq!(card_of(&flow).notice, Some(Notice::Full { games: 1 }));
+    flow.notice_key();
+    assert_eq!(flow.over, Some(Over::LeftOut));
+    flow.close_over();
+    assert!(card_of(&flow).refused.is_empty() && card_of(&flow).notice.is_none());
+}
+
+#[test]
+fn signing_in_is_offered_once_and_brings_the_rest() {
+    let mut flow = on_the_shelf(2);
+    flow.login = Some(None);
+    flow.card.as_mut().unwrap().shelf = shelf(2);
+    assert_eq!(flow.carry_on(), [Order::Art]);
+    let end = || ArtReport { stopped: vec![Stopped::SignIn], ..Default::default() };
+    news(&mut flow, News::ArtDone(end(), shelf(2), None));
+    assert_eq!(card_of(&flow).notice, Some(Notice::SignIn));
+    flow.notice_key();
+    flow.asking();
+    news(&mut flow, News::SignedIn(Err(LoginProblem::WrongLogin)));
+    assert!(matches!(&flow.over, Some(Over::SignIn { trouble, asking: false }) if !trouble.is_empty()));
+    assert_eq!(news(&mut flow, News::SignedIn(Ok("me".into()))), [Order::Art]);
+    assert_eq!((&flow.over, &card_of(&flow).notice), (&None, &None));
+
+    news(&mut flow, News::ArtDone(end(), shelf(2), None));
+    flow.notice_key();
+    flow.close_over();
+    flow.drop_files(files(&["a.bin"]));
+    let report = AddReport { added: vec![added("a")], ..Default::default() };
+    news(&mut flow, News::Added(report, shelf(3), None));
+    news(&mut flow, News::ArtDone(end(), shelf(3), None));
+    assert_eq!(card_of(&flow).notice, None, "Not now was an answer");
+}
+
+#[test]
+fn a_build_for_testing_says_so_and_offers_no_sign_in() {
+    let mut flow = on_the_shelf(2);
+    flow.can_download = false;
+    flow.card.as_mut().unwrap().shelf = shelf(2);
+    flow.carry_on();
+    let end = ArtReport { stopped: vec![Stopped::SignIn], ..Default::default() };
+    news(&mut flow, News::ArtDone(end, shelf(2), None));
+    assert_eq!(card_of(&flow).notice, Some(Notice::NoArt));
+}
+
+#[test]
+fn an_older_booty_can_be_updated_and_a_new_one_cannot() {
+    let mut flow = on_the_shelf(2);
+    assert!(!flow.can_update() && flow.update().is_empty());
+    flow.card.as_mut().unwrap().version = Some("0.1.9".into());
+    assert_eq!(flow.update(), [Order::Update]);
+    news(&mut flow, News::Updated(Ok(())));
+    assert_eq!(flow.scene, Scene::Shelf);
+    assert!(!flow.can_update());
+}
+
+#[test]
+fn closing_waits_for_the_work_to_end() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin", "b.bin"]));
+    assert_eq!(flow.close(), [Order::Stop]);
+    let end = AddReport { stopped: Some(Stopped::Cancelled), ..Default::default() };
+    assert_eq!(news(&mut flow, News::Added(end, done(2), None)), [Order::Quit]);
+    assert_eq!(on_the_shelf(1).close(), [Order::Quit]);
+    let mut stuck = on_the_shelf(2);
+    stuck.drop_files(files(&["a.bin"]));
+    stuck.close();
+    assert_eq!(stuck.close(), [Order::Quit], "asked twice, it does not wait");
+}
+
+#[test]
+fn starting_over_asks_and_can_be_taken_back() {
+    let mut flow = on_the_shelf(2);
+    flow.about();
+    assert!(flow.start_over().is_empty());
+    assert_eq!((&flow.over, &flow.scene), (&None, &Scene::Erase(drive("A", 1, true))));
+    flow.escape();
+    assert_eq!(flow.scene, Scene::Shelf);
+}

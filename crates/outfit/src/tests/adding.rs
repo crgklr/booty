@@ -4,10 +4,7 @@ use super::{
     names, titles,
 };
 use crate::{AddStep, Cancel, Card, CardProblem, OpenProblem, Outfit, Refused, Setup, Stopped};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 fn add(card: &Card, dropped: &[PathBuf]) -> crate::AddReport {
     card.add(dropped, &Cancel::new(), &mut |_| {})
@@ -141,17 +138,18 @@ fn cancelling_leaves_whole_files_only() {
 #[test]
 fn an_sd_card_pulled_out_while_copying_can_be_carried_on_from() {
     let desk = Desk::new();
+    desk.can_be_pulled_out();
     let files = [desk.drop("a.bin", &game("ALPHA", 900_000, 0)), desk.drop("b.bin", &game("BETA", 900_000, 0))];
     let card = desk.card();
     let report = card.add(&files, &Cancel::new(), &mut |step| {
         if matches!(step, AddStep::Copying { done: 1, written, .. } if written > 900_000) && desk.at("sd").exists() {
-            fs::rename(desk.at("sd"), desk.at("pocket")).unwrap();
+            desk.pull_out();
         }
     });
     assert_eq!((report.added.len(), report.stopped), (1, Some(CardProblem::Gone.into())));
     assert_eq!(card.space(), Err(CardProblem::Gone));
     assert_eq!(names(&desk.at("pocket/Games")).len(), 2, "one game and one leftover");
-    fs::rename(desk.at("pocket"), desk.at("sd")).unwrap();
+    desk.put_in();
     let report = add(&card, &files);
     assert_eq!((report.added.len(), report.refused.len(), report.stopped), (1, 1, None));
     assert_eq!(desk.games(), ["a.bin", "b.bin"]);
@@ -161,7 +159,7 @@ fn an_sd_card_pulled_out_while_copying_can_be_carried_on_from() {
 #[test]
 #[cfg(target_os = "linux")]
 fn a_full_sd_card_is_said_before_and_during_copying() {
-    let shm = Path::new("/dev/shm");
+    let shm = std::path::Path::new("/dev/shm");
     let free = fs4::available_space(shm).unwrap_or(0);
     if !(8_000_000..200_000_000).contains(&free) {
         println!("SKIPPED: /dev/shm is not a small drive here");

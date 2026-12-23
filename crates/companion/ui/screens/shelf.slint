@@ -1,0 +1,459 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Down, Fitted, Side } from "@booty/words.slint";
+import { Touch } from "@booty/block.slint";
+import { Key, Keyboard } from "../parts/key.slint";
+import { DropZone, ZoneLook } from "../parts/drop.slint";
+import { Lead, Room } from "../parts/lead.slint";
+
+export struct SpineFace {
+    // In capitals.
+    main: string,
+    rest: string,
+    // For the opened game.
+    facts: string,
+    system: string,
+    known: bool,
+    damaged: bool,
+    field: color,
+    text-color: color,
+    foot: image,
+    has-foot: bool,
+    still: image,
+    has-still: bool,
+    // How much of the file is on the SD card, or below 0 for a game that is all there.
+    got: float,
+}
+
+export struct SpinePlace {
+    x: length,
+    width: length,
+    // The same before it was fitted to whole pixels.
+    exact: length,
+    open: float,
+    // White, as after a hit: a game that has just landed.
+    flash: float,
+}
+
+// The gameplay video of an open game.
+export struct ClipFace {
+    frame: image,
+    runs: bool,
+}
+
+export enum Band { resting, looking, copying, art }
+export enum Notice { none, sign-in, tomorrow, offline, full, no-art, other }
+
+export global ShelfView {
+    in property <[SpineFace]> faces;
+    in property <[SpinePlace]> places;
+    in property <[ClipFace]> clips;
+    // Something on the shelf is on its way.
+    in property <bool> moving;
+    // How wide the open game is once it is open.
+    in property <length> full;
+    in property <int> games;
+    // Games are dropped on the rest of the shelf, and some of it is always in sight.
+    in property <length> room-x;
+    in property <length> room-width;
+    in property <ZoneLook> room-look;
+    in property <bool> dropping;
+    in property <int> dropping-files;
+    // The place for games is white, under a press or with files over it.
+    in-out property <bool> room-lit;
+    out property <color> corner: root.room-lit ? Theme.ink : Theme.white;
+
+    in property <Band> band;
+    in property <string> name;
+    in property <string> size;
+    in property <string> free;
+    // How much of it is used.
+    in property <float> used;
+    // The game being copied, or the one whose art is coming.
+    in property <string> title;
+    in property <float> share;
+    in property <int> minutes;
+    in property <int> seconds;
+    in property <int> done;
+    in property <int> of;
+    in property <bool> stopping;
+    in property <bool> newer;
+
+    in property <Notice> notice;
+    in property <int> notice-count;
+    in property <string> notice-text;
+
+    // Games that were dropped and not copied.
+    in property <int> left-out;
+
+    callback about;
+    callback add;
+    callback eject;
+    callback stop;
+    callback update;
+    callback notice-key;
+    callback see-left-out;
+    callback pointed(length);
+    callback left;
+    callback turned(length);
+    callback step(int);
+    callback sized(length, length, length);
+}
+
+component Spine inherits Rectangle {
+    in property <SpineFace> face;
+    in property <SpinePlace> place;
+    in property <ClipFace> clip-face;
+    in property <length> foot;
+    property <bool> coming: root.face.got >= 0;
+    property <color> words: root.place.flash > 0.5 ? Theme.ink : root.coming ? Theme.white : root.face.text-color;
+    property <length> up: root.height - root.foot;
+    // Its lettering goes by the width before that was fitted to whole pixels, or it would tremble.
+    property <length> closed: min(root.place.exact, 118px);
+    // The spine turns away to the left over the first third of the way open, as on the door.
+    property <length> turned: root.closed * min(1, root.place.open * 3);
+    x: root.place.x;
+    width: root.place.width;
+    clip: true;
+    background: Theme.white.mix(root.coming ? #000000.mix(root.face.field, 0.62) : root.face.field, root.place.flash);
+
+    // A game on its way fills with its color from the bottom, as far as it has been copied.
+    if root.coming: Rectangle {
+        x: 0px;
+        y: root.height - self.height;
+        width: 100%;
+        height: root.height * root.face.got;
+        animate height { duration: 160ms; }
+        background: root.face.field;
+    }
+
+    if root.place.open < 0.34: spine := Rectangle {
+        x: -root.turned;
+        y: 0px;
+        width: ceil(root.closed / 1px) * 1px;
+        height: 100%;
+        property <length> size: min(root.closed * 0.56, (root.up - 36px) / max(0.1, Ink.width(root.face.main, Face.poster)));
+        property <length> second: root.face.rest == "" ? 0px
+            : min(root.closed * 0.28, (root.up - 36px) / max(0.1, Ink.width(root.face.rest, Face.second)));
+        property <length> tall: self.size * Theme.cap + (root.face.rest == "" ? 0px : root.closed * 0.11 + self.second * Theme.cap);
+        property <length> right: (root.closed + self.tall) / 2;
+        Down { x: spine.right; y: 18px; text: root.face.main; face: Face.poster; size: spine.size; color: root.words; }
+        if root.face.rest != "": Down {
+            x: spine.right - spine.tall + spine.second * Theme.cap;
+            y: 18px;
+            text: root.face.rest;
+            face: Face.second;
+            size: spine.second;
+            color: root.words;
+        }
+        // Its art rises into place when it arrives. Until then the foot is a step from the spine's own color.
+        if !root.coming: Rectangle {
+            x: 0px;
+            y: root.up;
+            width: 100%;
+            height: root.foot;
+            background: Theme.white.mix(Theme.tone(root.face.field, root.face.text-color, 0.22), root.place.flash);
+            clip: true;
+            Image {
+                x: 0px;
+                y: root.face.has-foot ? 0px : root.foot;
+                animate y { duration: 260ms; easing: ease-out-back; }
+                width: 100%;
+                height: 100%;
+                source: root.face.foot;
+                image-fit: cover;
+            }
+        }
+    }
+
+    // The opened game is there in its final size, and the shelf makes way for it.
+    if root.place.open > 0.01: opened := Rectangle {
+        x: root.closed - root.turned;
+        y: 0px;
+        width: max(root.width, ShelfView.full);
+        height: 100%;
+        property <length> picture: round(ShelfView.full * 3 / 4 / 1px) * 1px;
+        property <length> below: root.height - self.picture;
+        background: root.face.field;
+        // Gameplay keeps its shape and has nothing over it.
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: opened.picture;
+            background: Theme.tone(root.face.field, root.face.text-color, 0.22);
+            Image {
+                width: 100%;
+                height: 100%;
+                visible: root.clip-face.runs || root.face.has-still;
+                source: root.clip-face.runs ? root.clip-face.frame : root.face.still;
+                image-fit: cover;
+            }
+        }
+        name := Fitted {
+            x: Theme.margin;
+            y: opened.picture + (opened.below - self.tall - 24px - 24px * Theme.cap) / 2;
+            text: root.face.main;
+            room: max(10px, ShelfView.full - 2 * Theme.margin);
+            largest: max(12px, min(66px, opened.below * 0.4));
+            color: root.face.text-color;
+        }
+        system := Words { x: Theme.margin; y: name.y + name.tall + 24px; size: 24px; color: root.face.text-color;
+            text: root.face.damaged ? @tr("Damaged. Add another copy.") : root.face.known ? root.face.system : @tr("Booty does not know this one. It still plays."); }
+        Words {
+            x: ShelfView.full - Theme.margin;
+            y: name.y + name.tall + 24px + (24px - self.size) * Theme.cap;
+            text: root.face.facts;
+            // Long ones are smaller, beside the words at the left.
+            size: min(24px, max(1px, ShelfView.full - 2 * Theme.margin - 24px * Ink.width(system.text, Face.body) - 28px)
+                / max(0.1, Ink.width(self.text, Face.body)));
+            side: Side.right;
+            color: root.face.text-color;
+        }
+    }
+}
+
+// The SD card along the bottom: its name, how full it is, and what is being done to it.
+component Bottom inherits Rectangle {
+    // The room its keys take at the right.
+    in property <length> keys;
+    property <bool> busy: ShelfView.band == Band.copying;
+    property <length> wide: root.width - root.keys;
+    background: root.busy ? Theme.pink : Theme.char(0.12);
+    clip: true;
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.wide * (ShelfView.band == Band.resting ? ShelfView.used : ShelfView.share);
+        animate width { duration: 200ms; easing: ease-out; }
+        height: 100%;
+        background: root.busy ? #000000.mix(Theme.pink, 0.22) : ShelfView.band == Band.resting ? Theme.char(0.24) : Theme.purple;
+    }
+    name := Fitted {
+        x: Theme.margin;
+        y: (root.height - self.tall - 22px - 24px * Theme.cap) / 2;
+        text: ShelfView.band == Band.copying ? @tr("COPYING") : ShelfView.band == Band.art ? @tr("GETTING THE ART")
+            : ShelfView.band == Band.looking ? @tr("LOOKING") : ShelfView.name;
+        room: root.wide - 2 * Theme.margin;
+        largest: root.height * (root.busy ? 0.475 : 0.375);
+        color: Theme.white;
+    }
+    right := Words {
+        x: root.wide - Theme.margin;
+        y: name.y + name.tall + 22px;
+        text: ShelfView.stopping ? @tr("Stopping")
+            : ShelfView.band == Band.resting ? (ShelfView.free == "" ? "" : @tr("{} free", ShelfView.free))
+            : ShelfView.band != Band.looking ? (ShelfView.minutes > 0 ? @tr("{n} minute to go" | "{n} minutes to go" % ShelfView.minutes)
+                : ShelfView.seconds > 0 ? @tr("{n} second to go" | "{n} seconds to go" % ShelfView.seconds) : "")
+            : ShelfView.of > 0 ? @tr("{0} of {1}", ShelfView.done, ShelfView.of) : "";
+        size: 24px;
+        side: Side.right;
+        color: Theme.white;
+    }
+    // A long name ends before the words at the right.
+    Rectangle {
+        x: 0px;
+        y: name.y + name.tall + 14px;
+        width: root.wide - 2 * Theme.margin - 24px * Ink.width(right.text, Face.body) - 12px;
+        height: 36px;
+        clip: true;
+        Words {
+            x: Theme.margin;
+            y: 8px;
+            text: ShelfView.band == Band.resting ? ShelfView.size : ShelfView.title;
+            size: 24px;
+            color: Theme.white;
+        }
+    }
+}
+
+export component Shelf inherits Rectangle {
+    property <length> band: Room.band(root.height);
+    property <length> notice: root.notice-to;
+    animate notice { duration: 220ms; easing: ease-out; }
+    property <length> notice-to: ShelfView.notice == Notice.none ? 0px : max(118px, root.height * 0.19);
+    property <length> tall-to: root.height - root.band - root.notice-to;
+    property <length> tall: root.height - root.band - root.notice;
+    property <length> key: round(max(150px, root.width * 0.158) / 1px) * 1px;
+    property <bool> copying: ShelfView.band == Band.copying;
+    property <bool> free-hands: ShelfView.band == Band.resting || ShelfView.band == Band.art;
+    property <bool> newer: ShelfView.newer && ShelfView.band == Band.resting;
+    // While the yellow notice asks about them, that is enough.
+    property <bool> some-left: ShelfView.left-out > 0 && ShelfView.notice != Notice.full;
+    property <int> keys: root.copying ? 1 : !root.free-hands ? 0 : 1 + (root.newer ? 1 : 0) + (root.some-left ? 1 : 0);
+    background: Theme.ink;
+    clip: true;
+    public function take() { row.focus(); }
+
+    property <length> row-width: root.width - Room.lead;
+    // The open game's shape follows the window, not the notice that slides in for a while.
+    property <length> full: root.height - root.band;
+    changed row-width => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    changed full => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    changed tall-to => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    init => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+
+    row := FocusScope {
+        x: Room.lead;
+        y: 0px;
+        width: root.row-width;
+        height: root.tall;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow) { Keyboard.used = true; ShelfView.step(-1); return accept; }
+            if (event.text == Key.RightArrow) { Keyboard.used = true; ShelfView.step(1); return accept; }
+            reject
+        }
+        Rectangle {
+            clip: true;
+            for face[n] in ShelfView.faces: Spine {
+                visible: self.x < row.width && self.x + self.width > 0px;
+                y: 0px;
+                height: 100%;
+                face: face;
+                place: ShelfView.places[n];
+                clip-face: ShelfView.clips[n];
+                foot: root.tall * 0.283;
+            }
+            TouchArea {
+                changed mouse-x => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } }
+                changed has-hover => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } else { ShelfView.left(); } }
+                pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+                scroll-event(event) => {
+                    ShelfView.turned(abs(event.delta-x) > abs(event.delta-y) ? event.delta-x : event.delta-y);
+                    accept
+                }
+            }
+        }
+        // Where the keyboard is: the arrows move along the shelf.
+        Rectangle {
+            x: 0px;
+            y: parent.height - self.height;
+            width: 100%;
+            height: row.has-focus && Keyboard.used ? 6px : 0px;
+            background: Theme.white;
+        }
+    }
+
+    if !(ShelfView.games == 0 && ShelfView.band == Band.looking): DropZone {
+        x: Room.lead + ShelfView.room-x;
+        y: 0px;
+        width: ShelfView.room-width;
+        height: root.tall;
+        over: ShelfView.dropping;
+        files: ShelfView.dropping-files;
+        look: ShelfView.room-look;
+        moving: ShelfView.moving;
+        alone: ShelfView.games == 0 && ShelfView.band != Band.copying;
+        choose => { ShelfView.add(); }
+        changed lit => { ShelfView.room-lit = self.lit; }
+    }
+
+    Lead {
+        x: 0px;
+        y: 0px;
+        height: root.full;
+        text: ShelfView.games == 0 && ShelfView.band == Band.looking ? "" : ShelfView.games == 0 ? @tr("NO GAMES") : @tr("{n} GAME" | "{n} GAMES" % ShelfView.games);
+        go => { ShelfView.about(); }
+    }
+
+    if root.notice > 1px: trouble := Rectangle {
+        x: Room.lead;
+        y: root.full - root.notice;
+        width: root.row-width;
+        height: root.notice;
+        background: Theme.yellow;
+        clip: true;
+        property <length> room: self.width - act.width - 2 * Theme.margin;
+        property <length> size: min(min(72px, root.notice * 0.46), self.room / max(0.1, Ink.width(title.text, Face.poster)));
+        property <length> all: self.size * Theme.cap + 20px + 24px * Theme.cap;
+        title := Words {
+            x: Theme.margin;
+            y: (trouble.height - trouble.all) / 2;
+            text: ShelfView.notice == Notice.sign-in ? @tr("THE ART IS WAITING")
+                : ShelfView.notice == Notice.tomorrow ? @tr("MORE ART TOMORROW")
+                : ShelfView.notice == Notice.offline ? @tr("NO INTERNET")
+                : ShelfView.notice == Notice.full ? @tr("FULL")
+                : ShelfView.notice == Notice.no-art ? @tr("ONLY FOR TESTING") : @tr("HOLD ON");
+            face: Face.poster;
+            size: trouble.size;
+        }
+        Words {
+            x: Theme.margin;
+            y: title.y + trouble.size * Theme.cap + 20px;
+            text: ShelfView.notice == Notice.sign-in ? @tr("It comes from ScreenScraper, with your own free account.")
+                : ShelfView.notice == Notice.tomorrow
+                    ? @tr("ScreenScraper has a daily limit. {n} game is still waiting."
+                        | "ScreenScraper has a daily limit. {n} games are still waiting." % ShelfView.notice-count)
+                : ShelfView.notice == Notice.offline ? @tr("The games are safe. The art comes when you are back online.")
+                : ShelfView.notice == Notice.full
+                    ? @tr("{n} game did not go on. Take an SD card with more room."
+                        | "{n} games did not go on. Take an SD card with more room." % ShelfView.notice-count)
+                : ShelfView.notice == Notice.no-art ? @tr("This copy cannot sign in to ScreenScraper. Do not hand it on.")
+                : ShelfView.notice-text;
+            size: min(24px, trouble.room / max(0.1, Ink.width(self.text, Face.body)));
+        }
+        act := Key {
+            x: trouble.width - self.width;
+            y: 0px;
+            width: root.key;
+            height: 100%;
+            text: ShelfView.notice == Notice.sign-in ? @tr("Sign in") : ShelfView.notice == Notice.offline ? @tr("Try again")
+                : ShelfView.notice == Notice.full && ShelfView.left-out > 0 ? @tr("Which ones") : @tr("OK");
+            size: 30px;
+            fill: Theme.ink;
+            go => { ShelfView.notice-key(); }
+        }
+    }
+
+    Bottom {
+        x: 0px;
+        y: root.full;
+        width: 100%;
+        height: root.band;
+        keys: root.key * root.keys;
+    }
+    if root.copying: Key {
+        x: root.width - self.width;
+        y: root.full;
+        width: root.key;
+        height: root.band;
+        text: @tr("Stop");
+        enabled: !ShelfView.stopping;
+        fill: Theme.char(0.12);
+        text-color: self.enabled ? Theme.white : Theme.char(0.5);
+        go => { ShelfView.stop(); }
+    }
+    if root.free-hands && root.some-left: Key {
+        x: root.width - root.key * root.keys;
+        y: root.full;
+        width: root.key;
+        height: root.band;
+        text: @tr("{} left out", ShelfView.left-out);
+        size: 30px;
+        fill: Theme.char(0.34);
+        go => { ShelfView.see-left-out(); }
+    }
+    if root.newer: Key {
+        x: root.width - root.key * 2;
+        y: root.full;
+        width: root.key;
+        height: root.band;
+        text: @tr("Update Booty");
+        size: 30px;
+        fill: Theme.peach;
+        text-color: Theme.ink;
+        go => { ShelfView.update(); }
+    }
+    if root.free-hands: Key {
+        x: root.width - root.key;
+        y: root.full;
+        width: root.key;
+        height: root.band;
+        big: true;
+        most: 56px;
+        text: @tr("EJECT");
+        fill: Theme.yellow;
+        text-color: Theme.ink;
+        enabled: !ShelfView.stopping;
+        go => { ShelfView.eject(); }
+    }
+}

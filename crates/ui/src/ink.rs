@@ -3,10 +3,31 @@
 //! Every margin in the design is counted from where a letter's ink starts, and titles are sized so their ink
 //! exactly fills a space. The screens ask here for both numbers, per unit of type size.
 
-use crate::{Face, Fit};
 use harfrust::{FontRef, ShapeOptions, ShaperData, UnicodeBuffer};
 use skrifa::{MetadataProvider, instance::LocationRef, instance::Size};
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{cell::RefCell, collections::HashMap};
+
+/// The cuts of Archivo in `assets/fonts`. What each is for is in `slint/theme.slint`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Face {
+    Poster,
+    Poster75,
+    Poster88,
+    Poster100,
+    Poster112,
+    Wide,
+    Second,
+    Label,
+    Detail,
+    Body,
+}
+
+/// A cut of poster lettering and the size at which some words fill their space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fit {
+    pub face: Face,
+    pub size: f32,
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Extent {
@@ -95,23 +116,6 @@ impl Ink {
             None => vec![text.to_owned()],
         }
     }
-}
-
-/// Lets the screens ask.
-pub fn connect(ink: Rc<Ink>, to: &crate::Ink<'_>) {
-    let known = ink.clone();
-    to.on_width(move |text, face| known.of(&text, face).width);
-    let known = ink.clone();
-    to.on_left(move |text, face| known.of(&text, face).left);
-    let known = ink.clone();
-    to.on_fit(move |text, width, most| known.fit(&text, width, most));
-    let lines = |lines: Vec<String>| {
-        let lines: Vec<slint::SharedString> = lines.into_iter().map(Into::into).collect();
-        slint::ModelRc::new(slint::VecModel::from(lines))
-    };
-    let known = ink.clone();
-    to.on_wrap(move |text, width, size| lines(known.wrap(&text, width, size)));
-    to.on_name_lines(move |name| lines(ink.name_lines(&name)));
 }
 
 /// Height of a capital letter, per unit of type size.

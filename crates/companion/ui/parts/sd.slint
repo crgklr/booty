@@ -1,0 +1,49 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Side } from "@booty/words.slint";
+
+// An SD card the way it is held: label side up, cut corner at the top right.
+// Booty's own wears the B. Another shows its size.
+export component SdCard inherits Rectangle {
+    in property <color> body: Theme.ink;
+    // `64` and `GB`. Empty for Booty's own.
+    in property <string> number;
+    in property <string> unit;
+    in property <color> number-color;
+    height: self.width * 4 / 3;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 300;
+        viewbox-height: 400;
+        fill: root.body;
+        commands: "M 16 0 L 243 0 L 300 57 L 300 384 Q 300 400 284 400 L 16 400 Q 0 400 0 384 L 0 16 Q 0 0 16 0 Z";
+    }
+    if root.number == "": Image {
+        width: root.width * 0.56;
+        height: self.width * 594 / 600;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2 + root.width * 0.02;
+        source: @image-url("@booty/../assets/logo-b.png");
+    }
+    if root.number != "": Rectangle {
+        property <length> size: root.width * min(0.62, 0.62 / max(0.1, Ink.width(root.number, Face.poster)));
+        Words {
+            x: root.width / 2;
+            y: root.height * 0.36;
+            text: root.number;
+            face: Face.poster;
+            size: parent.size;
+            side: Side.center;
+            color: root.number-color;
+        }
+        Words {
+            x: root.width / 2;
+            y: root.height * 0.36 + parent.size * Theme.cap + root.width * 0.07;
+            text: root.unit;
+            face: Face.label;
+            size: root.width * 0.2;
+            side: Side.center;
+            color: root.number-color;
+        }
+    }
+}
