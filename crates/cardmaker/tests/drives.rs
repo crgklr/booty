@@ -19,7 +19,7 @@ const MIB: usize = 1 << 20;
 /// Where the two sections of the test image start and how long they are, in MiB.
 const START: (usize, usize) = (4, 40);
 /// On Windows the helper goes on writing while the hook runs, so there must be enough to write for many seconds.
-const GAMES: (usize, usize) = (44, if cfg!(windows) { 2500 } else { 80 });
+const GAMES: (usize, usize) = (44, if cfg!(windows) { 1900 } else { 80 });
 
 /// Asks the hook to do something. `None` if this system cannot.
 fn hook(arguments: &[&str]) -> Option<String> {
@@ -94,7 +94,10 @@ impl Rig {
         let path = self.folder.join(format!("{signature:x}.img.xz"));
         let options = lzma_rust2::XzOptions::with_preset(0);
         let mut xz = lzma_rust2::XzWriter::new(File::create(&path).unwrap(), options).unwrap();
-        xz.write_all(&disk).unwrap();
+        // It cannot take 2 GB at once.
+        for piece in disk.chunks(MIB) {
+            xz.write_all(piece).unwrap();
+        }
         xz.finish().unwrap();
         download(path)
     }
