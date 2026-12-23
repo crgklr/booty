@@ -1,0 +1,8 @@
+# The test computer's system, for linux-vm.sh.
+FROM docker.io/library/debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends linux-image-amd64 systemd-sysv udev dbus udisks2 polkitd sudo e2fsprogs libarchive13t64
+RUN useradd -m tester && echo 'tester ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/tester
+# Someone at the screen would be asked for a password. Nobody can be asked here.
+RUN echo 'polkit.addRule(function(a, s) { if (a.id.indexOf("org.freedesktop.udisks2.") == 0 && s.user == "tester") return "yes"; });' >/etc/polkit-1/rules.d/50-tester.rules
+COPY booty-test.service /etc/systemd/system/
+RUN systemctl enable booty-test.service && mkdir /test && echo '/dev/vdb /test ext4 ro 0 2' >>/etc/fstab
