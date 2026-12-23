@@ -155,6 +155,14 @@ fn let_go(how: &str, name: &str) -> bool {
 
 fn diskutil(arguments: &[&str]) -> bool {
     let run = Command::new("/usr/sbin/diskutil").args(arguments).stdin(Stdio::null()).output();
+    // It names the program that holds the drive, which the tests' output should tell.
+    #[cfg(feature = "virtual-disks")]
+    if let Ok(done) = &run
+        && !done.status.success()
+    {
+        let said = [&done.stdout[..], &done.stderr].concat();
+        println!("{arguments:?}: {}", String::from_utf8_lossy(&said));
+    }
     run.is_ok_and(|done| done.status.success())
 }
 
