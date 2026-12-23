@@ -64,7 +64,8 @@ p { text-wrap: pretty; }
 .splash .word { position: absolute; left: var(--edge); top: var(--edge); width: clamp(92px, 9vw, 168px); }
 .b { width: min(76vw, 420px); margin: 44px 0 26px; overflow: visible; }
 .b-under { fill: #e3127e; }
-.bite { width: 100%; }
+/* 29px, as on the app's own splash; it breaks into two lines where one does not fit. */
+.loader { font: 29px/1.15 "Booty Label", sans-serif; text-align: center; text-wrap: balance; }
 .about { color: var(--white); padding: var(--edge); }
 .about .says { margin-top: calc(var(--edge) * 1.4); }
 .about p + p { margin-top: 0.8em; }
@@ -73,10 +74,8 @@ p { text-wrap: pretty; }
 .strip .go { min-height: 76px; padding: 8px; }
 .strip .play { order: -1; }
 
-@keyframes jolt { 0%, 67% { transform: none; } 75% { transform: scale(0.945); } 90% { transform: scale(1.02); } 100% { transform: none; } }
-@keyframes slam { from { opacity: 0; transform: scale(0.2); } 22% { opacity: 1; } 41% { opacity: 1; transform: scale(1.3); } 63% { transform: scale(0.94); } 84% { transform: scale(1.03); } to { transform: none; } }
-.b { transform-origin: 50% 50%; animation: jolt 0.9s linear both; }
-.bite { animation: slam 0.49s 0.43s linear both; }
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+.loader { animation: arrive 0.3s 0.58s linear both; }
 
 /* Five systems */
 .home { background: var(--ink); color: var(--white); display: grid; }
@@ -239,7 +238,6 @@ footer p + p { margin-top: 0.8em; }
   .hero { grid-template: "splash about" minmax(0, 1fr) "strip strip" clamp(120px, 20vh, 220px) / minmax(0, 7fr) minmax(0, 3fr); }
   .splash { justify-content: center; gap: 3.4vh; }
   .b { width: auto; height: min(56vh, 46vw); margin: 0; }
-  .bite { width: min(100%, 78vh); }
   .about { display: flex; flex-direction: column; justify-content: space-between; }
   .strip { grid-area: strip; grid-template-columns: 1fr 1fr 1fr minmax(0, 2.6fr) minmax(0, 2.4fr); }
   .strip .code, .strip .play { grid-column: auto; padding-block: 8px; --most: 46vh; }
