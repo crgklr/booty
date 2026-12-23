@@ -413,6 +413,10 @@ impl App {
         let kind = self.kind();
         if self.stage.now() == Kind::Shelf && kind != Kind::Shelf && nav::height(kind) < nav::height(Kind::Shelf) {
             self.shelf.leave();
+            // The books go on their own, so the screen below shows between them.
+            if let Some(door) = self.door() {
+                door.set_shelf_passing(true);
+            }
         }
         self.stage.go(kind);
         self.note(|| format!("{kind:?} opened"));

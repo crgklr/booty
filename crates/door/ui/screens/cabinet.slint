@@ -162,7 +162,16 @@ component Playing inherits Rectangle {
         text-color: CabinetView.look.text-color;
         tapped => { CabinetView.change-game(); }
         Fitted { x: Theme.margin; y: 36px; text: @tr("CHANGE GAME"); room: 632px; color: change.now-color; }
-        Words { x: Theme.margin; y: 146px; text: @tr("{} is on the cabinet.", CabinetView.look.title); color: change.now-color; }
+        // A long name gets smaller letters.
+        Fitted {
+            x: Theme.margin;
+            y: 146px;
+            text: @tr("{} is on the cabinet.", CabinetView.look.title);
+            room: 632px;
+            largest: Theme.body-size;
+            face: Face.body;
+            color: change.now-color;
+        }
     }
 }
 
