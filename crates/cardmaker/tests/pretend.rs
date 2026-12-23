@@ -45,6 +45,9 @@ fn a_new_sd_card_is_made_filled_updated_and_ejected() {
     let (stages, end) = events(|on_event| maker.update(&card, image(), on_event));
     assert_eq!((stages.as_slice(), end), ([CheckingFile, Writing, CheckingCard].as_slice(), Ok(card.clone())));
     assert!(card.games().join("a game.bin").exists());
+    assert_eq!(card.version(), None);
+    pretend.set_version(card.drive(), "0.1.0");
+    assert_eq!(card.version(), Some("0.1.0".into()));
     maker.eject(card.drive()).unwrap();
     assert_eq!(maker.eject(card.drive()), Err(Problem::CardGone));
     std::fs::remove_dir_all(card.games_drive().parent().unwrap().parent().unwrap()).unwrap();

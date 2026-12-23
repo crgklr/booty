@@ -31,6 +31,9 @@
 //! A number may follow the name if another drive has it already. Use [`Card::games_drive`], never a fixed path. The
 //! drive is 12 GB until its first start in a Pi, which makes it fill the SD card.
 
+#[cfg(all(feature = "virtual-disks", not(debug_assertions)))]
+compile_error!("the `virtual-disks` feature is for tests and must never be in a release build");
+
 mod drive;
 mod file;
 mod job;
@@ -48,6 +51,10 @@ mod problem;
 mod real;
 mod update;
 mod write;
+
+#[cfg(windows)]
+#[doc(hidden)]
+pub use os::helper;
 
 pub use drive::{Card, Drive, DriveId, Volume};
 pub use job::{Download, Event, Job, Progress, Sha256, Source, Stage, Watch};

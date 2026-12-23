@@ -5,6 +5,10 @@ edition.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# Writes to disk images and to nothing else, for tests on Mac and Windows. Never in a release build.
+virtual-disks = []
+
 [dependencies]
 lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz", "optimization"] }
 serde.workspace = true
@@ -23,7 +27,11 @@ rustix = { version = "1.1", features = ["fs", "net"] }
 
 [target.'cfg(windows)'.dependencies]
 serde_json.workspace = true
-windows-sys = { version = "0.101", features = ["Win32_Foundation"] }
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_System_IO",
+    "Win32_System_Ioctl", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_SystemInformation",
+    "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
 
 [dev-dependencies]
 fatfs = "0.3"
