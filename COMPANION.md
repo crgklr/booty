@@ -16,7 +16,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 - The catalog of all 173 games ships with the app and in the SD card image. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
 - No games, art or video ship with anything. The app never downloads games and never says where to find them.
 - Each person signs in with their own free ScreenScraper account. Threads, quotas and "closed" answers from ScreenScraper are obeyed. IGDB pictures come from their public image addresses, with no key.
-- Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Without it, the app builds and says that art cannot be downloaded in this build.
+- Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Every build that a person gets has it: getting the art is what the app is for. Only builds for tests go without, and they say that they are for testing.
 - A person's own login is kept in the system's keychain, or only for the session where there is none.
 - NAOMI GD-ROM games are NAOMI games. No separate section, here or anywhere.
 - The look is Booty's. Words are plain and short.
@@ -48,7 +48,7 @@ A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOT
 | Windows | `Booty-Windows.zip`: `Booty.exe`, and next to it `booty-sd-writer.exe`, which it needs | 64-bit Windows, started on Server 2025 |
 | Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
 
-These have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. No other run is given them. Whoever has a package with the login in it can dig it out, as with any app.
+These are for tests only and are never handed to anyone: they have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. No other run is given them. Whoever has a package with the login in it can dig it out, as with any app.
 
 ### Opening one, for testers
 

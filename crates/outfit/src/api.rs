@@ -233,6 +233,9 @@ pub enum ArtProblem {
     Changed,
     #[error("This file kept arriving damaged.")]
     Damaged,
+    /// Other files of the same site came. It is asked for again when the SD card is opened next.
+    #[error("The site did not answer for this file.")]
+    NoAnswer,
 }
 
 /// Where a person stands with ScreenScraper today.
@@ -279,7 +282,7 @@ pub enum CardProblem {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LoginProblem {
-    #[error("This build of the app cannot download art.")]
+    #[error("This copy is only for testing. It cannot sign in to ScreenScraper.")]
     NotInThisBuild,
     #[error("ScreenScraper does not know this name and password.")]
     WrongLogin,

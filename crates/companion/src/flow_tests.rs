@@ -360,7 +360,7 @@ fn signing_in_is_offered_once_and_brings_the_rest() {
 }
 
 #[test]
-fn a_build_that_cannot_download_says_so_and_offers_no_sign_in() {
+fn a_build_for_testing_says_so_and_offers_no_sign_in() {
     let mut flow = on_the_shelf(2);
     flow.can_download = false;
     flow.card.as_mut().unwrap().shelf = shelf(2);

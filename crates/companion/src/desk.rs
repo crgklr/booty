@@ -6,7 +6,7 @@ use crate::{
     release::Release,
 };
 use booty_cardmaker::{CardMaker, Drive, Event, Job, Problem, Watch};
-use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site};
+use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site, Stopped};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -230,7 +230,10 @@ impl Desk {
                 tell(News::Art(step, shelf));
             });
             for (game, why) in &report.without {
-                log::info!("{game}: {why}");
+                log::warn!("{game}: {why}");
+            }
+            for why in report.stopped.iter().filter(|why| **why != Stopped::Cancelled) {
+                log::warn!("the art stopped: {why}");
             }
             tell(News::ArtDone(report, outfit.shelf(), outfit.space().ok()));
         });

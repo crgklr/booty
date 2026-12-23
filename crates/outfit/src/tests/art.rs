@@ -142,6 +142,33 @@ fn one_file_that_will_not_come_is_left_out() {
 }
 
 #[test]
+fn a_picture_that_fails_is_fetched_later_in_the_same_session() {
+    // A refusal is taken at its word until later. Everything else is tried three times at once.
+    for (bad, times) in [(Reply::Status(503, ""), 5), (Reply::Status(403, ""), 3), (Reply::CutOff(jpeg(60, 80, 1)), 5)]
+    {
+        let shop = Shop::new();
+        let mut replies = vec![bad; times];
+        replies.push(Reply::File(jpeg(60, 80, 1)));
+        shop.server.on("t_cover_big_2x/cover.jpg", replies);
+        let report = fetch(&shop.card());
+        assert_eq!((report.got, report.without, report.stopped), (5, vec![], vec![]));
+        assert_eq!(shop.art(), ALL);
+    }
+}
+
+#[test]
+fn a_picture_that_never_comes_is_named_and_comes_with_the_next_opening() {
+    let shop = Shop::new();
+    shop.server.on("t_cover_big_2x/cover.jpg", [Reply::Status(503, "")]);
+    let report = fetch(&shop.card());
+    assert_eq!((report.got, report.stopped), (4, vec![]), "the others came, so the connection is there");
+    assert_eq!(report.without, [("Alpha".to_owned(), ArtProblem::NoAnswer)]);
+    assert_eq!(report.wanted.files, 1);
+    shop.server.on("t_cover_big_2x/cover.jpg", [Reply::File(jpeg(60, 80, 1))]);
+    assert_eq!((fetch(&shop.card()).got, shop.art()), (1, ALL.map(String::from).to_vec()));
+}
+
+#[test]
 fn a_changed_file_is_taken_only_if_it_fits() {
     let try_with = |logo: Vec<u8>, new: Vec<u8>, shot: Vec<u8>| {
         let shop = Shop::new();

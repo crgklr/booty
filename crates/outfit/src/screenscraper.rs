@@ -228,7 +228,13 @@ fn account(user: &Value) -> Option<Account> {
 
 /// A picture from a server that wants no login.
 pub(crate) fn picture(agent: &Agent, address: &str) -> Result<impl Read + use<>, Refusal> {
-    let answer = agent.get(address).call().map_err(|_| Refusal::NoAnswer)?;
+    let answer = agent.get(address).call().map_err(|why| {
+        log::info!("{address}: {why}");
+        Refusal::NoAnswer
+    })?;
+    if answer.status() != 200 {
+        log::info!("{address}: {}", answer.status());
+    }
     match answer.status().as_u16() {
         200 => Ok(answer.into_body().into_reader()),
         404 | 410 | 403 => Err(Refusal::Gone),

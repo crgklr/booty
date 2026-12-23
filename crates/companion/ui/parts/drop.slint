@@ -38,7 +38,7 @@ component Dashes inherits Rectangle {
     for n in root.count: Rectangle {
         property <length> start: n == root.count - 1 ? root.long - root.dash : root.sharp(n * root.each);
         property <length> size: n == root.count - 1 ? root.dash
-            : min(root.long - self.start, root.each - root.thick * 2.2 * root.open + 0.5px);
+            : min(root.long - self.start, root.each - root.thick * 2.2 * root.open + 0.5px + (1 - root.open) * 1px);
         x: root.across ? root.long - self.start - self.size : 0px;
         y: root.across ? 0px : self.start;
         width: root.across ? self.size : root.thick;

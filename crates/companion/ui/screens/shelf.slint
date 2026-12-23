@@ -372,7 +372,7 @@ export component Shelf inherits Rectangle {
                 : ShelfView.notice == Notice.tomorrow ? @tr("MORE ART TOMORROW")
                 : ShelfView.notice == Notice.offline ? @tr("NO INTERNET")
                 : ShelfView.notice == Notice.full ? @tr("FULL")
-                : ShelfView.notice == Notice.no-art ? @tr("NO ART IN THIS BUILD") : @tr("HOLD ON");
+                : ShelfView.notice == Notice.no-art ? @tr("ONLY FOR TESTING") : @tr("HOLD ON");
             face: Face.poster;
             size: trouble.size;
         }
@@ -387,7 +387,7 @@ export component Shelf inherits Rectangle {
                 : ShelfView.notice == Notice.full
                     ? @tr("{n} game did not go on. Take an SD card with more room."
                         | "{n} games did not go on. Take an SD card with more room." % ShelfView.notice-count)
-                : ShelfView.notice == Notice.no-art ? @tr("This copy of the app cannot download it. The games still work.")
+                : ShelfView.notice == Notice.no-art ? @tr("This copy cannot sign in to ScreenScraper. Do not hand it on.")
                 : ShelfView.notice-text;
             size: min(24px, trouble.room / max(0.1, Ink.width(self.text, Face.body)));
         }
