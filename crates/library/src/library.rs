@@ -8,7 +8,7 @@ use crate::{
     },
     names,
     owner::{Cabinet, Contents, FileFacts, Owner, OwnerError, OwnerHealth, Play, PlayId, PlayResult},
-    reader::{FileTakes, ReadInside},
+    reader::{Damage, FileTakes, ReadInside},
 };
 use booty_proto::{Options, Region, System};
 use booty_rom::OwnSetting;
@@ -20,6 +20,16 @@ use std::{
     thread::{self, JoinHandle},
     time::Duration,
 };
+
+/// What [`Library::recognize`] found.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Recognized {
+    pub key: GameKey,
+    pub title: String,
+    /// `None` for a file the catalog does not know and that does not say it is for the NAOMI or its relatives.
+    pub system: Option<System>,
+    pub damage: Option<Damage>,
+}
 
 /// Where everything is. See "Places" in ARCHITECTURE.md.
 #[derive(Debug, Clone)]
@@ -44,8 +54,8 @@ impl Places {
 }
 
 pub struct Library {
-    places: Places,
-    catalog: Catalog,
+    pub(crate) places: Places,
+    pub(crate) catalog: Catalog,
     health: OwnerHealth,
     owner: Mutex<Owned>,
     /// Replaced whole by each scan, so a reader never sees half of one.
@@ -142,6 +152,29 @@ impl Library {
             self.put_on_shelf(&known);
         }
         Ok(self.report(&known, skipped))
+    }
+
+    /// Which game one file anywhere on this computer is, by the rules of a scan, as if it had this filename.
+    /// Nothing is remembered and the shelf stays as it is. May take a fingerprint of the whole file.
+    pub fn recognize(&self, path: &Path, filename: &str, reader: &dyn ReadInside) -> Result<Recognized, io::Error> {
+        let file = Found::alone(path, filename)?;
+        let (mut facts, keep) = folder::read(&file, reader);
+        if !keep {
+            return Err(io::Error::other("the file could not be read"));
+        }
+        if folder::identify(&self.catalog, &file, &facts).1.needs_fingerprint {
+            facts.sha1 = Some(folder::fingerprint(path)?);
+        }
+        let (key, _) = folder::identify(&self.catalog, &file, &facts);
+        let (system, damage) = match facts.contents {
+            Contents::Sound(inside) => (inside.system, None),
+            Contents::Damaged(damage) => (None, Some(damage)),
+        };
+        let (title, system) = match &key {
+            GameKey::Catalog(id) => (self.catalog.games[id].title.clone(), Some(self.catalog.games[id].system)),
+            GameKey::File(name) => (folder::title_of(name), system),
+        };
+        Ok(Recognized { key, title, system, damage })
     }
 
     /// [`Library::scan`] on its own thread. `done` gets the result there.

@@ -15,6 +15,7 @@
 //! | | | | `slow` | waits in between |
 
 use crate::*;
+use booty_library::{Color, Colors};
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
@@ -22,16 +23,40 @@ use std::{
     time::Duration,
 };
 
-const GAMES: [(i64, &str, System, u64); 8] = [
-    (146, "Marvel vs. Capcom 2", System::Naomi, 88_000_000),
-    (135, "Capcom vs. SNK 2", System::Naomi, 176_000_000),
-    (114, "Guilty Gear X Ver. 1.5", System::Atomiswave, 131_000_000),
-    (11, "Metal Slug 6", System::Atomiswave, 131_000_000),
-    (179, "Crazy Taxi", System::Naomi, 117_000_000),
-    (214, "Virtua Fighter 4", System::Naomi2, 176_000_000),
-    (111, "Mario Kart Arcade GP", System::Triforce, 268_000_000),
-    (107, "The House of the Dead III", System::Chihiro, 536_000_000),
+/// Real games with the catalog's own colors, so that spines look right.
+struct Sample {
+    id: i64,
+    title: [&'static str; 2],
+    system: System,
+    bytes: u64,
+    year: u16,
+    developer: &'static str,
+    genre: &'static str,
+    /// Field, text, accent, text on accent.
+    colors: [u32; 4],
+}
+
+#[rustfmt::skip]
+const GAMES: [Sample; 8] = [
+    Sample { id: 146, title: ["Marvel vs. Capcom 2", ""], system: System::Naomi, bytes: 88_000_000, year: 2000,
+        developer: "Capcom Production Studio 1", genre: "Fighting", colors: [0x4B2BC8, WHITE, 0xFFD500, BLACK] },
+    Sample { id: 135, title: ["Capcom vs. SNK 2", "Mark of the Millennium 2001"], system: System::Naomi, bytes: 176_000_000, year: 2001,
+        developer: "Capcom", genre: "Fighting", colors: [0xFFC800, BLACK, 0xD81F1A, WHITE] },
+    Sample { id: 114, title: ["Guilty Gear X", "Ver. 1.5"], system: System::Atomiswave, bytes: 131_000_000, year: 2003,
+        developer: "Arc System Works", genre: "Fighting", colors: [0xF2B21B, BLACK, 0xC4161C, WHITE] },
+    Sample { id: 11, title: ["Metal Slug 6", ""], system: System::Atomiswave, bytes: 131_000_000, year: 2006,
+        developer: "SNK Playmore", genre: "Action", colors: [0x231C4F, WHITE, 0xFF5C86, BLACK] },
+    Sample { id: 179, title: ["Crazy Taxi", ""], system: System::Naomi, bytes: 117_000_000, year: 1999,
+        developer: "Hitmaker", genre: "Racing", colors: [0x1E3FAF, WHITE, 0xFFC800, BLACK] },
+    Sample { id: 214, title: ["Virtua Fighter 4", ""], system: System::Naomi2, bytes: 176_000_000, year: 2001,
+        developer: "Sega AM2", genre: "Fighting", colors: [0xA80F2A, WHITE, 0xF5D76E, BLACK] },
+    Sample { id: 111, title: ["Mario Kart Arcade GP", ""], system: System::Triforce, bytes: 268_000_000, year: 2005,
+        developer: "Namco", genre: "Racing", colors: [0xD92B1C, WHITE, 0x8FD8FF, BLACK] },
+    Sample { id: 107, title: ["The House of the Dead III", ""], system: System::Chihiro, bytes: 536_000_000, year: 2002,
+        developer: "WOW Entertainment, SEGA AM1", genre: "Shooting", colors: [0xF2B21B, BLACK, 0xC4161C, WHITE] },
 ];
+const WHITE: u32 = 0xFFFFFF;
+const BLACK: u32 = 0x141014;
 const PICTURES: usize = 11;
 const FILES: usize = PICTURES + 2;
 const PICTURE: u64 = 230_000;
@@ -51,7 +76,7 @@ impl Card {
     pub fn new(folder: impl Into<PathBuf>, games: usize, pace: Duration) -> Self {
         let mut shelf = Shelf::default();
         for (n, game) in GAMES.iter().take(games).enumerate() {
-            shelf.games.push(known(*game, if n < games.div_ceil(2) { FILES } else { 0 }));
+            shelf.games.push(known(game, if n < games.div_ceil(2) { FILES } else { 0 }));
         }
         count(&mut shelf);
         Self { folder: folder.into(), pace, shelf: Mutex::new(shelf), busy: Mutex::default() }
@@ -91,19 +116,10 @@ impl Card {
         if let Some((_, why)) = refuse.into_iter().find(|(word, _)| has(word)) {
             return One::Refused(Dropped { from: name.into(), why });
         }
-        let new = GAMES.iter().find(|g| !self.held().games.iter().any(|c| c.key == GameKey::Catalog(g.0)));
+        let new = GAMES.iter().find(|g| !self.held().games.iter().any(|c| c.key == GameKey::Catalog(g.id)));
         let game = match new {
-            Some(game) if !has("unknown") => known(*game, 0),
-            _ => CardGame {
-                key: GameKey::File(name.into()),
-                title: Path::new(name).file_stem().unwrap_or_default().to_string_lossy().replace('_', " "),
-                system: Some(System::Naomi),
-                known: false,
-                damaged: false,
-                files: vec![name.into()],
-                bytes: 100_000_000,
-                art: GameArt::default(),
-            },
+            Some(game) if !has("unknown") => known(game, 0),
+            _ => unknown(name),
         };
         let stop = stop.into_iter().find(|(word, _)| has(word)).map(|(_, problem)| problem);
         for part in 0..=20 {
@@ -307,16 +323,57 @@ impl crate::Site for NoSite {
     }
 }
 
-fn known((id, title, system, bytes): (i64, &str, System, u64), have: usize) -> CardGame {
-    CardGame {
-        key: GameKey::Catalog(id),
-        title: title.into(),
+fn known(sample: &Sample, have: usize) -> CardGame {
+    let [main_title, rest_of_title] = sample.title.map(str::to_owned);
+    let title = if rest_of_title.is_empty() { main_title.clone() } else { format!("{main_title}: {rest_of_title}") };
+    let [field, text, accent, accent_text] =
+        sample.colors.map(|c| Color::new((c >> 16) as u8, (c >> 8) as u8, c as u8));
+    let look = Game {
+        year: Some(sample.year),
+        developer: Some(sample.developer.into()),
+        genre: Some(sample.genre.into()),
+        colors: Colors { field, text, accent, accent_text },
+        ..plain(GameKey::Catalog(sample.id), main_title, rest_of_title, title, sample.system)
+    };
+    let file = format!("{}.bin", sample.title[0].to_lowercase().replace(' ', "_"));
+    let art = GameArt { have, of: FILES, video: Some(have > PICTURES), picture: None };
+    on_card(look, true, file, sample.bytes, art)
+}
+
+fn unknown(name: &str) -> CardGame {
+    let title = Path::new(name).file_stem().unwrap_or_default().to_string_lossy().replace('_', " ");
+    let look = plain(GameKey::File(name.into()), title.clone(), String::new(), title, System::Naomi);
+    on_card(look, false, name.into(), 100_000_000, GameArt::default())
+}
+
+fn on_card(look: Game, known: bool, file: String, bytes: u64, art: GameArt) -> CardGame {
+    let (key, title, system) = (look.key.clone(), look.title.clone(), look.system);
+    CardGame { key, title, system, known, damaged: false, look, files: vec![file], bytes, art }
+}
+
+fn plain(key: GameKey, main_title: String, rest_of_title: String, title: String, system: System) -> Game {
+    let (dark, light) = (Color::new(0x14, 0x10, 0x14), Color::new(0xFF, 0xFF, 0xFF));
+    let letter = title.trim_start_matches("The ").chars().next().filter(char::is_ascii_alphabetic);
+    Game {
+        key,
+        letter: letter.map_or('1', |c| c.to_ascii_uppercase()),
+        title,
+        main_title,
+        rest_of_title,
         system: Some(system),
-        known: true,
+        genre: None,
+        year: None,
+        developer: None,
+        screen: None,
+        colors: Colors { field: dark, text: light, accent: Color::new(0xFF, 0xC8, 0x00), accent_text: dark },
+        foot: None,
+        square: None,
+        cover: None,
+        still: None,
+        clip: None,
+        favorite: false,
         damaged: false,
-        files: vec![format!("{}.bin", title.to_lowercase().replace(' ', "_"))],
-        bytes,
-        art: GameArt { have, of: FILES, video: Some(have > PICTURES), picture: None },
+        special: false,
     }
 }
 

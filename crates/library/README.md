@@ -38,6 +38,8 @@ library.scan_in_background(reader, on_step, on_done)?;
 | History | `start_play(&key, cabinet)`, `finish_play(id, result, speed)`, `history(most)`, `recent(most)` |
 | Cabinets | `cabinets()`, `save_cabinet(&cabinet)`, `remove_cabinet(id)` |
 | Settings by name | `setting(name)`, `set_setting(name, value)` |
+| For the companion app: which game a file is, before it is in the folder | `recognize(path, filename, &reader)` |
+| For the companion app: the art each game's screens can show, with sizes, checksums and where it comes from | `art()` |
 | Whether the owner's data is being kept | `owner_health()` |
 
 ## Good to know

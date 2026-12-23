@@ -1,7 +1,7 @@
 //! What the window works against. `Display` of every problem is a plain sentence that can be shown as it is.
 
 use crate::Login;
-use booty_library::{GameKey, ScanStep, System};
+use booty_library::{Game, GameKey, ScanStep, System};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -90,6 +90,8 @@ pub struct CardGame {
     pub known: bool,
     /// Every file of this game is damaged. The Pi will not send it.
     pub damaged: bool,
+    /// The same game as the door gets it: colors, titles, pictures. Pictures are `None` until they are on the SD card.
+    pub look: Game,
     /// Inside the Games folder, the one in use first.
     pub files: Vec<String>,
     pub bytes: u64,

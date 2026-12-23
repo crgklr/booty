@@ -679,3 +679,47 @@ fn a_games_own_settings_follow_the_region_and_each_other() {
     assert_eq!(find("Timer Speed").unwrap().current, "2", "a choice there is no more");
     assert_eq!(find("Continue"), None, "an event has none");
 }
+
+#[test]
+fn a_file_is_recognized_before_it_is_in_the_folder() {
+    let booty = Booty::new(&[]);
+    let library = booty.open();
+    let look = |name: &str, text: &str| {
+        let path = booty.at("dropped");
+        fs::write(&path, text).unwrap();
+        library.recognize(&path, name, &Lines::default())
+    };
+    let pro = look("x.bin", TWO).unwrap();
+    assert_eq!((pro.key, pro.title.as_str()), (GameKey::Catalog(3), "Shared Title Pro"), "by its fingerprint");
+    let other = look("My_Game.bin", "HOME MADE").unwrap();
+    assert_eq!((other.key, other.title.as_str(), other.system), (GameKey::File("My_Game.bin".into()), "My Game", None));
+    let broken = look("alpha.bin", "DAMAGED").unwrap();
+    assert_eq!((broken.key, broken.damage), (GameKey::Catalog(1), Some(Damage::CutShort)));
+    assert!(look("alpha.bin", "CARD ERROR").is_err());
+    assert!(library.games(&Filter::default()).is_empty());
+}
+
+#[test]
+fn the_art_list_has_what_the_screens_show() {
+    let booty = Booty::new(&[]);
+    let db = Connection::open(booty.at("booty.db")).unwrap();
+    db.execute_batch(
+        "UPDATE media SET bytes=7, sha1='AB', source_id=CASE source WHEN 'igdb' THEN source_id ELSE '12/'||kind END;
+         INSERT INTO game_sources VALUES(1,'screenscraper','56','12',NULL);
+         INSERT INTO media(id,game_id,kind,path,source,source_id,width,height,bytes,sha1,position,is_primary)
+           VALUES(6,1,'logo','media/screenscraper/other.png','screenscraper','12/other',9,9,7,'AB',1,0);",
+    )
+    .unwrap();
+    drop(db);
+    let art = booty.open().art().unwrap();
+    let paths: Vec<_> = art[&1].iter().map(|a| a.path.to_str().unwrap()).collect();
+    let all = ["igdb/cover.jpg", "igdb/first.jpg", "screenscraper/gone.png", "igdb/second.jpg", "screenscraper/1.mp4"];
+    assert_eq!(paths, all, "the second logo is never shown");
+    let (cover, clip) = (&art[&1][0], &art[&1][4]);
+    assert_eq!((cover.from.clone(), cover.sha1.as_str()), (ArtFrom::Igdb { image: "a".into(), cover: true }, "ab"));
+    let from = ArtFrom::ScreenScraper { platform: "56".into(), game: "12".into(), media: "gameplay".into() };
+    assert_eq!((&clip.from, clip.bytes), (&from, 7));
+    assert_eq!(clip.clip.as_ref().unwrap().poster.as_ref().unwrap().to_str(), Some("posters/one.jpg"));
+    // A game may show another version's picture.
+    assert_eq!(art[&5].iter().map(|a| &a.path).collect::<Vec<_>>(), [&cover.path]);
+}
