@@ -62,8 +62,8 @@ pub struct Row {
     /// Where the drop zone's present change of width began.
     room_from: f32,
     words_for: f32,
-    /// How wide the open game is once it is open.
-    full: f32,
+    /// How wide the open game is once it is open. A notice that comes makes it smaller, so that all of it can be seen.
+    full: Spring,
     /// The height that is left while a notice is there.
     tall: f32,
     /// Files are over the window.
@@ -86,7 +86,7 @@ impl Default for Row {
             outline: Outline::default(),
             room_from: 0.0,
             words_for: 0.0,
-            full: 0.0,
+            full: still,
             tall: 0.0,
             dropping: false,
             scroll: still,
@@ -233,9 +233,10 @@ impl Row {
         // With files over the window the drop zone comes toward them.
         let zone = if self.dropping { self.zone.max(self.width * 0.34) } else { self.zone };
         let space = self.width - zone;
-        let open = if self.open.is_some() { (self.height * OPEN).min(space * 0.6) } else { 0.0 };
+        let open = if self.open.is_some() { (self.tall * OPEN).min(space * 0.6) } else { 0.0 };
         if self.open.is_some() {
-            self.full = open;
+            let seen = self.items.iter().any(|item| item.open.at > 0.01);
+            self.full = if seen { Spring { target: open, ..self.full } } else { Spring::resting(open) };
         }
         let closed = standing - usize::from(self.open.is_some());
         let calm = (self.width - self.zone) / standing.max(1) as f32;
@@ -268,7 +269,9 @@ impl Row {
         for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open]) {
             *spring = Spring::resting(spring.target);
         }
-        for spring in self.coming.iter_mut().chain([&mut self.leaving, &mut self.room, &mut self.scroll]) {
+        for spring in
+            self.coming.iter_mut().chain([&mut self.leaving, &mut self.room, &mut self.scroll, &mut self.full])
+        {
             *spring = Spring::resting(spring.target);
         }
         self.words_for = self.room.target;
@@ -283,6 +286,7 @@ impl Row {
         self.coming.iter_mut().chain([&mut self.leaving]).for_each(|spring| spring.step(dt, PUSH));
         self.room.step(dt, PUSH);
         self.scroll.step(dt, SLIDE);
+        self.full.step(dt, SLIDE);
         self.outline.tick(dt, PUSH);
         if (self.room.at - self.room.target).abs() <= (self.room_from - self.room.target).abs() / 2.0 {
             self.words_for = self.room.target;
@@ -298,7 +302,7 @@ impl Row {
         for spring in self.coming.iter_mut().chain([&mut self.leaving]) {
             still &= spring.settle(0.3);
         }
-        still & self.room.settle(0.3) & self.scroll.settle(0.3) & self.outline.settle()
+        still & self.room.settle(0.3) & self.scroll.settle(0.3) & self.full.settle(0.3) & self.outline.settle()
     }
 
     /// The games in order, then the one leaving and those on their way, and the drop zone. On whole pixels, so no seam ever shows.
@@ -330,7 +334,7 @@ impl Row {
     }
 
     pub fn full(&self) -> f32 {
-        self.full
+        self.full.at
     }
 }
 

@@ -57,6 +57,7 @@ look 5-copied "booty 64 3 $card; known me; wait 2500; drop /a.bin /b.bin; wait 5
 look 5-open "booty 64 8 $card; known me; wait 6000; step 1; step 1; wait 900"
 look 5-art BOOTY_DEV_PACE=60 "booty 64 8 $card; known me; wait 3500"
 look 6-sign-in-needed "booty 64 8 $card; wait 4500"
+look 6-open-and-notice "booty 64 8 $card; wait 4500; step 1; wait 900"
 look 6-tomorrow "booty 64 8 $card; known quota; wait 6000"
 look 6-offline "booty 64 8 $card; known offline; wait 3000"
 look 6-full "booty 64 3 $card; known me; wait 3000; drop /a-big.bin /b-big.bin /c-big.bin /d.bin; wait 4000"
