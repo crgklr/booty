@@ -9,13 +9,13 @@
 #   ./card.sh test               everything that can be tested here; `test boot` and so on for one part
 #   ./card.sh clean              remove everything it made, except the signing key
 #
-# Results are in card/build. BOOTY_CATALOG names the catalog to put in, BOOTY_UPDATE_KEY the signing key.
+# Results are in card/build. BOOTY_CATALOG names another catalog than catalog/booty.db, BOOTY_UPDATE_KEY the signing key.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 project=$(dirname "$here")
 build=$here/build
 box=booty-card-build
-catalog=${BOOTY_CATALOG:-$HOME/Code/booty-next/data/booty.db}
+catalog=${BOOTY_CATALOG:-$project/catalog/booty.db}
 key=${BOOTY_UPDATE_KEY:-$here/keys/booty-update.key}
 
 # Run a script in the build box. The box sees this checkout and none of the computer's disks.
