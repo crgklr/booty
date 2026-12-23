@@ -1,22 +1,22 @@
 #!/bin/bash
-# What macOS did with a drive the app made: mac-look.sh /dev/diskN SECONDS
+# What macOS does with a drive the app made: mac-look.sh /dev/diskN SECONDS BLOCKS
+# BLOCKS of 12 KiB are the file table. Apple's msdos reads it all that way before it opens the drive.
 set -uo pipefail
 disk=$1
 games=${disk}s2
+raw=/dev/r${games#/dev/}
 timed() {
-  local start=$SECONDS
-  "$@" 2>&1 | tail -12 | sed 's/^/    /'
-  echo "  [$((SECONDS - start)) s] $*"
+  local start=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
+  "$@" 2>&1 | tail -3 | sed 's/^/    /'
+  echo "LOOK   [$(perl -MTime::HiRes=time -e "printf '%.1f', time-$start") s] $*"
 }
 mount | grep "$disk"
-ps -axo pid,stat,etime,time,rss,command | grep -iE "msdos|fskit|/mds|mdworker|diskarb|storagekit" | grep -v grep | cut -c1-150
-pid=$(pgrep -f "fskit.msdos" | tail -1)
-[ -z "$pid" ] || sudo sample "$pid" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -60
-timed sudo fsck_msdos -n "$games"
-timed diskutil info "$games"
+diskutil unmount "$games" >/dev/null 2>&1
+timed sudo dd if="$raw" of=/dev/null bs=12k count="$3"
+timed sudo dd if="$raw" of=/dev/null bs=4m count=$(($3 * 12 / 4096 + 1))
 timed diskutil mount "$games"
-mount | grep "$disk"
-ls -lt ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | head -12
-log show --last "$2s" --style compact --predicate \
-  'process == "diskarbitrationd" OR process CONTAINS[c] "msdos" OR process == "fskitd" OR process == "storagekitd" OR (process == "kernel" AND (eventMessage CONTAINS[c] "msdos" OR eventMessage CONTAINS[c] "lifs"))' 2>/dev/null |
-  grep -v "checkIn" | cut -c1-230 | tail -160
+timed diskutil unmount "$games"
+timed diskutil unmount "${disk}s1"
+timed diskutil mount "$games"
+log show --last "$2s" --style compact --predicate 'process CONTAINS[c] "msdos" OR process == "diskarbitrationd"' 2>/dev/null |
+  grep -E "activate|mounted disk|unable|Failed" | cut -c1-200 | tail -40

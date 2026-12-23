@@ -31,6 +31,11 @@ pub fn noise(length: usize) -> Vec<u8> {
 /// `signature` tells two apart. With `far`, BOOTY GAMES has no room for files before the place where the image's own
 /// table lets it end.
 pub fn image(signature: u32, far: bool) -> Vec<u8> {
+    with_table(signature, far, MOST_CLUSTERS)
+}
+
+/// The same with room in the file table for only so many clusters.
+pub fn with_table(signature: u32, far: bool, clusters: usize) -> Vec<u8> {
     let mut disk = vec![0; LENGTH * MIB];
     let sections = [(START, GAMES - START), (GAMES, FIRST_END - GAMES)];
     for (n, (start, size)) in sections.into_iter().enumerate() {
@@ -48,8 +53,8 @@ pub fn image(signature: u32, far: bool) -> Vec<u8> {
 
     let games = &mut disk[GAMES * MIB..];
     // Eight sectors, two tables, the files.
-    let table = (MOST_CLUSTERS + 2) * 4 / 512;
-    let sectors = 8 + 2 * table + MOST_CLUSTERS * CLUSTER / 512;
+    let table = (clusters + 2) * 4 / 512;
+    let sectors = 8 + 2 * table + clusters * CLUSTER / 512;
     fill(games, *b"BOOTY GAMES", CLUSTER, sectors, &["Games", "Art"], (".booty-version", b"0.1.0\n"));
     let table = u32::from_le_bytes(games[36..40].try_into().unwrap()) as usize;
     // Then it is told that it is smaller, and that nobody has counted its free space.
