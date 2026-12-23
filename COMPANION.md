@@ -25,7 +25,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 
 | Crate | Job |
 |---|---|
-| `cardmaker` | Finds removable drives, writes and verifies an image, ejects. A small helper with administrator rights does only the writing |
+| `cardmaker` | Finds SD cards, writes and checks an image, updates, ejects. None of our code runs with administrator rights on Linux and Mac: the system asks for permission (udisks2, authopen) and hands over the one drive, already open. Windows has no such way, so there a small helper does only the writing |
 | `outfit` | Knows an SD card: which games are on it, what art they lack. Copies games in, downloads art. Uses `library` and `rom` |
 | `companion` | The window. Holds no rules of its own |
 
@@ -33,7 +33,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 
 ## Rules
 
-1. **Never erase the wrong drive.** Only removable drives are offered, never one that holds the running system or a mounted system folder. The helper checks the drive's identity (path, size, model, serial) again just before the first byte, and refuses if anything changed. No "show all drives" switch.
+1. **Never erase the wrong drive.** Only removable drives are offered, never one that holds the running system or a mounted system folder. Once the drive is open for writing, and just before the first byte, its identity (path, size, model, serial, and the system's count of SD cards put in) is checked again on the open drive itself. Anything different is a refusal. No "show all drives" switch.
 2. An SD card pulled out, a full SD card, a lost connection or a quit at any instant leaves something the app can recognize and carry on from. Files are written under a temporary name, synced, checked, then renamed.
 3. Making an SD card again erases favorites and games: say so. Updating an SD card is a different act, and keeps them.
 4. Everything downloaded is checked against the catalog's checksum when it has one. All input is hostile.

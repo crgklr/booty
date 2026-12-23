@@ -133,6 +133,13 @@ impl Reporter {
     }
 }
 
+#[cfg(test)]
+impl Reporter {
+    pub fn silent() -> Self {
+        Self { on_event: Box::new(|_| ()), canceled: Default::default(), last: None }
+    }
+}
+
 pub(crate) fn start(
     on_event: impl FnMut(Event) + Send + 'static,
     work: impl FnOnce(&mut Reporter) -> Result<Card, Problem> + Send + 'static,
@@ -158,12 +165,16 @@ pub(crate) fn watch(
 ) -> Watch {
     let (stop, stopped) = mpsc::channel();
     thread::spawn(move || {
-        let mut last = None;
+        let (mut last, mut last_sign) = (None, None);
         loop {
-            let now = system.drives();
-            if last.as_ref() != Some(&now) {
-                on_change(now.clone());
-                last = Some(now);
+            let sign = system.sign();
+            if sign.is_none() || sign != last_sign {
+                last_sign = sign;
+                let now = system.drives();
+                if last.as_ref() != Some(&now) {
+                    on_change(now.clone());
+                    last = Some(now);
+                }
             }
             if stopped.recv_timeout(Duration::from_secs(1)) != Err(mpsc::RecvTimeoutError::Timeout) {
                 return;
