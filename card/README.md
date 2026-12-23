@@ -55,7 +55,8 @@ Writing erases the whole SD card, favorites included. No script here writes to a
 
 BOOTY GAMES holds `Games`, `Art` and `READ ME.txt`. PI-SYSTEM holds the Pi's files and one named
 `GAMES GO IN THE OTHER DRIVE.txt`. Games can be added straight after writing the SD card, before the Pi has ever
-started: BOOTY is already 12 GB then, and fills the SD card at the first start.
+started: BOOTY is already 12 GB then, and fills the SD card at the first start. One made
+by the companion app is full size at once, by the same code, and the Pi finds nothing to do.
 
 Files on the SD card a person may make or edit:
 

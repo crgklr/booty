@@ -670,9 +670,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "booty-card"
+version = "0.1.0"
+
+[[package]]
 name = "booty-cardmaker"
 version = "0.1.0"
 dependencies = [
+ "booty-card",
  "fatfs",
  "lzma-rust2",
  "plist",

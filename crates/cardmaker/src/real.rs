@@ -1,11 +1,8 @@
 //! The order of things on a real computer, the same on all three systems.
 
 use crate::{
-    Card, Download, Drive, DriveId, Problem, Refusal, Stage, System,
-    drive::GAMES_VOLUME,
-    file::{self, Inside},
-    job::Reporter,
-    update,
+    Card, Download, Drive, DriveId, Problem, Refusal, Stage, System, drive::GAMES_VOLUME, file, grow::Inside,
+    job::Reporter, update,
 };
 use std::{
     path::{Path, PathBuf},
@@ -120,13 +117,11 @@ impl<C: Computer> System for Real<C> {
             // Said now and not after a long download. It is all looked at again when the drive is open.
             self.find(id)?;
             let path = file::get(image, &self.downloads, report)?;
-            let inside = file::check(&path, image.sha256, report)
+            let looked = file::check(&path, image.sha256, report)
                 .and_then(|()| file::look_inside(&path, report))
                 .inspect_err(|problem| file::drop_damaged(image, &path, problem))?;
             self.find(id)?;
-            if id.size < inside.size {
-                return Err(Problem::TooSmall { need: inside.size, have: id.size });
-            }
+            let inside = looked.on_drive(id.size)?;
             report.at(Stage::Asking, 0, 0)?;
             self.computer.write(id, &path, &inside, report)?;
             report.at(Stage::Opening, 0, 0)?;

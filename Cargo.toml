@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# The Pi's small programs keep a workspace of their own; one of them is also used here.
+exclude = ["card/programs"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +11,7 @@ publish = false
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
+booty-card = { path = "card/programs/card" }
 booty-proto = { path = "crates/proto" }
 booty-rom = { path = "crates/rom" }
 booty-netdimm = { path = "crates/netdimm" }

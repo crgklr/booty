@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256 as Hash};
 use std::{
     env,
     fs::{self, File},
-    io::{Cursor, Read, Write},
+    io::{Read, Write},
     path::PathBuf,
     process::Command,
     sync::mpsc,
@@ -15,11 +15,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod image;
+
+use image::noise;
+
 const MIB: usize = 1 << 20;
-/// Where the two sections of the test image start and how long they are, in MiB.
-const START: (usize, usize) = (4, 40);
-/// On Windows the helper goes on writing while the hook runs, so there must be enough to write for many seconds.
-const GAMES: (usize, usize) = (44, if cfg!(windows) { 1900 } else { 80 });
 
 /// Asks the hook to do something. `None` if this system cannot.
 fn hook(arguments: &[&str]) -> Option<String> {
@@ -76,22 +76,9 @@ impl Rig {
         run(|on_event| self.maker.make(drive, image.clone(), on_event), at)
     }
 
-    /// An image like the real one but small. `signature` tells two apart.
-    fn image(&self, signature: u32) -> Download {
-        let mut disk = vec![0; (GAMES.0 + GAMES.1) * MIB];
-        for (n, (start, size)) in [START, GAMES].into_iter().enumerate() {
-            let entry = &mut disk[446 + n * 16..][..16];
-            entry[4] = 0x0c;
-            entry[8..12].copy_from_slice(&((start * MIB / 512) as u32).to_le_bytes());
-            entry[12..].copy_from_slice(&((size * MIB / 512) as u32).to_le_bytes());
-        }
-        disk[440..444].copy_from_slice(&signature.to_le_bytes());
-        disk[510..512].copy_from_slice(&[0x55, 0xaa]);
-        fill(&mut disk[START.0 * MIB..][..START.1 * MIB], b"PI-SYSTEM  ", &[], "kernel8.img", &noise(30 * MIB));
-        let folders = ["Games", "Art"];
-        fill(&mut disk[GAMES.0 * MIB..][..GAMES.1 * MIB], b"BOOTY GAMES", &folders, ".booty-version", b"0.1.0\n");
-
-        let path = self.folder.join(format!("{signature:x}.img.xz"));
+    fn image(&self, signature: u32, far: bool) -> Download {
+        let disk = image::image(signature, far);
+        let path = self.folder.join(format!("{signature:x}-{far}.img.xz"));
         let options = lzma_rust2::XzOptions::with_preset(0);
         let mut xz = lzma_rust2::XzWriter::new(File::create(&path).unwrap(), options).unwrap();
         // It cannot take 2 GB at once.
@@ -103,32 +90,17 @@ impl Rig {
     }
 }
 
-fn fill(section: &mut [u8], label: &[u8; 11], folders: &[&str], file: &str, bytes: &[u8]) {
-    let mut section = Cursor::new(section);
-    let options = fatfs::FormatVolumeOptions::new().volume_label(*label).fat_type(fatfs::FatType::Fat32);
-    fatfs::format_volume(&mut section, options.bytes_per_cluster(512)).unwrap();
-    let system = fatfs::FileSystem::new(&mut section, fatfs::FsOptions::new()).unwrap();
-    for folder in folders {
-        system.root_dir().create_dir(folder).unwrap();
-    }
-    system.root_dir().create_file(file).unwrap().write_all(bytes).unwrap();
-}
-
 fn download(path: PathBuf) -> Download {
     let sha256 = Sha256(Hash::digest(fs::read(&path).unwrap()).into());
     Download { from: Source::File(path), sha256 }
 }
 
-/// Cannot be compressed, and is the same each time.
-fn noise(length: usize) -> Vec<u8> {
-    let mut x = 88_172_645_463_325_252_u64;
-    let next = || {
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        x.to_le_bytes()
-    };
-    std::iter::repeat_with(next).flatten().take(length).collect()
+/// The games drive is as big as the SD card, but for what is before it and its own file table.
+fn assert_full(card: &Card, before_mib: usize) {
+    let folder = card.games_drive().to_str().unwrap().to_string();
+    let (size, drive) = (hook(&["size", &folder]).unwrap().parse::<u64>().unwrap(), card.drive().size);
+    println!("{folder} is {size} of {drive} bytes");
+    assert!(size < drive && size + ((before_mib + 150) * MIB) as u64 > drive);
 }
 
 /// Waits for the end, and calls `at` with each step while the work itself waits.
@@ -174,7 +146,7 @@ fn sd_cards_on_this_system() {
     let folder = env::temp_dir().join("booty-drives-test");
     fs::create_dir_all(&folder).unwrap();
     let rig = Rig { maker: CardMaker::new(folder.join("downloads")), folder };
-    let (image, other_image) = (rig.image(0xb007_0001), rig.image(0xb007_0002));
+    let (image, other_image) = (rig.image(image::BOOTY, false), rig.image(0xb007_0002, false));
 
     say("the computer's own drives are not offered, and refused when forced");
     let own = hook(&["own"]).unwrap();
@@ -215,6 +187,20 @@ fn sd_cards_on_this_system() {
         rig.maker.eject(card.drive()).unwrap();
     }
 
+    say("a large one is full size at once, and a file far beyond the image's own end is kept");
+    let large = rig.attach("large");
+    let card = rig.make(&large, &rig.image(image::BOOTY, true), |_, _| {}).unwrap();
+    assert_full(&card, image::GAMES);
+    fs::write(card.games().join("far.bin"), noise(40 * MIB)).unwrap();
+    rig.maker.eject(card.drive()).unwrap();
+    rig.detach("large");
+    let large = rig.attach("large");
+    let large = rig.wait("it with its sections", |d| d.id.path == large.id.path && d.is_booty());
+    let card = rig.maker.card(&large).unwrap();
+    assert!(fs::read(card.games().join("far.bin")).unwrap() == noise(40 * MIB));
+    rig.maker.eject(card.drive()).unwrap();
+    rig.detach("large");
+
     say("made, and open for games at once");
     let big = rig.attach("big");
     let (send, heard) = mpsc::channel();
@@ -228,6 +214,7 @@ fn sd_cards_on_this_system() {
     use Stage::*;
     assert_eq!(stages, [CheckingFile, Asking, Writing, CheckingCard, Opening]);
     assert_eq!(card.version(), Some("0.1.0".into()));
+    assert_full(&card, image::GAMES);
     let game = card.games().join("a game.bin");
     fs::write(&game, noise(3 * MIB)).unwrap();
     let made = rig.wait("a Booty SD card", |d| d.id == *card.drive() && d.is_booty());
@@ -322,4 +309,15 @@ fn sd_cards_on_this_system() {
     println!("still listed: {}", rig.maker.drives().unwrap().iter().any(|d| d.id == *card.drive()));
     println!("still open: {}", card.games().exists());
     rig.detach("other");
+
+    if let Some(real) = env::var_os("BOOTY_TEST_IMAGE").map(PathBuf::from).filter(|real| real.exists()) {
+        say("the real image");
+        let start = Instant::now();
+        let card = rig.make(&rig.attach("large"), &download(real), |_, _| {}).unwrap();
+        println!("in {:.1?}", start.elapsed());
+        assert_full(&card, 1284);
+        fs::write(card.games().join("a game.bin"), noise(3 * MIB)).unwrap();
+        rig.maker.eject(card.drive()).unwrap();
+        rig.detach("large");
+    }
 }

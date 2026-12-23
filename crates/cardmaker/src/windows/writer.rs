@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{
     DriveId, Problem, Sha256, Stage,
+    grow::Change,
     real::right_drive,
     write::{self, Failure, Image},
 };
@@ -32,6 +33,7 @@ pub(super) struct Order {
     pub drive: DriveId,
     pub size: u64,
     pub sha256: Sha256,
+    pub changes: Vec<Change>,
 }
 
 /// Each line from the helper.
@@ -86,7 +88,7 @@ fn write(
     right_drive(&order.drive, about(&disk, number, &all_volumes()))?;
     control(&disk, IOCTL_DISK_IS_WRITABLE, &[], &mut []).map_err(meaning)?;
 
-    let image = Image { from, size: order.size, sha256: order.sha256 };
+    let image = Image { from, size: order.size, sha256: order.sha256, changes: &order.changes };
     let end = write::write(&mut disk, order.drive.size, image, report);
     // Windows looks at the sections again. However it ended, the old ones are gone.
     let _ = control(&disk, IOCTL_DISK_UPDATE_PROPERTIES, &[], &mut []);
