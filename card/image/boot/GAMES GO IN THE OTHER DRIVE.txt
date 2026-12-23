@@ -1,3 +1,3 @@
-Your games go in the Games folder of the other drive on this card, the one named BOOTY GAMES.
+Your games go in the Games folder of the other drive on this SD card, the one named BOOTY GAMES.
 
 This drive starts the Raspberry Pi. Leave it as it is.

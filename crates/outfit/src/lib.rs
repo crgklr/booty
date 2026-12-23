@@ -1,0 +1,16 @@
+//! Knows what is on a Booty SD card: which games, and what art they lack. Copies games in and downloads art.
+//! It knows nothing about screens. How to use it is in this crate's README.md.
+//!
+//! Every call can take long and none belongs on the drawing thread. All of them report progress and can be cancelled.
+
+mod api;
+mod login;
+pub mod pretend;
+
+pub use api::{
+    Account, AddReport, AddStep, Added, ArtFile, ArtProblem, ArtReport, ArtStep, ArtWanted, Cancel, CardGame,
+    CardProblem, Dropped, GameArt, Limit, LoginProblem, OpenProblem, Outfit, Refused, Shelf, Site, Space, Stopped,
+    size,
+};
+pub use booty_library::{GameKey, ScanStep, System};
+pub use login::Login;
