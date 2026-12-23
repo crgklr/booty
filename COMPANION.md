@@ -34,7 +34,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 
 ## Building it
 
-A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOTY_IMAGE_SHA256`, `BOOTY_UPDATE_URL`, `BOOTY_UPDATE_SHA256`, `BOOTY_VERSION`, and ScreenScraper's two above. Without the first two it says that there is nothing to write. The catalog is inside the program.
+A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOTY_IMAGE_SHA256`, `BOOTY_UPDATE_URL`, `BOOTY_UPDATE_SHA256`, `BOOTY_VERSION`, and ScreenScraper's two above. Without the first two it says that there is nothing to write. To try a release where it was made, `BOOTY_IMAGE_URL` may be `file:///` and a path on this computer; the checksum is as needed as ever. The catalog is inside the program.
 
 `./dev.sh crates/companion/tools/look.sh` makes a picture of every screen on pretend SD cards (`SIZE=900x600` for the smallest window). The pretend world is behind the `dev` feature, which refuses to be in a release build.
 
