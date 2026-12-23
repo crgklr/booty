@@ -1,7 +1,9 @@
 //! Everything that can go wrong, named by what a person can do about it.
 
+use serde::{Deserialize, Serialize};
+
 /// The words are plain enough to show.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum Problem {
     #[error("The SD card was taken out. Put it back in and start again.")]
     CardGone,
@@ -53,7 +55,7 @@ pub enum Problem {
 }
 
 /// Why a drive is never written, whatever anyone asks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum Refusal {
     #[error("This drive is not removable.")]
     NotRemovable,

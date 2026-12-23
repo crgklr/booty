@@ -1,6 +1,7 @@
 //! Long work: what it is given, how it reports, how it is stopped.
 
 use crate::{Card, Drive, Problem, System};
+use serde::{Deserialize, Serialize};
 use std::{
     fmt,
     path::PathBuf,
@@ -29,7 +30,7 @@ pub enum Source {
     Web(String),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sha256(pub [u8; 32]);
 
 impl FromStr for Sha256 {
@@ -57,7 +58,7 @@ impl fmt::Display for Sha256 {
 }
 
 /// In this order. Some are left out: a local file is not downloaded.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Stage {
     Downloading,
     /// The file is compared with its checksum. The SD card has not been touched.

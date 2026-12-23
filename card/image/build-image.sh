@@ -44,7 +44,9 @@ mcopy -i build/shared.part image/shared/* ::
 mmd -i build/shared.part ::.fseventsd
 mcopy -i build/shared.part build/empty.part ::.metadata_never_index
 mcopy -i build/shared.part build/empty.part ::.fseventsd/no_log
-mattrib -i build/shared.part +h ::.metadata_never_index ::.fseventsd
+# For the companion app, which offers an update only when it has a newer one.
+mcopy -i build/shared.part build/app/VERSION ::.booty-version
+mattrib -i build/shared.part +h ::.metadata_never_index ::.fseventsd ::.booty-version
 # The image ends just after the file table and the few clusters used. The rest is empty and not written.
 used=$(((8192 + 2 * ((SHARED_MAX_CLUSTERS + 2 + 127) / 128) + 64 * 64) * 512))
 truncate -s $used build/shared.part

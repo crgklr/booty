@@ -3,7 +3,7 @@
 
 use crate::{
     Card, CardMaker, Download, Drive, DriveId, Problem, Source, Stage, System, Volume,
-    drive::{GAMES_VOLUME, START_VOLUME},
+    drive::{GAMES_VOLUME, START_VOLUME, VERSION_FILE},
     job::Reporter,
 };
 use std::{
@@ -58,6 +58,13 @@ impl Pretend {
         self.add(name, gigabytes, booty_volumes())
     }
 
+    /// Which Booty [`Card::version`] says is on this SD card.
+    pub fn set_version(&self, drive: &DriveId, version: &str) {
+        let folder = self.inner.games_drive(drive);
+        // Folders this program just made: if it fails, the version is not there and the window's test says so.
+        let _ = fs::create_dir_all(&folder).and_then(|()| fs::write(folder.join(VERSION_FILE), version));
+    }
+
     fn add(&self, name: &str, gigabytes: u64, volumes: Vec<Volume>) -> DriveId {
         let mut state = self.inner.state();
         state.inserted += 1;
@@ -91,6 +98,10 @@ fn booty_volumes() -> Vec<Volume> {
 impl Inner {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn games_drive(&self, id: &DriveId) -> PathBuf {
+        self.folder.join(id.insertion.to_string()).join(GAMES_VOLUME)
     }
 
     fn run(&self, drive: &DriveId, stages: &[(Stage, u64)], report: &mut Reporter) -> Result<(), Problem> {
@@ -142,7 +153,7 @@ impl System for Inner {
     }
 
     fn card(&self, id: &DriveId) -> Result<Card, Problem> {
-        let games_drive = self.folder.join(id.insertion.to_string()).join(GAMES_VOLUME);
+        let games_drive = self.games_drive(id);
         let mut state = self.state();
         let drive = state.drives.iter_mut().find(|d| d.id == *id).ok_or(Problem::CardGone)?;
         if !drive.is_booty() {
