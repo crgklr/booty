@@ -27,9 +27,16 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 |---|---|
 | `cardmaker` | Finds SD cards, writes and checks an image, updates, ejects. None of our code runs with administrator rights on Linux and Mac: the system asks for permission (udisks2, authopen) and hands over the one drive, already open. Windows has no such way, so there a small helper does only the writing |
 | `outfit` | Knows an SD card: which games are on it, what art they lack. Copies games in, downloads art. Uses `library` and `rom` |
-| `companion` | The window. Holds no rules of its own |
+| `companion` | The window. Holds no rules of its own. `flow` says what is on screen, `desk` has the work done, `window` shows it |
+| `ui` | Type, colors, lettering, motion and Craig's paintings, shared with the door |
 
 `cardmaker` and `outfit` know nothing about screens. Long work runs off the drawing thread, reports progress, and can be cancelled.
+
+## Building it
+
+A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOTY_IMAGE_SHA256`, `BOOTY_UPDATE_URL`, `BOOTY_UPDATE_SHA256`, `BOOTY_VERSION`, and ScreenScraper's two above. Without the first two it says that there is nothing to write. The catalog is inside the program.
+
+`./dev.sh crates/companion/tools/look.sh` makes a picture of every screen on pretend SD cards (`SIZE=900x600` for the smallest window). The pretend world is behind the `dev` feature, which refuses to be in a release build.
 
 ## Rules
 

@@ -12,6 +12,7 @@ What it must do is in a spec, and how it must look is in design pictures in `ref
 | `cabinetd` | The cabinet service: one process that owns the cabinet, sending, retries and power-on loading | database, screens |
 | `library` | The catalog, the owner's data, and what is in the Games folder | network, screens |
 | `door` | The screens, touch, animation and video | how sending or matching works |
+| `ui` | What the door and the companion app share: type, colors, lettering, motion, paintings | screens |
 
 Two programs run on the Pi: `booty-cabinetd` and `booty-door`. If the door stops, a send carries on, and the door picks up the true state when it reconnects. Nothing on screen may claim something about the cabinet that `State` does not say.
 
