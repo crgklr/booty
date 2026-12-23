@@ -143,11 +143,12 @@ fn run(
     end.recv_timeout(Duration::from_secs(600)).expect("the end of the job")
 }
 
-/// Does `act` once, when the work is a third through `stage`.
+/// Does `act` once, when the work is a third through writing or at the start of another stage. Reading back can be over
+/// before a third of it is ever told.
 fn once(stage: Stage, act: impl FnOnce(&Job) + Send + 'static) -> impl FnMut(&Progress, &Job) + Send + 'static {
     let mut act = Some(act);
     move |now, job| {
-        let there = now.stage == stage && (now.total == 0 || now.share() > 0.33);
+        let there = now.stage == stage && (stage != Stage::Writing || now.share() > 0.33);
         if let Some(act) = act.take_if(|_| there) {
             act(job);
         }
@@ -266,12 +267,13 @@ fn sd_cards_on_this_system() {
     assert_eq!(end, Err(Problem::Canceled));
     let mut next = rig.wait("an empty SD card", |d| d.id.path == big.id.path && d.volumes.is_empty());
 
-    for stage in [Writing, CheckingCard] {
+    for stage in [Writing, CheckingCard, Opening] {
         say(&format!("pulled out while {stage:?}, then made again"));
         let end = rig.make(&next, &image, once(stage, |_| drop(hook(&["detach", "big"]))));
         assert_eq!(end, Err(Problem::CardGone));
         let again = rig.attach("big");
-        assert!(!again.is_booty(), "{again:?}");
+        // By then everything was written and checked.
+        assert!(stage == Opening || !again.is_booty(), "{again:?}");
         let card = rig.make(&again, &image, |_, _| {}).unwrap();
         next = rig.wait("the new one", |d| d.id == *card.drive());
     }

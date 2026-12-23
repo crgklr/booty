@@ -87,12 +87,11 @@ fn write(
     control(&disk, IOCTL_DISK_IS_WRITABLE, &[], &mut []).map_err(meaning)?;
 
     let image = Image { from, size: order.size, sha256: order.sha256 };
-    match write::write(&mut disk, order.drive.size, image, report) {
-        Ok(()) => {
-            // Windows looks at the new sections.
-            let _ = control(&disk, IOCTL_DISK_UPDATE_PROPERTIES, &[], &mut []);
-            Ok(())
-        }
+    let end = write::write(&mut disk, order.drive.size, image, report);
+    // Windows looks at the sections again. However it ended, the old ones are gone.
+    let _ = control(&disk, IOCTL_DISK_UPDATE_PROPERTIES, &[], &mut []);
+    match end {
+        Ok(()) => Ok(()),
         Err(Failure::Other(problem)) => Err(problem),
         Err(Failure::Drive(error)) => {
             // The table of sections, which is part of it, has just been emptied. The count is what tells.
