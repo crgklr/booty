@@ -274,6 +274,10 @@ impl UnownedWindow {
 
             aux = aux.event_mask(event_mask).border_pixel(0);
 
+            // Booty: a new size keeps the picture until the next one is drawn. Without this it starts empty, and a
+            // window that can be seen through is not there at all until then: it blinks while it is resized.
+            aux = aux.bit_gravity(xproto::Gravity::NORTH_WEST);
+
             if window_attrs.platform_specific.x11.override_redirect {
                 aux = aux.override_redirect(true as u32);
             }

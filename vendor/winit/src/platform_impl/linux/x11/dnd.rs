@@ -1,4 +1,3 @@
-use std::io;
 use std::os::raw::*;
 use std::path::{Path, PathBuf};
 use std::str::Utf8Error;
@@ -21,20 +20,11 @@ pub enum DndState {
 pub enum DndDataParseError {
     EmptyData,
     InvalidUtf8(#[allow(dead_code)] Utf8Error),
-    HostnameSpecified(#[allow(dead_code)] String),
-    UnexpectedProtocol(#[allow(dead_code)] String),
-    UnresolvablePath(#[allow(dead_code)] io::Error),
 }
 
 impl From<Utf8Error> for DndDataParseError {
     fn from(e: Utf8Error) -> Self {
         DndDataParseError::InvalidUtf8(e)
-    }
-}
-
-impl From<io::Error> for DndDataParseError {
-    fn from(e: io::Error) -> Self {
-        DndDataParseError::UnresolvablePath(e)
     }
 }
 
@@ -156,20 +146,12 @@ impl Dnd {
             for uri in decoded.split("\r\n").filter(|u| !u.is_empty()) {
                 // The format is specified as protocol://host/path
                 // However, it's typically simply protocol:///path
-                let path_str = if uri.starts_with("file://") {
-                    let path_str = uri.replace("file://", "");
-                    if !path_str.starts_with('/') {
-                        // A hostname is specified
-                        // Supporting this case is beyond the scope of my mental health
-                        return Err(DndDataParseError::HostnameSpecified(path_str));
-                    }
-                    path_str
-                } else {
-                    // Only the file protocol is supported
-                    return Err(DndDataParseError::UnexpectedProtocol(uri.to_owned()));
+                // Booty: what is not a file on this computer, or cannot be found, is handed over as it was named. Then
+                // the program can say so, and the other files of the drag are not lost with it.
+                let path = match uri.strip_prefix("file://").filter(|path| path.starts_with('/')) {
+                    Some(path) => Path::new(path).canonicalize().unwrap_or_else(|_| path.into()),
+                    None => uri.into(),
                 };
-
-                let path = Path::new(&path_str).canonicalize()?;
                 path_list.push(path);
             }
             Ok(path_list)

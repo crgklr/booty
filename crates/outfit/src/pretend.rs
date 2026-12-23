@@ -112,6 +112,7 @@ impl Card {
             ("badzip", Refused::BadZip),
             ("empty", Refused::Empty),
             ("unreadable", Refused::Unreadable),
+            ("elsewhere", Refused::Elsewhere),
         ];
         if let Some((_, why)) = refuse.into_iter().find(|(word, _)| has(word)) {
             return One::Refused(Dropped { from: name.into(), why });

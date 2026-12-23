@@ -109,6 +109,15 @@ fn folders_and_zip_files_are_looked_through() {
 }
 
 #[test]
+fn what_is_on_a_network_place_is_told_from_a_file_that_is_gone() {
+    let desk = Desk::new();
+    let report = add(&desk.card(), &["smb://nas/games/alpha.bin".into(), desk.at("home/gone.bin")]);
+    assert!(report.added.is_empty());
+    let why: Vec<_> = report.refused.iter().map(|d| (d.from.as_str(), &d.why)).collect();
+    assert_eq!(why, [("alpha.bin", &Refused::Elsewhere), ("gone.bin", &Refused::Unreadable)]);
+}
+
+#[test]
 fn another_version_is_kept_beside_the_first() {
     let desk = Desk::new();
     let card = desk.card();

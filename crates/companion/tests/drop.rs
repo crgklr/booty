@@ -21,8 +21,8 @@ use x11rb::{
     protocol::{
         Event,
         xproto::{
-            ClientMessageEvent, ConnectionExt as _, CreateWindowAux, EventMask, PropMode, SELECTION_NOTIFY_EVENT,
-            SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
+            ClientMessageEvent, ConnectionExt as _, CreateWindowAux, EventMask, Gravity, PropMode,
+            SELECTION_NOTIFY_EVENT, SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
         },
     },
     rust_connection::RustConnection,
@@ -136,8 +136,11 @@ impl Files {
 
     /// Says at last which file it is, to every question so far.
     fn answer(&mut self, file: &str) {
+        self.name(&format!("file://{file}\r\n"));
+    }
+
+    fn name(&mut self, names: &str) {
         for ask in std::mem::take(&mut self.asked) {
-            let names = format!("file://{file}\r\n");
             self.x
                 .change_property8(PropMode::REPLACE, ask.requestor, ask.property, ask.target, names.as_bytes())
                 .unwrap();
@@ -262,6 +265,20 @@ fn files_that_are_dropped_before_their_names_come_are_not_lost_or_mixed_up() {
     from.drop(42);
     settle(&mut app, &mut from);
     assert_eq!(app.dropped, [a.clone(), b.clone(), a.clone()]);
+
+    // What is not on this computer is handed over by its address, and the file next to it is not lost.
+    from.enter();
+    from.over(51);
+    settle(&mut app, &mut from);
+    from.name(&format!("smb://nas/games/a%20b.bin\r\nfile://nas/c.bin\r\nfile://{}\r\n", b.display()));
+    settle(&mut app, &mut from);
+    from.drop(52);
+    settle(&mut app, &mut from);
+    assert_eq!(app.dropped[3..], [PathBuf::from("smb://nas/games/a b.bin"), "file://nas/c.bin".into(), b.clone()]);
+
+    // Not about drops, but there is a window here to ask: a new size must not start with an empty picture.
+    let kept = from.x.get_window_attributes(from.to).unwrap().reply().unwrap().bit_gravity;
+    assert_eq!(kept, Gravity::NORTH_WEST);
 
     [a, b].iter().for_each(|file| std::fs::remove_file(file).unwrap());
 }

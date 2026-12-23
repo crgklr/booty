@@ -57,6 +57,10 @@ pub(crate) fn look(path: &Path, go_on: &dyn Fn() -> bool) -> (Vec<Candidate>, Ve
     let from = name(path);
     let refuse = |why| Dropped { from: from.clone(), why };
     match fs::metadata(path) {
+        // A file manager names what is on a server, a phone or a web page by its address.
+        Err(_) if path.is_relative() && path.to_string_lossy().contains("://") => {
+            refused.push(refuse(Refused::Elsewhere));
+        }
         Err(_) => refused.push(refuse(Refused::Unreadable)),
         Ok(m) if m.is_dir() => {
             folder(path, 0, go_on, &mut found, &mut refused);

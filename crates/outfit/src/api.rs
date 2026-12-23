@@ -186,6 +186,8 @@ pub enum Refused {
     Empty,
     #[error("This file could not be read from your computer.")]
     Unreadable,
+    #[error("It is not on this computer. Copy it here first, then drop the copy.")]
+    Elsewhere,
 }
 
 // ---- art
