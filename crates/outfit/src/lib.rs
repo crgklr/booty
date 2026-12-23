@@ -15,6 +15,7 @@ mod screenscraper;
 mod still;
 #[cfg(test)]
 mod tests;
+mod web;
 
 pub use api::{
     Account, AddReport, AddStep, Added, ArtFile, ArtProblem, ArtReport, ArtStep, ArtWanted, Cancel, CardGame,

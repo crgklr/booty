@@ -3,8 +3,9 @@
 use crate::{
     ArtFile, ArtProblem, ArtReport, ArtStep, Cancel, CardProblem, Login, LoginProblem, Stopped,
     drive::{Drive, PIECE},
-    screenscraper::{self, Refusal, ScreenScraper, Session, agent, picture},
+    screenscraper::{self, Refusal, ScreenScraper, Session, picture},
     still,
+    web::agent,
 };
 use booty_library::{Art, ArtFrom, GameKey};
 use std::{
@@ -14,7 +15,6 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
         mpsc::{self, RecvTimeoutError, Sender},
     },
     thread,
@@ -120,12 +120,12 @@ struct Shared<'a> {
     agent: Agent,
     pictures: &'a str,
     /// Set when everything has to end: cancelled, or the SD card failed.
-    halt: AtomicBool,
+    halt: Cancel,
 }
 
 impl Shared<'_> {
     fn halted(&self) -> bool {
-        self.halt.load(Ordering::Relaxed)
+        self.halt.is_cancelled()
     }
 
     /// Sleeps, unless everything ends.
@@ -140,8 +140,8 @@ impl Shared<'_> {
 impl Fetching<'_> {
     pub fn run(&self, jobs: Vec<Job>, login: Option<&Login>, step: &mut dyn FnMut(ArtStep)) -> ArtReport {
         let mut report = ArtReport::default();
-        let shared =
-            Shared { drive: self.drive, agent: agent(), pictures: self.pictures, halt: AtomicBool::new(false) };
+        let halt = Cancel::new();
+        let shared = Shared { drive: self.drive, agent: agent(&halt), pictures: self.pictures, halt };
         let (stills, jobs): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|job| job.only_still);
         let (site, pictures): (VecDeque<Job>, VecDeque<Job>) =
             jobs.into_iter().partition(|job| matches!(job.art.from, ArtFrom::ScreenScraper { .. }));
@@ -173,9 +173,8 @@ impl Fetching<'_> {
             let still_send = send;
             scope.spawn(|| shared.make_stills(stills, still_send));
             loop {
-                if self.cancel.is_cancelled() && !shared.halt.swap(true, Ordering::Relaxed) {
-                    report.stopped.insert(0, Stopped::Cancelled);
-                    shared.agent.clone().shutdown();
+                if self.cancel.is_cancelled() {
+                    shared.halt.cancel();
                 }
                 match events.recv_timeout(TICK) {
                     Ok(event) => self.take(event, &shared, &mut tally, &mut report, step),
@@ -184,6 +183,9 @@ impl Fetching<'_> {
                 }
             }
         });
+        if self.cancel.is_cancelled() {
+            report.stopped.insert(0, Stopped::Cancelled);
+        }
         if let Some(session) = &session {
             report.account = Some(session.account());
         }
@@ -199,7 +201,7 @@ impl Fetching<'_> {
                 let asking = scope.spawn(|| self.site.session(&shared.agent, login));
                 while !asking.is_finished() {
                     if self.cancel.is_cancelled() {
-                        shared.agent.clone().shutdown();
+                        shared.halt.cancel();
                     }
                     thread::sleep(TICK / 5);
                 }
@@ -266,8 +268,8 @@ impl Fetching<'_> {
                 self.settle(&job, tally, step);
             }
             Event::Stopped(why) => {
-                if matches!(why, Stopped::Card(_)) && !shared.halt.swap(true, Ordering::Relaxed) {
-                    shared.agent.clone().shutdown();
+                if matches!(why, Stopped::Card(_)) {
+                    shared.halt.cancel();
                 }
                 // Several workers run into the same thing.
                 if tally.stopping.insert(why.to_string()) {

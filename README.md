@@ -58,7 +58,7 @@ Much of the code was written with Claude, an AI model by Anthropic, under Craig'
 
 ## License
 
-The code is under the [GNU General Public License, version 3](LICENSE). The typefaces are cuts of Archivo, under the [SIL Open Font License](crates/door/assets/fonts/OFL.txt). What is in `preserved` is in the public domain.
+The code is under the [GNU General Public License, version 3](LICENSE). The typefaces are cuts of Archivo, under the [SIL Open Font License](crates/door/assets/fonts/OFL.txt). What is in `preserved` is in the public domain. The catalog's content is under [CC BY-NC-SA 4.0](catalog/README.md).
 
 The Booty name, the logo and the paintings of the systems are by Craig Keller.
 

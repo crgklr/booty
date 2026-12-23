@@ -1,5 +1,7 @@
 //! The real catalog and Craig's own files. Skipped where they are not present.
 
+#![cfg(unix)]
+
 use booty_library::*;
 use booty_proto::Region::Japan as JAPAN;
 use std::{env, path::PathBuf, time::Instant};

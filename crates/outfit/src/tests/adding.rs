@@ -20,7 +20,7 @@ fn games_are_known_by_what_is_inside() {
     let files = [
         desk.drop("whatever.dat", &alpha),
         desk.drop("gamma.bin", &[7; 9000]),
-        desk.drop("home made?.bin", &game("NEVER SEEN", 9000, 0)),
+        desk.drop("home made .bin", &game("NEVER SEEN", 9000, 0)),
     ];
     let card = desk.card();
     let mut steps = Vec::new();
@@ -28,7 +28,7 @@ fn games_are_known_by_what_is_inside() {
     assert_eq!((report.refused, report.stopped), (vec![], None));
     let added: Vec<_> = report.added.iter().map(|a| (a.title.as_str(), a.known, a.file.as_str())).collect();
     let all =
-        [("Alpha", true, "whatever.dat.bin"), ("Gamma", true, "gamma.bin"), ("home made", false, "home made_.bin")];
+        [("Alpha", true, "whatever.dat.bin"), ("Gamma", true, "gamma.bin"), ("home made", false, "home made.bin")];
     assert_eq!(added.iter().map(|a| (a.1, a.2)).collect::<Vec<_>>(), all.map(|a| (a.1, a.2)));
     assert_eq!((added[0].0, added[1].0), ("Alpha", "Gamma"));
     assert_eq!(fs::read(desk.at("sd/Games/whatever.dat.bin")).unwrap(), alpha);
