@@ -41,19 +41,19 @@ impl Room {
 /// `None` where the system does not say: the window then opens as the system likes. A Mac centers it by itself.
 pub fn opening(event_loop: &ActiveEventLoop) -> Option<(LogicalSize, Option<PhysicalPosition>)> {
     let screen = event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next())?;
-    let room = room(event_loop, &screen)?;
+    let room = room(&screen)?;
     let (size, position) = room.opening();
     log::info!("{room:?}: opens at {size:?}, {position:?}");
     Some((size, (!cfg!(target_os = "macos")).then_some(position)))
 }
 
 #[cfg(target_os = "linux")]
-fn room(event_loop: &ActiveEventLoop, screen: &MonitorHandle) -> Option<Room> {
+fn room(screen: &MonitorHandle) -> Option<Room> {
     let (at, size) = (screen.position(), screen.size());
     let said = [at.x, at.y, at.x + size.width as i32, at.y + size.height as i32].map(f64::from);
-    let (all, work) = desktop().unwrap_or((said, None));
-    let lone = event_loop.available_monitors().count() == 1;
-    let [left, top, right, bottom] = usable(if lone { all } else { said }, work);
+    // Only X11 lets a window choose its place.
+    let work = work_area().ok()?;
+    let [left, top, right, bottom] = usable(said, work);
     Some(Room { left, top, width: right - left, height: bottom - top, scale: screen.scale_factor(), frame: (0.0, 0.0) })
         .filter(|room| room.width > 0.0 && room.height > 0.0)
 }
@@ -66,35 +66,31 @@ fn usable(screen: [f64; 4], work: Option<[f64; 4]>) -> [f64; 4] {
     [screen[0].max(work[0]), screen[1].max(work[1]), screen[2].min(work[2]), screen[3].min(work[3])]
 }
 
-/// Left, top, right and bottom of all screens together, and of the work area of the desktop that is in front, if the
-/// window manager says it.
-///
-/// A lone screen is as large as all of them. Its own word is not good enough: on a Wayland desktop at 125%, where
-/// windows like this one are drawn larger and then shrunk, it has given its size without that.
+/// Left, top, right and bottom of the work area of the desktop that is in front, if the window manager says it.
 #[cfg(target_os = "linux")]
-fn desktop() -> Option<([f64; 4], Option<[f64; 4]>)> {
+fn work_area() -> anyhow::Result<Option<[f64; 4]>> {
+    use anyhow::Context;
     use x11rb::{
         connection::Connection,
         protocol::xproto::{AtomEnum, ConnectionExt},
     };
-    let (x, screen) = x11rb::connect(None).ok()?;
-    let screen = x.setup().roots.get(screen)?;
+    let (x, screen) = x11rb::connect(None)?;
+    let screen = x.setup().roots.get(screen).context("no such screen")?;
     let numbers = |name: &str| -> Option<Vec<u32>> {
         let name = x.intern_atom(true, name.as_bytes()).ok()?.reply().ok()?.atom;
         let said = x.get_property(false, screen.root, name, AtomEnum::CARDINAL, 0, 256).ok()?.reply().ok()?;
         Some(said.value32()?.collect())
     };
     let front = numbers("_NET_CURRENT_DESKTOP").and_then(|n| n.first().copied()).unwrap_or(0) as usize;
-    let work = numbers("_NET_WORKAREA").and_then(|areas| {
+    Ok(numbers("_NET_WORKAREA").and_then(|areas| {
         let &[left, top, width, height] = areas.as_chunks().0.get(front)?;
         Some([left, top, left + width, top + height].map(f64::from))
-    });
-    Some(([0.0, 0.0, screen.width_in_pixels.into(), screen.height_in_pixels.into()], work))
+    }))
 }
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
-fn room(_: &ActiveEventLoop, screen: &MonitorHandle) -> Option<Room> {
+fn room(screen: &MonitorHandle) -> Option<Room> {
     use slint::winit_030::winit::platform::windows::MonitorHandleExtWindows;
     use windows_sys::Win32::{
         Foundation::RECT,
@@ -113,7 +109,7 @@ fn room(_: &ActiveEventLoop, screen: &MonitorHandle) -> Option<Room> {
 }
 
 #[cfg(target_os = "macos")]
-fn room(_: &ActiveEventLoop, _: &MonitorHandle) -> Option<Room> {
+fn room(_: &MonitorHandle) -> Option<Room> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSScreen, NSWindow, NSWindowStyleMask};
     let main = MainThreadMarker::new()?;

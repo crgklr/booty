@@ -1,6 +1,7 @@
 #!/bin/sh
 # Pictures of every screen, made in the build box on a display nobody sees: ./dev.sh crates/companion/tools/look.sh [name...]
-# They go to shots/companion. With SIZE=900x600 (or any other) the window has that size.
+# They go to shots/companion. With SIZE=900x600 (or any other) the window has that size,
+# in pixels of the screen: at 125%, SIZE=1125x750 WINIT_X11_SCALE_FACTOR=1.25.
 set -eu
 size=${SIZE:-1200x760}
 out=${OUT:-shots/companion/$size}
@@ -24,7 +25,7 @@ look() {
     while [ $# -gt 1 ]; do settings="$settings $1"; shift; done
     # shellcheck disable=SC2086 # the settings are several words
     env $settings BOOTY_DEV="size $(echo "$size" | tr x ' '); wait 200; $1; shot $out/$name.png; quit" \
-        timeout 60 target/debug/booty-companion 2>&1 | grep -v "xdg desktop settings" | sed "s/^/$name: /" &
+        timeout 60 target/debug/booty-companion 2>&1 | grep -v "xdg desktop settings\|opens at" | sed "s/^/$name: /" &
     running="$running $!"
     turn=$((turn + 1))
     if [ $((turn % 4)) -eq 0 ]; then finish; fi
@@ -43,7 +44,7 @@ look 4-getting BOOTY_DEV_STAGE=12000 "insert 64 $card; wait 1500; pick 0; go; wa
 look 4-asking BOOTY_DEV_STAGE=1500 "insert 64 $card; wait 1500; pick 0; go; wait 4000"
 look 4-writing BOOTY_DEV_STAGE=6000 "insert 64 $card; wait 1500; pick 0; go; wait 22600"
 look 4-checking BOOTY_DEV_STAGE=5000 "insert 64 $card; wait 1500; pick 0; go; wait 22500"
-look 4-no-good "insert 64 $card; fail CheckingCard 0.3 BadCard; wait 1500; pick 0; go; wait 6000"
+look 4-no-good "insert 64 $card; fail CheckingCard 0.3 BadCard; wait 1500; pick 0; go; wait 7000"
 look 4-not-finished "insert 64 $card; wait 1500; pick 0; go; wait 4600; stop; wait 1500"
 look 4-offline "insert 64 $card; fail Downloading 0.5 Offline; wait 1500; pick 0; go; wait 2000"
 look 4-permission "insert 64 $card; fail Asking 0 NotAllowed; wait 1500; pick 0; go; wait 4000"
@@ -67,7 +68,7 @@ look 7-sign-in "booty 64 8 $card; wait 4500; notice; wait 900"
 look 7-wrong "booty 64 8 $card; wait 4500; notice; wait 500; login wrong; wait 900"
 look 8-update "booty 64 5 $card; version 0.1.0; known me; wait 5000"
 look 8-updating BOOTY_DEV_STAGE=3000 "booty 64 5 $card; version 0.1.0; known me; wait 5000; update; wait 5500"
-look 9-hold-on BOOTY_DEV_PACE=3000 "booty 64 2 $card; known me; wait 8000; eject; wait 350"
+look 9-hold-on BOOTY_DEV_PACE=3000 "booty 64 2 $card; known me; wait 8000; eject; wait 700"
 look 9-in-the-pi "booty 64 5 $card; known me; wait 5000; eject; wait 1500"
 look 10-about "booty 64 5 $card; known me; wait 5000; about; wait 1200"
 finish

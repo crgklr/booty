@@ -44,6 +44,9 @@ export global ShelfView {
     in property <length> room-width;
     in property <bool> dropping;
     in property <int> dropping-files;
+    // The place for games is white, under a press or with files over it.
+    in-out property <bool> room-lit;
+    out property <color> corner: root.room-lit ? Theme.ink : Theme.white;
 
     in property <Band> band;
     in property <string> name;
@@ -316,6 +319,7 @@ export component Shelf inherits Rectangle {
         files: ShelfView.dropping-files;
         alone: ShelfView.games == 0 && ShelfView.band != Band.copying;
         choose => { ShelfView.add(); }
+        changed lit => { ShelfView.room-lit = self.lit; }
     }
 
     Lead {

@@ -7,6 +7,8 @@ export global Frame {
     in property <bool> own;
     // The buttons are this tall, and what starts at the top right corner stays below them.
     out property <length> tall: 24px;
+    // What the buttons are drawn in, on the screen that is there.
+    in-out property <color> on: Theme.white;
     out property <length> clear: root.own ? root.tall + 10px : 0px;
     callback close;
     // Pulls at an edge or a corner: -1 left or up, 1 right or down.
@@ -15,11 +17,11 @@ export global Frame {
 
 component FrameButton inherits Rectangle {
     in property <string> name;
-    out property <color> ink: touch.pressed ? Theme.ink : Theme.white;
+    out property <color> ink: !touch.pressed ? Frame.on : Frame.on == Theme.white ? Theme.ink : Theme.white;
     callback go;
     width: 38px;
     height: Frame.tall;
-    background: touch.pressed ? Theme.white : touch.has-hover ? Theme.char(0.3) : Theme.ink;
+    background: Frame.on.with-alpha(touch.pressed ? 1 : touch.has-hover ? 0.25 : 0);
     animate background { duration: touch.pressed ? 0ms : 80ms; }
     accessible-role: button;
     accessible-label: root.name;
@@ -44,10 +46,8 @@ component Grip inherits TouchArea {
     }
 }
 
-// Over every screen: the top moves the window, the edges resize it, and two buttons are in the corner.
+// Over every screen, and with no bar behind it: the top moves the window, the edges resize it, and two buttons are in the corner.
 export component WindowFrame {
-    // How far down the window can be taken hold of.
-    in property <length> band: Frame.tall;
     in-out property <bool> maximized;
     property <length> edge: 5px;
     property <length> corner: 16px;
@@ -58,7 +58,7 @@ export component WindowFrame {
         x: 0px;
         y: 0px;
         width: 100%;
-        height: root.band;
+        height: Frame.tall;
         TouchArea { double-clicked => { root.maximized = !root.maximized; } }
     }
 

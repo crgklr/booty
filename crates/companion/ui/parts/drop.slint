@@ -110,7 +110,7 @@ export component DropZone inherits Rectangle {
     property <bool> down: touch.pressed || scope.down;
     property <bool> focused: scope.has-focus && Keyboard.used;
     // It lights up: white, as every block does under a press, and stays so for as long as files are over it.
-    property <bool> lit: root.over || root.down;
+    out property <bool> lit: root.over || root.down;
     property <color> on: root.lit ? Theme.ink : Theme.white;
     background: root.lit ? Theme.white : touch.has-hover ? #000000.mix(Theme.pink, 0.1) : Theme.pink;
     animate background { duration: root.lit ? 0ms : 90ms; }

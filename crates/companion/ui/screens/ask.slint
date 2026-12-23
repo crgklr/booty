@@ -17,6 +17,7 @@ export global AskView {
     in property <int> games: -1;
     // What went wrong, in a sentence.
     in property <string> why;
+    out property <color> on: root.question == Question.erase ? Theme.white : Theme.ink;
     callback keep;
     callback go;
 }
@@ -25,7 +26,7 @@ export global AskView {
 export component Ask inherits Rectangle {
     property <Question> question: AskView.question;
     property <bool> erase: root.question == Question.erase;
-    property <color> on: root.erase ? Theme.white : Theme.ink;
+    property <color> on: AskView.on;
     property <length> band: Room.band(root.height);
     property <bool> has-card: root.question != Question.offline && root.question != Question.permission && root.question != Question.no-image;
     property <length> card-width: min(root.width * 0.275, (root.height - root.band) * 0.55);

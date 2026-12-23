@@ -2,7 +2,6 @@ import { Theme, Ink, Face, Fit } from "@booty/theme.slint";
 import { Touch } from "@booty/block.slint";
 import { Keyboard } from "parts/key.slint";
 import { Frame, WindowFrame } from "parts/frame.slint";
-import { Room } from "parts/lead.slint";
 import { Slot, SlotView, SlotScene } from "screens/slot.slint";
 import { Pick, PickView, DriveFace } from "screens/pick.slint";
 import { Ask, AskView, Question } from "screens/ask.slint";
@@ -57,6 +56,12 @@ export component Companion inherits Window {
         }
     }
 
+    // What reads well on the top right corner of the screen that is there.
+    property <color> corner: root.now == Kind.slot ? SlotView.on : root.now == Kind.pick ? PickView.corner : root.now == Kind.ask ? AskView.on
+        : root.now == Kind.making ? MakingView.corner : root.now == Kind.shelf ? ShelfView.corner : root.now == Kind.about ? Theme.white : Theme.ink;
+    changed corner => { Frame.on = root.corner; }
+    init => { Frame.on = root.corner; }
+
     pure function shows(kind: Kind) -> bool { root.now == kind || (root.away > 0 && root.other == kind) }
     pure function place(kind: Kind) -> length {
         round(root.width * (root.back ? -1 : 1) * (root.now == kind ? root.away : root.away - 1) / 1px) * 1px
@@ -95,7 +100,6 @@ export component Companion inherits Window {
     if Frame.own: WindowFrame {
         width: root.width;
         height: root.height;
-        band: root.now == Kind.slot ? Room.slot : Frame.tall;
         maximized <=> root.maximized;
     }
 }

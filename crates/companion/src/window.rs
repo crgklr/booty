@@ -99,7 +99,17 @@ impl CustomApplicationHandler for Opening {
 }
 
 pub fn run(world: World) -> anyhow::Result<()> {
-    slint::BackendSelector::new().with_winit_custom_application_handler(Opening).select()?;
+    let backend = slint::BackendSelector::new().with_winit_custom_application_handler(Opening);
+    // Through X11 on Wayland desktops too: Wayland gives winit no dropped files yet. Without this Slint goes for Wayland.
+    #[cfg(target_os = "linux")]
+    let backend = if std::env::var_os("DISPLAY").is_some_and(|display| !display.is_empty()) {
+        let mut events = slint::winit_030::winit::event_loop::EventLoop::with_user_event();
+        slint::winit_030::winit::platform::x11::EventLoopBuilderExtX11::with_x11(&mut events);
+        backend.with_winit_event_loop_builder(events)
+    } else {
+        backend
+    };
+    backend.select()?;
     let window = Companion::new()?;
     window.global::<Frame>().set_own(OWN_FRAME);
     let app = App::new(window.clone_strong(), world)?;
@@ -119,6 +129,11 @@ impl App {
         };
         let ink = Rc::new(ink::Ink::default());
         crate::connect_lettering(ink.clone(), &window.global::<Ink>());
+        let known = ink.clone();
+        window.global::<Ink>().on_wrap(move |text, width, size| {
+            let lines = sentence(&known, &text, width, size).into_iter().map(SharedString::from);
+            ModelRc::new(lines.collect::<VecModel<_>>())
+        });
         let flow = Flow::new(world.release.clone(), world.site.can_download());
         let desk = Desk::new(world, |round, news| {
             // The loop is gone only when the app is closing.
@@ -676,6 +691,23 @@ fn connect(window: &Companion) {
     });
 }
 
+/// Breaks a sentence into lines, and leaves no word or two alone on the last one if narrower lines help.
+fn sentence(ink: &ink::Ink, text: &str, width: f32, size: f32) -> Vec<String> {
+    let lines = ink.wrap(text, width, size);
+    let short = |lines: &[String]| {
+        lines
+            .last()
+            .is_some_and(|line| !line.contains(' ') || ink.of(line, ink::Face::Body).width * size < width * 0.35)
+    };
+    if lines.len() < 2 || !short(&lines) {
+        return lines;
+    }
+    (1..=24)
+        .map(|step| ink.wrap(text, width * (1.0 - 0.02 * step as f32), size))
+        .find(|narrower| narrower.len() == lines.len() && !short(narrower))
+        .unwrap_or(lines)
+}
+
 /// Hands the mouse, which is down on an edge, to the desktop.
 fn resize(window: &Companion, across: i32, down: i32) {
     let direction = match (across, down) {
@@ -848,5 +880,18 @@ mod tests {
         assert_eq!(this_file(1, 2, 150, 200), 0.5);
         assert_eq!(this_file(1, 2, 90, 200), 0.0);
         assert_eq!(this_file(0, 0, 0, 0), 0.0);
+    }
+
+    #[test]
+    fn no_word_is_alone_on_the_last_line() {
+        let ink = ink::Ink::default();
+        let text = "Move the SD card to the Pi. It has 15 games.";
+        for width in (300..900).step_by(10) {
+            let lines = sentence(&ink, text, width as f32, 28.0);
+            assert_eq!(lines.join(" "), text);
+            assert_eq!(lines.len(), ink.wrap(text, width as f32, 28.0).len());
+            assert!(lines.len() == 1 || lines.last().unwrap().contains(' '), "{width}: {lines:?}");
+        }
+        assert_eq!(sentence(&ink, "Unpack it", 60.0, 28.0), ["Unpack", "it"]);
     }
 }

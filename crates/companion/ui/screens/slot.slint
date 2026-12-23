@@ -2,7 +2,6 @@ import { Theme } from "@booty/theme.slint";
 import { Words, Poster, Paragraph } from "@booty/words.slint";
 import { Key } from "../parts/key.slint";
 import { SdCard } from "../parts/sd.slint";
-import { Room } from "../parts/lead.slint";
 
 export enum SlotScene { put-in, put-back, ejecting, done }
 
@@ -14,44 +13,47 @@ export global SlotView {
     in property <string> name;
     in property <int> waiting;
     in property <int> games;
+    out property <bool> pink: root.scene == SlotScene.ejecting || root.scene == SlotScene.done;
+    // What is drawn on the screen's color.
+    out property <color> on: root.pink ? Theme.white : Theme.ink;
     callback about;
     callback leave-out;
     callback another;
 }
 
-// The SD card itself, going into the computer and coming out of it. Real ones go in top first.
+// The SD card itself, going into the computer and coming out of it. Real ones go in top first, so it
+// goes past the top of the window.
 export component Slot inherits Rectangle {
     property <SlotScene> scene: SlotView.scene;
-    property <bool> pink: root.scene == SlotScene.ejecting || root.scene == SlotScene.done;
-    property <color> on: root.pink ? Theme.white : Theme.ink;
-    property <length> slot: Room.slot;
-    property <length> card-width: min(root.width * 0.32, (root.height - root.slot) * 0.55);
+    property <color> on: SlotView.on;
+    property <length> card-width: min(root.width * 0.32, root.height * 0.55);
     property <length> words-x: root.width * 0.48;
     property <length> room: root.width - root.words-x - 48px;
-    background: root.pink ? Theme.pink : Theme.yellow;
+    background: SlotView.pink ? Theme.pink : Theme.yellow;
     clip: true;
 
     public function take() { if (root.scene != SlotScene.ejecting) { key.take(); } }
 
     SdCard {
-        property <length> out-y: root.slot + (root.height - root.slot - self.height) / 2;
+        property <length> out-y: (root.height - self.height) / 2;
         property <bool> nudge;
         x: root.width * 0.08;
         width: root.card-width;
-        y: SlotView.inside ? root.slot - self.height * 0.6 : self.out-y - (self.nudge ? 18px : 0px);
+        y: SlotView.inside ? -self.height * 0.6 : self.out-y - (self.nudge ? 18px : 0px);
         animate y { duration: SlotView.inside ? 260ms : 420ms; easing: SlotView.inside ? ease-in-back : ease-out-back; }
-        // Until there is one, it leans toward the slot now and then.
+        // Until there is one, it leans toward the computer now and then.
         Timer {
             interval: parent.nudge ? 260ms : 2400ms;
             running: root.visible && !SlotView.inside && root.scene != SlotScene.done;
             triggered => { parent.nudge = !parent.nudge; }
         }
     }
-    Rectangle { x: 0px; y: 0px; width: 100%; height: root.slot; background: Theme.ink; }
 
     words := Poster {
         x: root.words-x;
-        y: root.slot + (root.height - root.slot) * 0.17;
+        // In the middle of the window, or as low as the key under it lets it be.
+        property <length> all: self.tall + 8px + more.tall;
+        y: max(24px, min((root.height - self.all) / 2, root.height - key.height - 24px - self.all));
         room: root.room;
         largest: root.height * 0.32;
         gap: 26px;
@@ -61,7 +63,7 @@ export component Slot inherits Rectangle {
             : root.scene == SlotScene.ejecting ? [@tr("HOLD ON")]
             : [@tr("READY"), @tr("FOR THE PI")];
     }
-    Paragraph {
+    more := Paragraph {
         x: root.words-x;
         y: words.y + words.tall + 8px;
         room: root.room;
@@ -90,7 +92,7 @@ export component Slot inherits Rectangle {
                 ? (SlotView.waiting > 0 ? @tr("Leave that one out" | "Leave those {n} out" % SlotView.waiting) : @tr("Use another SD card"))
             : @tr("Make another SD card");
         size: self.small ? 28px : 30px;
-        fill: root.pink ? #000000.mix(Theme.pink, 0.22) : #000000.mix(Theme.yellow, 0.12);
+        fill: SlotView.pink ? #000000.mix(Theme.pink, 0.22) : #000000.mix(Theme.yellow, 0.12);
         text-color: root.on;
         go => {
             if (root.scene == SlotScene.put-in) { SlotView.about(); }
