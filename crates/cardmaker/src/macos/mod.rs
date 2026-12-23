@@ -145,6 +145,14 @@ fn sections(list: List) -> (Vec<(String, Vec<Section>)>, Vec<String>) {
     (volumes, system)
 }
 
+/// Closes a drive. The system itself looks into a drive it has just opened, and lets go of it after a moment.
+fn let_go(how: &str, name: &str) -> bool {
+    (0..4).any(|n| {
+        thread::sleep(Duration::from_secs(n));
+        diskutil(&[how, name])
+    })
+}
+
 fn diskutil(arguments: &[&str]) -> bool {
     let run = Command::new("/usr/sbin/diskutil").args(arguments).stdin(Stdio::null()).output();
     run.is_ok_and(|done| done.status.success())
@@ -213,7 +221,7 @@ impl Computer for Mac {
         if self.media()?.iter().any(|m| m.name == name && !m.writable) {
             return Err(Problem::Locked);
         }
-        if !diskutil(&["unmountDisk", name]) {
+        if !let_go("unmountDisk", name) {
             return Err(if self.still_there(id) { Problem::InUse } else { Problem::CardGone });
         }
         // The raw one goes past the system's memory.
@@ -252,7 +260,7 @@ impl Computer for Mac {
     }
 
     fn eject(&self, drive: &Drive) -> Result<(), Problem> {
-        if diskutil(&["eject", name_of(&drive.id.path)]) {
+        if let_go("eject", name_of(&drive.id.path)) {
             Ok(())
         } else {
             Err(if self.still_there(&drive.id) { Problem::InUse } else { Problem::CardGone })
