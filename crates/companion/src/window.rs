@@ -20,11 +20,11 @@ use slint::{
     ComponentHandle, Model, ModelRc, SharedString, VecModel,
     winit_030::{
         CustomApplicationHandler, EventResult, WinitWindowAccessor,
-        winit::{event::WindowEvent, event_loop::ActiveEventLoop},
+        winit::{event::WindowEvent, event_loop::ActiveEventLoop, window::ResizeDirection},
     },
 };
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     path::PathBuf,
     rc::Rc,
@@ -32,6 +32,8 @@ use std::{
 };
 
 const SLIDE: Feel = Feel { speed: 17.0, damping: 1.0 };
+/// The window is without the system's title bar, and has what that did in it.
+const OWN_FRAME: bool = !cfg!(target_os = "macos");
 const PAINTINGS: [System; 5] = [System::Naomi, System::Chihiro, System::Atomiswave, System::Triforce, System::Naomi2];
 /// Files dropped together arrive one by one. After this long there are no more.
 const TOGETHER: Duration = Duration::from_millis(60);
@@ -99,6 +101,7 @@ impl CustomApplicationHandler for Opening {
 pub fn run(world: World) -> anyhow::Result<()> {
     slint::BackendSelector::new().with_winit_custom_application_handler(Opening).select()?;
     let window = Companion::new()?;
+    window.global::<Frame>().set_own(OWN_FRAME);
     let app = App::new(window.clone_strong(), world)?;
     APP.with(|slot| *slot.borrow_mut() = Some(app));
     connect(&window);
@@ -639,12 +642,28 @@ fn connect(window: &Companion) {
     about.on_sign_out(|| act(Flow::sign_out));
     about.on_start_over(|| act(Flow::start_over));
 
+    let frame = window.global::<Frame>();
+    frame.on_close(|| act(Flow::close));
+    let weak = window.as_weak();
+    frame.on_resize(move |across, down| {
+        if let Some(window) = weak.upgrade() {
+            resize(&window, across, down);
+        }
+    });
     window.window().on_close_requested(|| {
         act(Flow::close);
         slint::CloseRequestResponse::KeepWindowShown
     });
-    window.window().on_winit_window_event(|_, event| {
+    // While the desktop moves or resizes the window it has the mouse, and it keeps the end of the press to itself. Slint
+    // waits for that end before it believes that the mouse is gone, so then it is told.
+    let taken = Cell::new(false);
+    window.window().on_winit_window_event(move |window, event| {
         match event {
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) => taken.set(true),
+            WindowEvent::MouseInput { .. } => taken.set(false),
+            WindowEvent::CursorLeft { .. } if taken.get() => {
+                window.dispatch_event(slint::platform::WindowEvent::PointerExited)
+            }
             WindowEvent::HoveredFile(_) => with_app(|app| app.hover(app.hovering + 1)),
             WindowEvent::HoveredFileCancelled => with_app(|app| app.hover(0)),
             WindowEvent::DroppedFile(file) => {
@@ -654,6 +673,30 @@ fn connect(window: &Companion) {
             _ => {}
         }
         EventResult::Propagate
+    });
+}
+
+/// Hands the mouse, which is down on an edge, to the desktop.
+fn resize(window: &Companion, across: i32, down: i32) {
+    let direction = match (across, down) {
+        (-1, -1) => ResizeDirection::NorthWest,
+        (0, -1) => ResizeDirection::North,
+        (1, -1) => ResizeDirection::NorthEast,
+        (-1, 0) => ResizeDirection::West,
+        (1, 0) => ResizeDirection::East,
+        (-1, 1) => ResizeDirection::SouthWest,
+        (0, 1) => ResizeDirection::South,
+        _ => ResizeDirection::SouthEast,
+    };
+    if let Some(Err(why)) = window.window().with_winit_window(|w| w.drag_resize_window(direction)) {
+        log::warn!("the window cannot be resized: {why}");
+    }
+    // The desktop has the mouse now, and this press never ends here. Without an end, the edge would take the next one too.
+    let window = window.as_weak();
+    slint::Timer::single_shot(Duration::ZERO, move || {
+        if let Some(window) = window.upgrade() {
+            window.window().dispatch_event(slint::platform::WindowEvent::PointerExited);
+        }
     });
 }
 

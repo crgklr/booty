@@ -2,14 +2,18 @@ import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Down } from "@booty/words.slint";
 import { Keyboard } from "key.slint";
 import { Touch } from "@booty/block.slint";
+import { Frame } from "frame.slint";
 
 // The measures every screen shares. The window can be any size, so they follow its height.
 export global Room {
     out property <length> lead: 96px;
+    // The black band at the top, where the SD card goes in.
+    out property <length> slot: 56px;
     pure public function band(height: length) -> length { round(clamp(height * 0.21, 120px, 210px) / 1px) * 1px }
 }
 
-// The black spine at the left: what this is, with the logo at its foot. It opens About.
+// The black spine at the left: what this is, with the logo at its foot. It opens About, and dragged it
+// takes the window along.
 export component Lead inherits Rectangle {
     in property <string> text;
     in property <bool> logo: true;
@@ -36,10 +40,13 @@ export component Lead inherits Rectangle {
         }
         focus-lost(reason) => { self.down = false; }
     }
-    touch := TouchArea {
-        enabled: root.opens;
-        pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
-        clicked => { root.go(); }
+    WindowMoveArea {
+        enabled: Frame.own;
+        touch := TouchArea {
+            enabled: root.opens;
+            pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+            clicked => { root.go(); }
+        }
     }
     Down {
         x: (root.width + root.size * Theme.cap) / 2;

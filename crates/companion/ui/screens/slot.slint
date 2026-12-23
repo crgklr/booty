@@ -2,6 +2,7 @@ import { Theme } from "@booty/theme.slint";
 import { Words, Poster, Paragraph } from "@booty/words.slint";
 import { Key } from "../parts/key.slint";
 import { SdCard } from "../parts/sd.slint";
+import { Room } from "../parts/lead.slint";
 
 export enum SlotScene { put-in, put-back, ejecting, done }
 
@@ -23,7 +24,7 @@ export component Slot inherits Rectangle {
     property <SlotScene> scene: SlotView.scene;
     property <bool> pink: root.scene == SlotScene.ejecting || root.scene == SlotScene.done;
     property <color> on: root.pink ? Theme.white : Theme.ink;
-    property <length> slot: 56px;
+    property <length> slot: Room.slot;
     property <length> card-width: min(root.width * 0.32, (root.height - root.slot) * 0.55);
     property <length> words-x: root.width * 0.48;
     property <length> room: root.width - root.words-x - 48px;

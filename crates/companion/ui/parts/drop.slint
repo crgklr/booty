@@ -2,6 +2,7 @@ import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Side } from "@booty/words.slint";
 import { Touch } from "@booty/block.slint";
 import { Key, Keyboard } from "key.slint";
+import { Frame } from "frame.slint";
 
 // One side of the outline. Whole dashes at both ends, so the corners are always closed.
 component Dashes inherits Rectangle {
@@ -140,14 +141,16 @@ export component DropZone inherits Rectangle {
     // Dashed while it waits, closed when files are over it or the keyboard is on it.
     property <bool> big: root.width > 420px;
     property <length> inset: root.big ? 28px : 10px;
+    // Its top is clear of the window's buttons.
+    property <length> head: root.big ? root.inset : max(root.inset, Frame.clear);
     property <length> thick: root.big ? 9px : 6px;
     property <float> open: root.over || root.focused ? 0 : 1;
     animate open { duration: 160ms; easing: ease-out; }
     Outline {
         x: root.inset;
-        y: root.inset;
+        y: root.head;
         width: root.width - 2 * root.inset;
-        height: root.height - 2 * root.inset;
+        height: root.height - root.head - root.inset;
         thick: root.thick;
         ink: root.lit ? Theme.pink : Theme.white;
         open: root.open;
