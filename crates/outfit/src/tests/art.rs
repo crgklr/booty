@@ -268,7 +268,9 @@ fn signing_in_says_what_is_left_or_what_is_wrong() {
     let site = ScreenScraper::at(&api, Some(Developer { id: DEVELOPER.into(), password: DEVELOPER_PASSWORD.into() }));
     let account = site.sign_in(&login()).unwrap();
     assert_eq!((account.threads, account.left(), account.per_minute), (2, 19900, Some(3072)));
-    assert!(server.asked()[0].contains("ssid=somebody") && server.asked()[0].contains("sspassword=their-secret%26word"));
+    assert!(
+        server.asked()[0].contains("ssid=somebody") && server.asked()[0].contains("sspassword=their-secret%26word")
+    );
     for (reply, problem) in [
         (Reply::Status(403, "Erreur de login : Vérifier les identifiants utilisateurs !"), LoginProblem::WrongLogin),
         (Reply::File("Erreur de login : Vérifier les identifiants utilisateurs !".into()), LoginProblem::WrongLogin),

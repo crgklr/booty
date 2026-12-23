@@ -172,7 +172,7 @@ impl Owner {
         if copy.try_exists()? {
             let part = folder.join("owner.part");
             fs::copy(&copy, &part)?;
-            File::open(&part)?.sync_all()?;
+            File::options().write(true).open(&part)?.sync_all()?; // Windows syncs only what may be written
             fs::rename(&part, &file)?;
             sync_folder(folder)?;
             match Self::open_file(&file) {
@@ -227,7 +227,7 @@ impl Owner {
                 fs::remove_file(&part)?;
             }
             self.db.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
-            File::open(&part)?.sync_all()?;
+            File::options().write(true).open(&part)?.sync_all()?; // Windows syncs only what may be written
             fs::rename(&part, folder.join(COPY))?;
             sync_folder(folder)?;
             Ok(())
@@ -506,6 +506,7 @@ fn put_aside(folder: &Path) -> Result<PathBuf, OwnerError> {
 }
 
 /// A new or renamed file survives a power cut only once its folder is on the card too.
+/// Windows has no such call for folders and looks after them by itself.
 fn sync_folder(folder: &Path) -> io::Result<()> {
-    File::open(folder)?.sync_all()
+    if cfg!(windows) { Ok(()) } else { File::open(folder)?.sync_all() }
 }

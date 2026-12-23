@@ -55,3 +55,9 @@ card.fetch_art(Some(&login), &cancel, &mut |step| ...);     // for those games o
 
 A pretend server in `src/tests` answers in the shapes recorded from the real one. Games, pictures and clips in the tests are made up
 as they run. With `BOOTY_STILLS=folder`, `BOOTY_CATALOG` and `BOOTY_MEDIA` set, the still of every real clip is made too.
+
+## Building
+
+OpenH264 and the encryption library are compiled from C and C++, so a C++ compiler has to be there: Xcode's tools on a Mac, Visual Studio's on
+Windows. A Windows build made with MinGW also needs `libstdc++-6.dll` beside it. OpenH264 is under the BSD license; H.264 itself is covered by
+patents, and Cisco's license covers only Cisco's own finished copies.

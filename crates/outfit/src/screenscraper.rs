@@ -1,7 +1,7 @@
 //! ScreenScraper's API, version 2. Every request carries two logins in its address, so no address, and no error that could
 //! hold one, ever leaves this module.
 
-use crate::{Account, Limit, Login, LoginProblem, Site, Stopped};
+use crate::{Account, Cancel, Limit, Login, LoginProblem, Site, Stopped, web::agent};
 use serde_json::Value;
 use std::{
     fmt,
@@ -16,7 +16,6 @@ use std::{
 use ureq::{Agent, http::Response};
 
 const API: &str = "https://api.screenscraper.fr/api2/";
-const USER_AGENT: &str = concat!("Booty/", env!("CARGO_PKG_VERSION"));
 const LONGEST_TEXT: u64 = 8 << 20;
 
 /// Booty's own login, given to release builds from outside.
@@ -86,7 +85,7 @@ impl Site for ScreenScraper {
     }
 
     fn sign_in(&self, login: &Login) -> Result<Account, LoginProblem> {
-        self.session(&agent(), login).map(|session| session.account())
+        self.session(&agent(&Cancel::new()), login).map(|session| session.account())
     }
 }
 
@@ -216,20 +215,6 @@ fn account(user: &Value) -> Option<Account> {
         per_day: number("maxrequestsperday")?,
         per_minute: number("maxrequestspermin"),
     })
-}
-
-/// What all requests go through. Closing it with `shutdown` ends every one of them at once.
-pub(crate) fn agent() -> Agent {
-    let config = Agent::config_builder()
-        .user_agent(USER_AGENT)
-        .http_status_as_error(false)
-        .max_redirects(3)
-        .timeout_resolve(Some(Duration::from_secs(10)))
-        .timeout_connect(Some(Duration::from_secs(10)))
-        .timeout_recv_response(Some(Duration::from_secs(60)))
-        // Files may take as long as they need, but not stand still.
-        .timeout_per_read(Some(Duration::from_secs(30)));
-    config.build().new_agent()
 }
 
 /// A picture from a server that wants no login.

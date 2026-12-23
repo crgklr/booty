@@ -353,7 +353,8 @@ fn two_files_of_one_game_are_one_spine_and_the_sound_one_is_used() {
     assert!(!page.game.damaged);
     assert_eq!(page.files[0].path, booty.at("games/b.bin"));
     assert_eq!(page.files[2].damage, Some(Damage::CutShort));
-    assert_eq!(report.twice, [("Alpha".to_string(), vec!["b.bin".to_string(), "c.bin".into(), "a/alpha.bin".into()])]);
+    let inner = Path::new("a").join("alpha.bin").to_string_lossy().into_owned();
+    assert_eq!(report.twice, [("Alpha".to_string(), vec!["b.bin".to_string(), "c.bin".into(), inner])]);
 }
 
 #[test]
