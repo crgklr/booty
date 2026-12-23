@@ -8,7 +8,8 @@ if [ -n "${BOOTY_ASK:-}" ]; then as=sudo; else as=; fi
 rule() {
   [ -n "$as" ] || exit 3
   for n in $(seq 2 20); do
-    sudo security authorizationdb write "sys.openfile.readwrite./dev/rdisk$n" "$1" >/dev/null 2>&1
+    echo "<plist version=\"1.0\"><dict><key>class</key><string>$1</string></dict></plist>" |
+      sudo security authorizationdb write "sys.openfile.readwrite./dev/rdisk$n" >/dev/null
   done
 }
 case $1 in
@@ -23,8 +24,17 @@ case $1 in
     ;;
   detach)
     # None is there any more after an eject.
-    disk=$($as hdiutil info | awk -v file="$home/$2.img" '/^image-path/ {ours = index($0, file)} ours && /^\/dev\/disk[0-9]+[ \t]/ {print $1; exit}')
-    [ -z "$disk" ] || $as hdiutil detach -force "$disk" >/dev/null
+    all=$($as hdiutil info)
+    disk=$(echo "$all" | awk -v file="$home/$2.img" '/^image-path/ {ours = index($0, file)} ours && /^\/dev\/disk[0-9]+[ \t]/ {print $1; exit}')
+    [ -n "$disk" ] || exit 0
+    if ! $as hdiutil detach -force "$disk" >/dev/null 2>&1; then
+      # Not while it is being written. Without the program behind it the disk is gone at once, as when pulled out.
+      pid=$(echo "$all" | awk -v file="$home/$2.img" '/^image-path/ {ours = index($0, file)} ours && /^process ID/ {print $NF; exit}')
+      sudo kill -9 "$pid"
+      for _ in $(seq 50); do [ -e "$disk" ] || exit 0; sleep 0.2; done
+      echo "$all" >&2
+      exit 1
+    fi
     ;;
   deny) rule deny ;;
   allow) rule allow ;;

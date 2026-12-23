@@ -161,6 +161,11 @@ fn say(what: &str) {
 #[test]
 #[ignore = "needs BOOTY_TEST_HOOK and a computer that does not matter"]
 fn sd_cards_on_this_system() {
+    // As in the finished app, the helper is beside the program that starts it.
+    #[cfg(windows)]
+    fs::copy(env!("CARGO_BIN_EXE_booty-sd-writer"), env::current_exe().unwrap().with_file_name("booty-sd-writer.exe"))
+        .unwrap();
+
     let folder = env::temp_dir().join("booty-drives-test");
     fs::create_dir_all(&folder).unwrap();
     let rig = Rig { maker: CardMaker::new(folder.join("downloads")), folder };
@@ -209,10 +214,12 @@ fn sd_cards_on_this_system() {
     let big = rig.attach("big");
     let (send, heard) = mpsc::channel();
     let start = Instant::now();
-    let card = rig.make(&big, &image, move |now, _| send.send(now.stage).unwrap()).unwrap();
+    let card = rig.make(&big, &image, move |now, _| send.send((now.stage, start.elapsed())).unwrap()).unwrap();
     println!("in {:.1?}: {card:?}", start.elapsed());
-    let mut stages: Vec<_> = heard.iter().collect();
-    stages.dedup();
+    let mut steps: Vec<_> = heard.iter().collect();
+    steps.dedup_by_key(|step| step.0);
+    println!("each stage began at {steps:.1?}");
+    let stages: Vec<_> = steps.iter().map(|step| step.0).collect();
     use Stage::*;
     assert_eq!(stages, [CheckingFile, Asking, Writing, CheckingCard, Opening]);
     assert_eq!(card.version(), Some("0.1.0".into()));
