@@ -55,11 +55,12 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install $env:RUST --profile minimal -c clippy; rustup default $env:RUST; mkdir $env:BOOTY_DISKS
       - name: Drives of our own
-        run: |
-          (Get-Item target\debug\booty-sd-writer.exe).VersionInfo.FileDescription
-          cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
+        run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
         env:
           BOOTY_TEST_HOOK: pwsh -NoProfile -File ${{ github.workspace }}\crates\cardmaker\tests\drives\windows.ps1
+      - name: What the permission prompt calls the helper
+        if: ${{ !cancelled() }}
+        run: if ((Get-Item target\debug\booty-sd-writer.exe).VersionInfo.FileDescription -ne 'Booty SD Card Writer') { exit 1 }
       - if: ${{ !cancelled() }}
         run: cargo clippy --locked -p booty-cardmaker --all-targets -- -D warnings
       - if: ${{ !cancelled() }}
