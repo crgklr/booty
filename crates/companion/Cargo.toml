@@ -30,9 +30,14 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit-x11", "renderer-femtovg", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 
+# Through DirectX and Metal, which every Windows and Mac has. OpenGL is missing in virtual machines and without a graphics
+# driver, and Slint does not notice that in time to use something else.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg-wgpu", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
 rfd = { version = "0.18", default-features = false }
 
 [build-dependencies]
 slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }
