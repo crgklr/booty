@@ -33,9 +33,6 @@ export global Motion {
 
 export struct SplashMoment {
     art: image,
-    b-scale: float,
-    bite-scale: float,
-    bite-opacity: float,
     line-opacity: float,
 }
 
@@ -120,9 +117,6 @@ export component Door inherits Window {
 
     if root.splash-shown: Splash {
         art: root.splash.art;
-        b-scale: root.splash.b-scale;
-        bite-scale: root.splash.bite-scale;
-        bite-opacity: root.splash.bite-opacity;
         line-opacity: root.splash.line-opacity;
         leaving: Stage.now != Kind.splash ? 1 - root.home-arriving : 0;
         skip => { root.skip-splash(); }
@@ -149,9 +143,6 @@ export component Door inherits Window {
     }
     if root.home-behind: Splash {
         art: root.splash.art;
-        b-scale: root.splash.b-scale;
-        bite-scale: root.splash.bite-scale;
-        bite-opacity: root.splash.bite-opacity;
         line-opacity: root.splash.line-opacity;
         skip => { root.skip-splash(); }
     }
