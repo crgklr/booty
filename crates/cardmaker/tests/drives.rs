@@ -328,3 +328,52 @@ fn sd_cards_on_this_system() {
         rig.detach("large");
     }
 }
+
+/// For finding out which images and sizes macOS does not open.
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "needs BOOTY_TEST_HOOK and a computer that does not matter"]
+fn look() {
+    let folder = env::temp_dir().join("booty-look");
+    fs::create_dir_all(&folder).unwrap();
+    let rig = Rig { maker: CardMaker::new(folder.join("downloads")), folder };
+    let mut images = vec![("near", rig.image(image::BOOTY, false)), ("far", rig.image(image::BOOTY, true))];
+    if let Some(shared) = env::var_os("BOOTY_SHARED") {
+        // As the real one is laid out, with BOOTY GAMES as card/image/make-shared.sh makes it.
+        const START: usize = 1284;
+        let mut whole = image::image(image::BOOTY, false);
+        whole.truncate(image::GAMES * MIB);
+        whole.resize(START * MIB, 0);
+        whole.extend(fs::read(shared).unwrap());
+        whole[470..474].copy_from_slice(&((START * MIB / 512) as u32).to_le_bytes());
+        whole[474..478].copy_from_slice(&(((image::FIRST_END - START) * MIB / 512) as u32).to_le_bytes());
+        let path = rig.folder.join("real.img.xz");
+        let options = lzma_rust2::XzOptions::with_preset(0);
+        let mut xz = lzma_rust2::XzWriter::new(File::create(&path).unwrap(), options).unwrap();
+        whole.chunks(MIB).for_each(|piece| xz.write_all(piece).unwrap());
+        xz.finish().unwrap();
+        images.push(("real", download(path)));
+    }
+    for (name, image) in &images {
+        for size in ["big", "large"] {
+            say(&format!("LOOK {name} {size}"));
+            let _ = fs::remove_file(PathBuf::from(env::var_os("BOOTY_DISKS").unwrap()).join(format!("{size}.img")));
+            let drive = rig.attach(size);
+            let start = Instant::now();
+            let mut stage = None;
+            let made = rig.make(&drive, image, move |now, _| {
+                if stage.replace(now.stage) != Some(now.stage) {
+                    println!("LOOK {:?} after {:.1?}", now.stage, start.elapsed());
+                }
+            });
+            println!("LOOK {:?} after {:.1?}", made.as_ref().map(|c| c.games_drive().to_owned()), start.elapsed());
+            if made.is_err() {
+                let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/drives/mac-look.sh");
+                let seconds = (start.elapsed().as_secs() + 5).to_string();
+                let seen = Command::new(script).arg(&drive.id.path).arg(seconds).output().unwrap();
+                println!("{}", String::from_utf8_lossy(&seen.stdout));
+            }
+            rig.detach(size);
+        }
+    }
+}

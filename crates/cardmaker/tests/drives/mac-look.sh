@@ -1,35 +1,22 @@
 #!/bin/bash
-# What macOS makes of each drive that tests/look.rs lays out in BOOTY_LOOK, and how long it takes.
+# What macOS did with a drive the app made: mac-look.sh /dev/diskN SECONDS
 set -uo pipefail
-: "${BOOTY_LOOK:?}"
-sw_vers
-df -h "$BOOTY_LOOK"
+disk=$1
+games=${disk}s2
 timed() {
-  local start=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
-  "$@" 2>&1 | tail -6 | sed 's/^/    /'
-  echo "  [$(perl -MTime::HiRes=time -e "printf '%.1f', time-$start") s] $*"
+  local start=$SECONDS
+  "$@" 2>&1 | tail -12 | sed 's/^/    /'
+  echo "  [$((SECONDS - start)) s] $*"
 }
-for file in "$BOOTY_LOOK"/*.img; do
-  echo "=== $(basename "$file")"
-  timed hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$file"
-  disk=$(hdiutil info | awk -v file="$file" '/^image-path/ {ours = index($0, file)} ours && /^\/dev\/disk[0-9]+[ \t]/ {print $1; exit}')
-  games=${disk}s2
-  [ -e "$games" ] || games=${disk}s1
-  timed sudo fsck_msdos -q "$games"
-  timed sudo fsck_msdos -n "$games"
-  timed diskutil mount "$games"
-  mount | grep "$disk"
-  place=$(mount | sed -n "s|^$games on \(.*\) (.*|\1|p")
-  if [ -n "$place" ]; then
-    timed df -k "$place"
-    timed ls "$place"
-    timed dd if=/dev/urandom of="$place/Games/new.bin" bs=1m count=20
-    timed diskutil unmount "$games"
-    timed diskutil mount "$games"
-    timed ls -l "$place/Games"
-  fi
-  timed diskutil eject "$disk"
-done
-echo "=== log"
-log show --last 15m --style compact --predicate \
-  'process == "diskarbitrationd" OR process CONTAINS[c] "msdos" OR sender CONTAINS[c] "msdos" OR process == "fskitd"' 2>/dev/null | cut -c1-260 | tail -400
+mount | grep "$disk"
+ps -axo pid,stat,etime,time,rss,command | grep -iE "msdos|fskit|/mds|mdworker|diskarb|storagekit" | grep -v grep | cut -c1-150
+pid=$(pgrep -f "fskit.msdos" | tail -1)
+[ -z "$pid" ] || sudo sample "$pid" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -60
+timed sudo fsck_msdos -n "$games"
+timed diskutil info "$games"
+timed diskutil mount "$games"
+mount | grep "$disk"
+ls -lt ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | head -12
+log show --last "$2s" --style compact --predicate \
+  'process == "diskarbitrationd" OR process CONTAINS[c] "msdos" OR process == "fskitd" OR process == "storagekitd" OR (process == "kernel" AND (eventMessage CONTAINS[c] "msdos" OR eventMessage CONTAINS[c] "lifs"))' 2>/dev/null |
+  grep -v "checkIn" | cut -c1-230 | tail -160
