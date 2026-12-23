@@ -446,19 +446,17 @@ dependencies = [
  "anyhow",
  "booty-library",
  "booty-proto",
+ "booty-ui",
  "env_logger",
- "fast_image_resize",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-gl",
  "gstreamer-gl-egl",
  "gstreamer-video",
- "harfrust",
  "image",
  "log",
  "rustix 1.1.7",
  "serde_json",
- "skrifa 0.44.0",
  "slint",
  "slint-build",
 ]
@@ -514,6 +512,20 @@ dependencies = [
  "serde_json",
  "sha1",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "booty-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "booty-library",
+ "fast_image_resize",
+ "harfrust",
+ "image",
+ "log",
+ "skrifa 0.44.0",
+ "slint",
 ]
 
 [[package]]

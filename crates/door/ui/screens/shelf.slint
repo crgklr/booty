@@ -1,5 +1,5 @@
-import { Theme, Ink, Face, Keep } from "../theme.slint";
-import { Words, Down, Side, PlayWords } from "../parts/words.slint";
+import { Theme, Ink, Face, Keep } from "@booty/theme.slint";
+import { Words, Down, Side, PlayWords } from "@booty/words.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
 export struct BookFace {
@@ -226,7 +226,7 @@ export component Shelf inherits Rectangle {
             main: root.title;
             color: parent.flash > 0.5 ? Theme.ink : Theme.white;
         }
-        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("../../assets/booty.png"); }
+        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
     }
     TouchArea {
         pointer-event(event) => { root.touched(event.kind, self.mouse-x, self.mouse-y); }

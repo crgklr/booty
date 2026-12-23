@@ -1,7 +1,7 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
-import { Words, Down, Fitted, Poster, Paragraph, Side } from "../parts/words.slint";
-import { Block, Button, BigButton, Booty, Choices } from "../parts/block.slint";
+import { Words, Down, Fitted, Poster, Paragraph, Side } from "@booty/words.slint";
+import { Block, Button, BigButton, Booty, Choices } from "@booty/block.slint";
 
 export enum PowerChoice { nothing, last, one }
 
@@ -312,7 +312,7 @@ export component Settings inherits Rectangle {
         fill: Theme.ink;
         tapped => { SettingsView.home(); }
         Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: @tr("SETTINGS"); face: Face.poster; size: 60px; color: back.now-color; }
-        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("../../assets/booty.png"); }
+        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
     }
 }
 

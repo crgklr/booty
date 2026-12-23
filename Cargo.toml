@@ -13,6 +13,7 @@ booty-proto = { path = "crates/proto" }
 booty-rom = { path = "crates/rom" }
 booty-netdimm = { path = "crates/netdimm" }
 booty-library = { path = "crates/library" }
+booty-ui = { path = "crates/ui" }
 booty-outfit = { path = "crates/outfit" }
 anyhow = "1"
 thiserror = "2"

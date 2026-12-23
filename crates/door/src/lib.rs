@@ -7,14 +7,11 @@ mod cabinet;
 mod dev;
 mod flip;
 mod home;
-mod ink;
 mod keys;
 mod letters;
 mod light;
 mod meter;
-mod motion;
 mod nav;
-mod pictures;
 mod shelf;
 mod slam;
 mod splash;
@@ -28,7 +25,9 @@ mod video;
 mod screens {
     slint::include_modules!();
 }
+pub(crate) use booty_ui::{ink, motion, pictures};
 pub(crate) use screens::*;
+booty_ui::connect_lettering!(Ink<'_>, Face, Fit);
 
 pub use app::run;
 

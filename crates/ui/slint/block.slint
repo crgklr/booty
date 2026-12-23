@@ -1,6 +1,10 @@
-import { Theme, Ink, Face, Keep } from "../theme.slint";
-import { Stage } from "../stage.slint";
+import { Theme, Ink, Face, Keep } from "theme.slint";
 import { Words, Side } from "words.slint";
+
+export global Touch {
+    // A finger or the mouse came down on some block, so somebody is here.
+    callback landed;
+}
 
 // A flat block that does something. It turns white the moment a finger lands, like a hit in a fighting game,
 // and lets go in a tenth of a second. A white block turns black instead.
@@ -14,11 +18,16 @@ export component Block inherits Rectangle {
     // Drawn once and kept as a picture until something in it changes, so a clip elsewhere costs it nothing. Not for a
     // block that has a clip in it or changes its size as it moves: it would be made anew for every frame.
     in property <bool> kept: true;
+    // Pressed by something else than a finger or the mouse, such as a key.
+    in property <bool> held;
+    // The mouse is over it. A finger leaves nothing behind.
+    out property <bool> pointed: touch.has-hover;
     callback tapped;
 
     property <bool> is-white: root.fill == Theme.white;
-    property <float> lit: touch.pressed && !touch.slid ? 1 : 0;
-    animate lit { duration: touch.pressed ? 0ms : 110ms; }
+    property <bool> down: (touch.pressed && !touch.slid) || root.held;
+    property <float> lit: root.down ? 1 : 0;
+    animate lit { duration: root.down ? 0ms : 110ms; }
 
     background: (root.is-white ? Theme.ink : Theme.white).mix(root.fill, root.lit);
     clip: true;
@@ -30,7 +39,7 @@ export component Block inherits Rectangle {
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down) {
                 self.slid = false;
-                Stage.touched();
+                Touch.landed();
             }
         }
         moved => {
@@ -109,7 +118,7 @@ export component Booty inherits Block {
         y: (root.height - self.height) / 2;
         width: root.logo;
         height: self.width * 113.1 / 120;
-        source: @image-url("../../assets/booty.png");
+        source: @image-url("../assets/booty.png");
     }
 }
 

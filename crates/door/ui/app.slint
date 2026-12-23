@@ -1,7 +1,8 @@
-import { Theme, Ink, Face, Fit, Keep } from "theme.slint";
+import { Theme, Ink, Face, Fit, Keep } from "@booty/theme.slint";
 import { Stage, Kind, Look } from "stage.slint";
 import { Say } from "say.slint";
-import { Words } from "parts/words.slint";
+import { Words } from "@booty/words.slint";
+import { Touch } from "@booty/block.slint";
 import { Clip } from "parts/gameplay.slint";
 import { Splash } from "screens/splash.slint";
 import { Home, SystemFace, SystemPlace, CabinetStrip, CabinetNote } from "screens/home.slint";
@@ -23,7 +24,7 @@ export {
     RailBlock, Spine, PageView, OptionRow, ReplaceView, CabinetView, CabinetScene, TroubleLayout, Act, Action, SettingsView,
     PowerChoice, KeysView, PickView, SetupView, SetupStep, Slim, IdleView,
 }
-export { Ink, Face, Clip, SystemFace, SystemPlace, CabinetStrip, CabinetNote, BookFace, BookPlace, Lit }
+export { Ink, Face, Touch, Clip, SystemFace, SystemPlace, CabinetStrip, CabinetNote, BookFace, BookPlace, Lit }
 
 // Calls back once for every frame drawn while something is moving, and not at all when nothing is.
 export global Motion {

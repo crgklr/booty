@@ -1,9 +1,9 @@
-"""Makes crates/door/assets from the fonts, the logo outline and Craig's paintings.
+"""Makes crates/ui/assets, and the door's own pictures, from the fonts, the logo outline and Craig's paintings.
 
 Run again only when one of those changes:  python3 make_assets.py <booty-next folder> <Archivo[wdth,wght].ttf>
 Needs fonttools, numpy and Pillow.
 
-Slint can drive a font's weight but not its width, so the cuts of Archivo the door uses are shipped as
+Slint can drive a font's weight but not its width, so the cuts of Archivo that Booty uses are shipped as
 separate fonts, each its own family. The narrow cuts also get a word space twice as wide: Archivo's own is too
 tight for poster lettering.
 """
@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 
 ROOT, ARCHIVO = Path(sys.argv[1]), Path(sys.argv[2])
 OUT = Path(__file__).resolve().parent.parent / "assets"
+DOOR = OUT.parent.parent / "door/assets"
 CUTS = {
     "Poster": (62, 900, True),
     "Poster75": (75, 900, False),
@@ -58,9 +59,9 @@ def fonts():
         font.save(OUT / "fonts" / f"{family.replace(' ', '')}.ttf")
 
 
-def outline(name, left, top, width, out_width, height, y=0.0):
+def outline(name, left, top, width, out_width, height, y=0.0, which=0):
     """One named shape of the logo as a white picture whose alpha is the shape, holes included."""
-    parts = next(o for o in json.loads((ROOT / "design/assets/b_outline.json").read_text()) if o["name"] == name)["subs"]
+    parts = [o for o in json.loads((ROOT / "design/assets/b_outline.json").read_text()) if o["name"] == name][which]["subs"]
     k = out_width / width * SCALE
     mask = Image.new("1", (out_width * SCALE, height * SCALE))
     for part in parts:
@@ -89,11 +90,18 @@ def main():
     fonts()
     # The design draws the B 610 wide with 3.2 px of it above its own origin.
     outline("B", B_LEFT, B_TOP, B_WIDTH, 610, 554, y=3.2).save(OUT / "b.png", optimize=True)
+    # The logo's B in its two colors, larger than the picture Craig exported: the shadow, and the letter in front of it.
+    size, wide = (600, 594), 48.10 + 0.6
+    b = Image.new("RGBA", size)
+    for which, color in ((0, "#e833a2"), (1, "#fa9c94")):
+        shape = outline("B", B_LEFT - 0.3, 375.0, wide, *size, which=which)
+        b.paste(Image.new("RGBA", size, color), (0, 0), shape)
+    b.save(OUT / "logo-b.png", optimize=True)
     xs = [p[0] for part in next(o for o in json.loads((ROOT / "design/assets/b_outline.json").read_text()) if o["name"] == "BOOTY")["subs"] for v in part for p in (v[1],)]
     ys = [p[1] for part in next(o for o in json.loads((ROOT / "design/assets/b_outline.json").read_text()) if o["name"] == "BOOTY")["subs"] for v in part for p in (v[1],)]
     left, right, top, bottom = min(xs), max(xs), min(ys), max(ys)
     height = round((bottom - top) / (right - left) * 152) + 2
-    outline("BOOTY", left, top, right - left, 152, height, y=1).save(OUT / "wordmark.png", optimize=True)
+    outline("BOOTY", left, top, right - left, 152, height, y=1).save(DOOR / "wordmark.png", optimize=True)
     logo = Image.open(ROOT / "design/assets/booty.png")
     logo.resize((240, round(240 * logo.height / logo.width)), Image.LANCZOS).save(OUT / "booty.png", optimize=True)
     # The paintings keep their own size: several screens show a part of one at full detail.
@@ -103,10 +111,10 @@ def main():
     shutil.copyfile(ROOT / "art/originals/interface/main.jpg", OUT / "paintings/arcade.jpg")
     # Geese's file has him at about four times his size. One pixel for each of his own is enough: the screen draws him larger.
     geese = Image.open(ROOT / "art/geese-laughing.webp")
-    (OUT / "geese").mkdir(exist_ok=True)
+    (DOOR / "geese").mkdir(exist_ok=True)
     for n in range(2):
         geese.seek(n)
-        geese.convert("RGBA").resize((75, 123), Image.NEAREST).save(OUT / "geese" / f"{n + 1}.png", optimize=True)
+        geese.convert("RGBA").resize((75, 123), Image.NEAREST).save(DOOR / "geese" / f"{n + 1}.png", optimize=True)
 
 
 main()

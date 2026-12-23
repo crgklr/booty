@@ -1,4 +1,4 @@
-<p align="center"><img src="crates/door/assets/booty.png" width="200" alt="Booty"></p>
+<p align="center"><img src="crates/ui/assets/booty.png" width="200" alt="Booty"></p>
 
 # Booty
 
@@ -58,7 +58,7 @@ Much of the code was written with Claude, an AI model by Anthropic, under Craig'
 
 ## License
 
-The code is under the [GNU General Public License, version 3](LICENSE). The typefaces are cuts of Archivo, under the [SIL Open Font License](crates/door/assets/fonts/OFL.txt). What is in `preserved` is in the public domain.
+The code is under the [GNU General Public License, version 3](LICENSE). The typefaces are cuts of Archivo, under the [SIL Open Font License](crates/ui/assets/fonts/OFL.txt). What is in `preserved` is in the public domain.
 
 The Booty name, the logo and the paintings of the systems are by Craig Keller.
 

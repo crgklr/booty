@@ -1,6 +1,6 @@
-import { Theme, Ink, Face, Keep } from "../theme.slint";
+import { Theme, Ink, Face, Keep } from "@booty/theme.slint";
 import { Look, Stage, Kind } from "../stage.slint";
-import { Words, Down } from "../parts/words.slint";
+import { Words, Down } from "@booty/words.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
 export global IdleView {
@@ -51,6 +51,6 @@ export component Idle inherits Rectangle {
         width: 213px;
         height: 213px;
         background: Theme.ink;
-        Image { x: 24px; y: 28.8px; width: 165px; height: 155.5px; source: @image-url("../../assets/booty.png"); }
+        Image { x: 24px; y: 28.8px; width: 165px; height: 155.5px; source: @image-url("@booty/../assets/booty.png"); }
     }
 }

@@ -1,7 +1,7 @@
-import { Theme, Ink, Face } from "../theme.slint";
+import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Stage, Kind } from "../stage.slint";
-import { Words, Down, Poster, Paragraph, Side } from "../parts/words.slint";
-import { Block, Button } from "../parts/block.slint";
+import { Words, Down, Poster, Paragraph, Side } from "@booty/words.slint";
+import { Block, Button } from "@booty/block.slint";
 
 export global KeysView {
     // An address in its four parts, and the one being typed.
@@ -38,7 +38,7 @@ export component Address inherits Rectangle {
         height: 800px;
         background: Theme.ink;
         Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: @tr("CABINET ADDRESS"); face: Face.poster; size: 60px; color: Theme.white; }
-        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("../../assets/booty.png"); }
+        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
         for part[n] in KeysView.parts: box := Block {
             property <bool> hot: n == KeysView.part;
             x: 96px;

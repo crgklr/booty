@@ -12,8 +12,6 @@ export global Stage {
     in property <Kind> upper: Kind.splash;
     // How far the upper screen is from its place: 0 there, 1 gone.
     in property <float> away;
-    // A finger landed somewhere, so somebody is here.
-    callback touched;
 
     pure public function shows(kind: Kind) -> bool {
         root.now == kind || root.other == kind

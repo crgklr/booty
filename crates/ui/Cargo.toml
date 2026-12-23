@@ -1,0 +1,20 @@
+[package]
+name = "booty-ui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "What Booty's screens share: type, color, blocks, the logo, Craig's paintings, and how things move"
+
+[lints]
+workspace = true
+
+[dependencies]
+booty-library.workspace = true
+anyhow.workspace = true
+log.workspace = true
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+fast_image_resize = "6"
+harfrust = "0.12"
+skrifa = "0.44"

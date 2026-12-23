@@ -66,7 +66,7 @@ pub fn run() -> anyhow::Result<()> {
     let app = Rc::new(RefCell::new(App::new(&door)?));
     APP.set(Some(app));
     connect(&door);
-    with_app(|app| ink::connect(app.ink.clone(), &door.global::<Ink>()));
+    with_app(|app| crate::connect_lettering(app.ink.clone(), &door.global::<Ink>()));
     #[cfg(feature = "dev")]
     door.global::<crate::Keep>().set_pictures(std::env::var_os("BOOTY_DEV_PLAIN").is_none());
     draw(&door)?;
@@ -132,7 +132,7 @@ fn listen() -> anyhow::Result<Service> {
 
 fn connect(door: &Door) {
     door.global::<Motion>().on_frame(|| with_app(App::frame));
-    door.global::<crate::Stage>().on_touched(|| with_app(App::touched));
+    door.global::<crate::Touch>().on_landed(|| with_app(App::touched));
     splash::connect(door);
     home::connect(door);
     system::connect(door);

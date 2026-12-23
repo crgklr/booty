@@ -1,6 +1,6 @@
-import { Theme, Ink, Face, Keep } from "../theme.slint";
-import { Words, Down, Side } from "../parts/words.slint";
-import { Block } from "../parts/block.slint";
+import { Theme, Ink, Face, Keep } from "@booty/theme.slint";
+import { Words, Down, Side } from "@booty/words.slint";
+import { Block } from "@booty/block.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
 export struct SystemFace {
@@ -322,7 +322,7 @@ export component Home inherits Rectangle {
         width: 160px;
         height: 160px;
         background: Theme.ink;
-        Image { x: 20px; y: 23.4px; width: 120px; height: 113.1px; source: @image-url("../../assets/booty.png"); }
+        Image { x: 20px; y: 23.4px; width: 120px; height: 113.1px; source: @image-url("@booty/../assets/booty.png"); }
     }
     Rectangle {
         x: 160px + 1120px * root.arriving;

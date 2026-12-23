@@ -1,5 +1,5 @@
-import { Theme, Face, Keep } from "../theme.slint";
-import { Words, Side } from "../parts/words.slint";
+import { Theme, Face, Keep } from "@booty/theme.slint";
+import { Words, Side } from "@booty/words.slint";
 
 export component Splash inherits Rectangle {
     // The game art of this moment, already cut to the shape of the B.
@@ -26,7 +26,7 @@ export component Splash inherits Rectangle {
         transform-scale-y: root.b-scale;
         Image {
             y: 53px;
-            source: @image-url("../../assets/b.png");
+            source: @image-url("@booty/../assets/b.png");
             colorize: Theme.splash-pink;
         }
         Image {
