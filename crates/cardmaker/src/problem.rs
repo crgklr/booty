@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// The words are plain enough to show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum Problem {
-    #[error("The SD card was taken out. Put it back in and start again.")]
+    #[error("The SD card was removed. Reconnect it and start again.")]
     CardGone,
     #[error("This is not the SD card you picked. Pick it again.")]
     CardChanged,
@@ -30,7 +30,7 @@ pub enum Problem {
     #[error("This is not a Booty SD card.")]
     NotBooty,
     /// The SD card is finished, but the computer has not opened it.
-    #[error("The SD card is ready. Take it out and put it back in to add games.")]
+    #[error("The SD card is ready. Remove it and reconnect it to add games.")]
     NotOpened,
     #[error("The file cannot be read ({0}).")]
     FileUnreadable(String),
