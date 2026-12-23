@@ -1,0 +1,67 @@
+# Writes, checks and ejects drives that are files on Mac and Windows, and runs all other tests of the SD card maker.
+name: companion
+
+on:
+  push:
+    branches: [cardmaker]
+    paths: [crates/cardmaker/**, .github/workflows/companion.yml, Cargo.lock]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST: 1.100.1
+  # The checksums and the unpacking are far too slow without.
+  CARGO_PROFILE_DEV_OPT_LEVEL: 1
+  BOOTY_DISKS: ${{ github.workspace }}/disks
+
+jobs:
+  mac:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST" && mkdir "$BOOTY_DISKS"
+      - name: Drives of our own
+        run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
+        env:
+          BOOTY_TEST_HOOK: ${{ github.workspace }}/crates/cardmaker/tests/drives/mac.sh
+      - name: Drives that need permission
+        if: ${{ !cancelled() }}
+        run: |
+          "$BOOTY_TEST_HOOK" allow
+          cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
+        env:
+          BOOTY_ASK: 1
+          BOOTY_TEST_HOOK: ${{ github.workspace }}/crates/cardmaker/tests/drives/mac.sh
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked -p booty-cardmaker --all-targets -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked -p booty-cardmaker
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install $env:RUST --profile minimal -c clippy; rustup default $env:RUST; mkdir $env:BOOTY_DISKS
+      - name: Drives of our own
+        run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
+        env:
+          BOOTY_TEST_HOOK: pwsh -NoProfile -File ${{ github.workspace }}\crates\cardmaker\tests\drives\windows.ps1
+      - name: What the permission prompt calls the helper
+        if: ${{ !cancelled() }}
+        run: if ((Get-Item target\debug\booty-sd-writer.exe).VersionInfo.FileDescription -ne 'Booty SD Card Writer') { exit 1 }
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked -p booty-cardmaker --all-targets -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked -p booty-cardmaker

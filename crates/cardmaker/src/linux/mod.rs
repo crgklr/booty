@@ -21,7 +21,7 @@ use std::{
     time::Duration,
 };
 use udisks::{Udisks, no_options};
-use zbus::zvariant::{OwnedFd, Value};
+use zbus::zvariant::{OwnedFd, OwnedObjectPath, Value};
 
 pub(crate) struct Linux {
     /// `/`, except in tests.
@@ -193,8 +193,7 @@ impl Computer for Linux {
         drop(disk);
         match end {
             Ok(()) => {
-                // It does so by itself as well, when the drive is closed.
-                let _ = udisks.call(&block, "Block", "Rescan", &(no_options(),));
+                self.show_sections(&udisks, &block, id);
                 Ok(())
             }
             Err(Failure::Other(problem)) => Err(problem),
@@ -225,6 +224,19 @@ impl Computer for Linux {
 }
 
 impl Linux {
+    /// The system looks for the new sections when the drive is closed, but only once, and in vain if another program is
+    /// looking at the drive just then. So it is asked until they are there.
+    fn show_sections(&self, udisks: &Udisks, block: &OwnedObjectPath, id: &DriveId) {
+        let name = id.path.file_name().and_then(OsStr::to_str).unwrap_or_default();
+        for _ in 0..20 {
+            let _ = udisks.call(block, "Block", "Rescan", &(no_options(),));
+            if self.look_at(name, &self.mounts()).is_none_or(|(found, _)| !found.drive.volumes.is_empty()) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
+    }
+
     fn unmount_all(&self, udisks: &Udisks, id: &DriveId) -> Result<(), Problem> {
         // A volume can be open in more than one place.
         for _ in 0..10 {

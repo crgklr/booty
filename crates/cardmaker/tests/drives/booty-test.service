@@ -1,0 +1,17 @@
+[Unit]
+After=udisks2.service polkit.service local-fs.target
+Wants=udisks2.service
+ConditionKernelCommandLine=booty.test=1
+
+[Service]
+Type=oneshot
+User=tester
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+Environment=BOOTY_TEST_HOOK=/test/linux.sh
+ExecStart=/bin/sh -c "for n in big other small locked; do /test/linux.sh detach $$n; done; /test/drives --ignored --nocapture; echo BOOTY TEST EXIT $$?"
+ExecStopPost=+/bin/systemctl poweroff --no-block
+
+[Install]
+WantedBy=multi-user.target

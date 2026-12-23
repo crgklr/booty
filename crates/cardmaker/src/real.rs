@@ -81,16 +81,27 @@ impl<C: Computer> Real<C> {
     /// The system needs a moment to see what is on the SD card now. Its count may have changed with that.
     fn open_new(&self, id: &DriveId) -> Result<Card, Problem> {
         let start = Instant::now();
+        let mut last_there = start;
         let same = |now: &DriveId| {
             (&now.path, now.size, &now.model, &now.serial) == (&id.path, id.size, &id.model, &id.serial)
         };
         loop {
-            let now = self.drives()?.into_iter().find(|drive| same(&drive.id)).ok_or(Problem::CardGone);
-            match now.and_then(|drive| self.open_games(&drive.id)) {
-                Ok(card) if card.games().is_dir() => return Ok(card),
-                _ if start.elapsed() > Duration::from_secs(30) => return Err(Problem::NotOpened),
-                _ => thread::sleep(Duration::from_millis(500)),
+            if let Some(drive) = self.drives()?.into_iter().find(|drive| same(&drive.id)) {
+                last_there = Instant::now();
+                if let Ok(card) = self.open_games(&drive.id)
+                    && card.games().is_dir()
+                {
+                    return Ok(card);
+                }
             }
+            // It may be away for a moment while the system looks at it.
+            if last_there.elapsed() > Duration::from_secs(5) {
+                return Err(Problem::CardGone);
+            }
+            if start.elapsed() > Duration::from_secs(30) {
+                return Err(Problem::NotOpened);
+            }
+            thread::sleep(Duration::from_millis(500));
         }
     }
 }

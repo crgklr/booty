@@ -16,7 +16,7 @@ use windows_sys::Win32::{
     Foundation::{ERROR_PIPE_CONNECTED, ERROR_PIPE_LISTENING, INVALID_HANDLE_VALUE, MAX_PATH, WAIT_OBJECT_0},
     Storage::FileSystem::{
         FILE_FLAG_FIRST_PIPE_INSTANCE, FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetVolumeInformationW,
-        GetVolumePathNamesForVolumeNameW, PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND,
+        GetVolumePathNamesForVolumeNameW, PIPE_ACCESS_DUPLEX,
     },
     System::{
         Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode},
@@ -160,29 +160,20 @@ impl Helper {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Way {
-    ToHelper,
-    FromHelper,
-}
-
 /// Our end of a pipe that nobody has opened the other end of yet.
 pub(super) struct Pipe(File);
 
 impl Pipe {
-    pub fn new(name: &str, way: Way) -> io::Result<Self> {
+    pub fn new(name: &str) -> io::Result<Self> {
         const ROOM: u32 = 1 << 20;
-        let access = match way {
-            Way::ToHelper => PIPE_ACCESS_OUTBOUND,
-            Way::FromHelper => PIPE_ACCESS_INBOUND,
-        };
         let name = wide(OsStr::new(name));
         // SAFETY: the name ends with a zero. The handle, once known to be good, is ours to close.
         unsafe {
             // Being the first with this name, and the only one, keeps another program from standing between.
             let pipe = CreateNamedPipeW(
                 name.as_ptr(),
-                access | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                // Used one way only, but a pipe that we just read from could not be told to wait, in `connect`.
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
                 PIPE_TYPE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
                 1,
                 ROOM,
