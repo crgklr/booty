@@ -1,15 +1,18 @@
-//! Stretches BOOTY, the card's shared section, to fill the card, and says whether it needs checking.
+//! BOOTY, the card's shared section: how it is made, whether it needs checking, and where the log goes on it.
 //!
-//! BOOTY is FAT32 with a file table made large enough for the biggest card from the start. Growing it moves no
+//! It is exFAT ([`exfat`]), and as large as it will ever be when it is made. The first SD cards have it as FAT32, with
+//! a file table made large enough for the biggest card, and the Pi stretches it to fill the card. That moves no
 //! data and rewrites no table: it changes a size in the partition table and the same size in the section's
 //! first sector. Every step is one 512-byte sector, written and synced before the next, and what is left to do
 //! is worked out from the card itself, never from a note of how far we got. So power can go between any two
 //! steps, the section is usable at every point, and running it again finishes the job.
-//!
-//! The companion app makes SD cards with these same rules, so there the Pi finds nothing left to do.
 
+pub mod exfat;
 #[cfg(target_os = "linux")]
 pub mod kernel;
+pub mod log;
+
+use exfat::ExFat;
 
 use std::{fmt, io};
 #[cfg(unix)]
@@ -29,7 +32,7 @@ const FAT32_LBA: u8 = 0x0c;
 /// "Not counted": every system then counts the free space itself.
 const FREE_UNKNOWN: u32 = u32::MAX;
 
-type Sector = [u8; SECTOR as usize];
+pub type Sector = [u8; SECTOR as usize];
 
 #[derive(Debug)]
 pub enum Error {
@@ -87,6 +90,8 @@ pub struct Report {
     pub start: u64,
     pub sectors: u64,
     pub grown: bool,
+    /// It is exFAT, and has a checker of its own.
+    pub exfat: bool,
     pub state: State,
 }
 
@@ -96,14 +101,13 @@ pub enum State {
     Clean,
     /// It was pulled out, or lost power, while a computer was writing.
     Dirty,
-    /// Not FAT32: damaged, or the owner formatted it as something else.
+    /// Neither exFAT nor FAT32: damaged, or the owner formatted it as something else.
     Other,
 }
 
-/// Stretches BOOTY to the end of the card if it is not there yet.
-pub fn grow(card: &mut impl Card, signature: u32) -> Result<Report, Error> {
-    let end = card.sectors()? / ALIGN * ALIGN;
-    let mut table = card.read(0)?;
+/// The card's table of sections, and BOOTY's start and length in it.
+pub fn sections(card: &mut impl Card, signature: u32) -> Result<(Sector, u64, u64), Error> {
+    let table = card.read(0)?;
     if table[510..] != [0x55, 0xaa] {
         return Err(Error::NotBooty("it has no partition table"));
     }
@@ -112,22 +116,47 @@ pub fn grow(card: &mut impl Card, signature: u32) -> Result<Report, Error> {
     }
     let entry = 446 + 16 * ENTRY;
     let start = u64::from(u32_at(&table, entry + 8));
-    let mut sectors = u64::from(u32_at(&table, entry + 12));
+    let sectors = u64::from(u32_at(&table, entry + 12));
     if start == 0 || sectors == 0 {
         return Err(Error::NotBooty("the shared section is missing"));
     }
+    Ok((table, start, sectors))
+}
+
+/// How long BOOTY can be if it starts at `start`, on a card of so many sectors.
+pub fn room(card: u64, start: u64) -> u64 {
+    // The table of sections has room for no larger number.
+    (card / ALIGN * ALIGN).saturating_sub(start).min(u64::from(u32::MAX) / ALIGN * ALIGN)
+}
+
+/// Writes BOOTY's length into the table of sections.
+pub fn set_length(table: &mut Sector, sectors: u64) {
+    put_u32(table, 446 + 16 * ENTRY + 12, sectors as u32);
+}
+
+/// Says how BOOTY is. If it is FAT32, stretches it to the end of the card if it is not there yet.
+pub fn grow(card: &mut impl Card, signature: u32) -> Result<Report, Error> {
+    let end = card.sectors()?;
+    let (mut table, start, mut sectors) = sections(card, signature)?;
+    let entry = 446 + 16 * ENTRY;
 
     let first = card.read(start)?;
     let Some(fat) = Fat32::read(&first) else {
-        return Ok(Report { start, sectors, grown: false, state: State::Other });
+        let exfat = ExFat::read(card, start)?;
+        let state = match &exfat {
+            Some(own) if own.dirty => State::Dirty,
+            Some(_) => State::Clean,
+            None => State::Other,
+        };
+        return Ok(Report { start, sectors, grown: false, exfat: exfat.is_some(), state });
     };
     let state = fat.state(card, start)?;
     let mut grown = false;
 
     // The partition first: a section shorter than its partition is normal, the reverse is damage.
-    let room = end.saturating_sub(start).min(fat.most_sectors());
+    let room = room(end, start).min(fat.most_sectors());
     if table[entry + 4] == FAT32_LBA && room > sectors {
-        put_u32(&mut table, entry + 12, room as u32);
+        set_length(&mut table, room);
         card.write(0, &table)?;
         sectors = room;
         grown = true;
@@ -158,7 +187,7 @@ pub fn grow(card: &mut impl Card, signature: u32) -> Result<Report, Error> {
         card.write(start, &first)?;
         grown = true;
     }
-    Ok(Report { start, sectors, grown, state })
+    Ok(Report { start, sectors, grown, exfat: false, state })
 }
 
 /// Marks BOOTY clean. Only for after a full check has passed: checkers do not all clear both marks.
@@ -166,6 +195,9 @@ pub fn mark_clean(card: &mut impl Card, signature: u32) -> Result<(), Error> {
     let report = grow(card, signature)?;
     if report.state != State::Dirty {
         return Ok(());
+    }
+    if let Some(exfat) = ExFat::read(card, report.start)? {
+        return Ok(exfat.mark_clean(card)?);
     }
     let mut first = card.read(report.start)?;
     let Some(fat) = Fat32::read(&first) else { return Ok(()) };

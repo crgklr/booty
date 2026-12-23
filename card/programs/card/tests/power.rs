@@ -1,4 +1,4 @@
-//! Growing with the power cut after every single write, judged by the standard checker.
+//! Growing FAT32 with the power cut after every single write, judged by the standard checker.
 //! Run through `./card.sh test`, which has the tools.
 
 use booty_card::{Card, Report, SECTOR, State, grow, mark_clean};
@@ -55,7 +55,7 @@ impl Scratch {
         for old in [&shared, &path] {
             let _ = fs::remove_file(old);
         }
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../image/make-shared.sh");
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/old-shared.sh");
         run(Command::new(script).arg(&shared).args([FIRST, CLUSTERS, START].map(|n| n.to_string())));
         let game = self.0.join("game");
         fs::write(&game, vec![7; 3_000_000]).unwrap();
@@ -140,7 +140,7 @@ fn a_cut_after_any_write_loses_nothing_and_the_next_start_finishes() {
         let table = open(&path).read(0).unwrap();
         let sectors = u64::from(u32::from_le_bytes(table[474..478].try_into().unwrap()));
         assert!(says(&path) <= sectors, "BOOTY is never longer than its partition");
-        scratch.check(&path, &Report { start: START, sectors, grown: false, state: State::Clean });
+        scratch.check(&path, &Report { start: START, sectors, grown: false, exfat: false, state: State::Clean });
 
         let done = grow(&mut open(&path), SIGNATURE).unwrap();
         assert_eq!((done.sectors, says(&path)), (whole, whole));
