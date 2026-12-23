@@ -278,8 +278,13 @@ fn sd_cards_on_this_system() {
         assert_eq!(end, Err(Problem::CardGone));
         println!("pulled out after {:.1?}", start.elapsed());
         let again = rig.attach("big");
-        // By then everything was written and checked.
-        assert!(stage == Opening || !again.is_booty(), "{again:?}");
+        // Finished or empty, never half. The end of checking can come before the pull does, but not the end of writing.
+        println!("it is {}", if again.is_booty() { "finished" } else { "empty" });
+        if again.is_booty() {
+            assert_ne!(stage, Writing);
+            let card = rig.maker.card(&again).unwrap();
+            assert!(card.games().is_dir() && card.version() == Some("0.1.0".into()));
+        }
         let card = rig.make(&again, &image, |_, _| {}).unwrap();
         next = rig.wait("the new one", |d| d.id == *card.drive());
     }
