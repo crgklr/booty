@@ -12,9 +12,12 @@ use windows_sys::Win32::{
     Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE},
     System::Ioctl::{
         IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, IOCTL_STORAGE_CHECK_VERIFY2,
-        IOCTL_STORAGE_QUERY_PROPERTY, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+        IOCTL_STORAGE_QUERY_PROPERTY,
     },
 };
+
+/// Missing from `windows-sys`.
+const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x56_0000;
 
 /// Numbers Windows has for what a drive hangs on.
 #[cfg(not(feature = "virtual-disks"))]

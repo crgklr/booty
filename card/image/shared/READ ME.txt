@@ -1,5 +1,5 @@
 Put your game files in the Games folder.
-Then eject the card, put it back in the Raspberry Pi and turn it on.
+Then eject the SD card, put it back in the Raspberry Pi and turn it on.
 
 Games   Your game files. Folders inside it are fine.
 Art     Pictures and clips. Booty works without them.

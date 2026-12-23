@@ -1,4 +1,4 @@
-# Read by the Raspberry Pi before anything else starts. One card for the Pi 3, 4 and 5.
+# Read by the Raspberry Pi before anything else starts. One SD card for the Pi 3, 4 and 5.
 arm_64bit=1
 kernel=kernel8.img
 auto_initramfs=1

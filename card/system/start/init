@@ -14,7 +14,7 @@ for word in $(cat /proc/cmdline); do
 done
 
 give_up() {
-  echo "Booty's card cannot be read: $1. Write the card again, or try another card." >/dev/tty1
+  echo "Booty's SD card cannot be read: $1. Write the SD card again, or try another SD card." >/dev/tty1
   sleep 60
   reboot -f
 }

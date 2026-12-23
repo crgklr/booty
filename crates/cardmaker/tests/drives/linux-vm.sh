@@ -1,0 +1,42 @@
+#!/bin/sh
+# Runs tests/drives.rs in a computer of its own (QEMU) that sees none of this one's disks: only files in target/vm.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+cd "$here/../../../.."
+mkdir -p target/vm/test
+
+program=$(BOOTY_CPUS=2 BOOTY_JOBS=2 BOOTY_MEMORY=2g ./dev.sh env CARGO_TARGET_DIR=/app/target/drives CARGO_PROFILE_DEV_OPT_LEVEL=1 \
+  cargo test -p booty-cardmaker --test drives --no-run --message-format=json |
+  sed -n 's|.*"executable":"/app/\([^"]*/drives-[^"]*\)".*|\1|p')
+cp "$program" target/vm/test/drives
+cp "$here/linux.sh" target/vm/test/
+cd target/vm
+
+if [ ! -f system.img ] || [ "$here/Containerfile" -nt system.img ] || [ "$here/booty-test.service" -nt system.img ]; then
+  podman build -q -t booty-cardmaker-vm "$here"
+  podman run --rm booty-cardmaker-vm sh -c 'cat /boot/vmlinuz-*' >kernel
+  podman run --rm booty-cardmaker-vm sh -c 'cat /boot/initrd.img-*' >initrd
+  box=$(podman create booty-cardmaker-vm)
+  podman export "$box" >system.tar
+  podman rm "$box" >/dev/null
+  truncate -s 0 system.img && truncate -s 3G system.img
+  mkfs.ext4 -q -F -d system.tar system.img
+  truncate -s 0 system.tar
+fi
+truncate -s 0 test.img big.img other.img small.img inside.img
+truncate -s 200M test.img
+mkfs.ext4 -q -F -d test test.img
+truncate -s 14000M big.img other.img
+truncate -s 64M small.img inside.img
+
+file() { echo "id=$1,file=$1.img,format=raw,cache=unsafe,discard=unmap"; }
+set -- -device qemu-xhci,id=usb
+for name in big other small; do
+  set -- "$@" -drive "if=none,$(file $name)" -device "usb-storage,bus=usb.0,drive=$name,serial=$name,removable=on"
+done
+timeout 1500 nice qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 1536 -nographic -no-reboot -nic none \
+  -kernel kernel -initrd initrd -append "root=/dev/vda rw console=ttyS0 quiet booty.test=1" \
+  -drive "if=virtio,$(file system)" -drive "if=virtio,$(file test)" \
+  -device ahci,id=sata -drive "if=none,$(file inside)" -device ide-hd,bus=sata.0,drive=inside \
+  "$@" </dev/null | tee log
+grep -q 'BOOTY TEST EXIT 0' log
