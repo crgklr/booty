@@ -189,7 +189,14 @@ fn sd_cards_on_this_system() {
 
     say("a large one is full size at once, and a file far beyond the image's own end is kept");
     let large = rig.attach("large");
-    let card = rig.make(&large, &rig.image(image::BOOTY, true), |_, _| {}).unwrap();
+    let (start, mut stage) = (Instant::now(), None);
+    let made = rig.make(&large, &rig.image(image::BOOTY, true), move |now, _| {
+        if stage.replace(now.stage) != Some(now.stage) {
+            println!("{:?} after {:.1?}", now.stage, start.elapsed());
+        }
+    });
+    println!("{made:?} after {:.1?}, there is {:#?}", start.elapsed(), rig.maker.drives());
+    let card = made.unwrap();
     assert_full(&card, image::GAMES);
     fs::write(card.games().join("far.bin"), noise(40 * MIB)).unwrap();
     rig.maker.eject(card.drive()).unwrap();

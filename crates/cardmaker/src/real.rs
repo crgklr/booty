@@ -84,12 +84,13 @@ impl<C: Computer> Real<C> {
         };
         loop {
             if let Some(drive) = self.drives()?.into_iter().find(|drive| same(&drive.id)) {
-                last_there = Instant::now();
                 if let Ok(card) = self.open_games(&drive.id)
                     && card.games().is_dir()
                 {
                     return Ok(card);
                 }
+                // Opening it can take the system long, and that does not mean it was removed.
+                last_there = Instant::now();
             }
             // It may be away for a moment while the system looks at it.
             if last_there.elapsed() > Duration::from_secs(5) {

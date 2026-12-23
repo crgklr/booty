@@ -29,6 +29,19 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST" && mkdir "$BOOTY_DISKS"
+      - name: What the system makes of different sizes
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          mkdir "$BOOTY_LOOK"
+          brew install -q dosfstools && export PATH="$(brew --prefix dosfstools)/sbin:$PATH"
+          sh card/image/make-shared.sh "$BOOTY_LOOK/shared" $(((13312 - 1284) * 2048)) 16777214 $((1284 * 2048)) &&
+            head -c 146800640 "$BOOTY_LOOK/shared" >"$BOOTY_LOOK/shared.start" && export BOOTY_SHARED="$BOOTY_LOOK/shared.start"
+          cargo test --locked -p booty-cardmaker --test look -- --ignored --nocapture
+          crates/cardmaker/tests/drives/mac-look.sh
+          rm -r "$BOOTY_LOOK"
+        env:
+          BOOTY_LOOK: ${{ github.workspace }}/look
       - name: Drives of our own
         run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
         env:
