@@ -1,13 +1,13 @@
-# The card
+# The SD card
 
-One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is Booty. Cards of 16 GB and up.
+One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is Booty. SD cards of 16 GB and up.
 
 ```
 ./card.sh image                # with the real programs from this checkout
 ./card.sh image --stand-ins    # with small stand-ins, before the real ones are ready
-./card.sh update 1.2.0         # a .booty file that updates a card already in use
+./card.sh update 1.2.0         # a .booty file that updates an SD card already in use
 ./card.sh update --test        # Test.booty, the development build, for a test on the Pi
-./card.sh art                  # build/Art, the pictures and clips to copy onto a card
+./card.sh art                  # build/Art, the pictures and clips to copy onto an SD card
 ./card.sh test                 # or: test programs | image | grow | repair | boot | cuts | update
 ```
 
@@ -22,19 +22,19 @@ It needs podman (and Python 3 for `art`), about 10 GB of disk and no root. Every
 ignores. The build runs in a container that sees this checkout and none of the computer's disks, and only ever writes
 to files.
 
-**Keep `card/keys/booty-update.key` safe.** The first build makes it. Only it can sign updates for cards written
+**Keep `card/keys/booty-update.key` safe.** The first build makes it. Only it can sign updates for SD cards written
 from that image, and it is not in git. To keep it elsewhere, set `BOOTY_UPDATE_KEY`.
 
-## Writing a card
+## Writing an SD card
 
-1. Put a card of 16 GB or more in the computer and open Raspberry Pi Imager.
+1. Put an SD card of 16 GB or more in the computer and open Raspberry Pi Imager.
 2. Choose any Pi, then under the operating system **Use custom**, then `build/booty-<version>.img.xz`.
-3. Choose the card, **checking its size**, and write. If it asks about settings to apply, say no: Booty ignores them.
-4. Take the card out and put it back in. Copy games into `Games` on the BOOTY GAMES drive, eject, and move it to the Pi.
+3. Choose the SD card, **checking its size**, and write. If it asks about settings to apply, say no: Booty ignores them.
+4. Take the SD card out and put it back in. Copy games into `Games` on the BOOTY GAMES drive, eject, and move it to the Pi.
 
 ## Pictures and clips
 
-Booty works without them, and they are not ours to pass on, so the image never has them. For a card of your own:
+Booty works without them, and they are not ours to pass on, so the image never has them. For an SD card of your own:
 
 1. `./card.sh art` copies the files the catalog names from `~/Code/booty-next/media` (or a folder given after `art`) into
    `card/build/Art`, laid out as Booty looks for them: 1,851 files, 1.8 GB. It only reads the media folder, and checks each
@@ -42,22 +42,22 @@ Booty works without them, and they are not ours to pass on, so the image never h
 2. Open `card/build/Art`, and copy the three folders inside it into `Art` on the BOOTY GAMES drive: `igdb`, `posters` and
    `screenscraper`. Eject.
 
-Writing erases the whole card, favorites included. No script here writes to a card.
+Writing erases the whole SD card, favorites included. No script here writes to an SD card.
 
 ## What a person sees
 
 | | |
 |---|---|
 | Windows 10 (1703) and later, 11 | Two drives: **BOOTY GAMES**, and **PI-SYSTEM** which starts the Pi. No "format this disk?" question |
-| Older Windows | PI-SYSTEM only: it shows just the first section of a removable card |
+| Older Windows | PI-SYSTEM only: it shows just the first section of a removable SD card |
 | Mac | Both, on the desktop and in the Finder's sidebar |
 | Linux | Both |
 
 BOOTY GAMES holds `Games`, `Art` and `READ ME.txt`. PI-SYSTEM holds the Pi's files and one named
-`GAMES GO IN THE OTHER DRIVE.txt`. Games can be added straight after writing the card, before the Pi has ever
-started: BOOTY is already 12 GB then, and fills the card at the first start.
+`GAMES GO IN THE OTHER DRIVE.txt`. Games can be added straight after writing the SD card, before the Pi has ever
+started: BOOTY is already 12 GB then, and fills the SD card at the first start.
 
-Files on the card a person may make or edit:
+Files on the SD card a person may make or edit:
 
 | Where | What | Does |
 |---|---|---|
@@ -68,7 +68,7 @@ Files on the card a person may make or edit:
 | PI-SYSTEM | `screen.txt` | One `dtoverlay=` line for a small screen on the pins. Part of `config.txt` |
 | PI-SYSTEM | `ssh-keys.txt` | Public keys, one a line. Turns on login as `root` at 192.168.1.250. Without it nothing listens |
 
-## How the card is laid out
+## How the SD card is laid out
 
 | Section | Type | Size | In the partition table |
 |---|---|---|---|
@@ -80,12 +80,12 @@ Files on the card a person may make or edit:
 `layout.env` holds the numbers. They are passed to the kernel on its command line, and `system/start/init` names the
 two hidden sections (`booty-card name`) before anything else runs.
 
-**Why two are hidden.** Windows gives Linux sections drive letters on removable cards and asks to format them
+**Why two are hidden.** Windows gives Linux sections drive letters on removable SD cards and asks to format them
 ([one report](https://forums.raspberrypi.com/viewtopic.php?t=13138&start=25)). Saying yes would destroy Booty. A section
 that is not in the table cannot be asked about.
 
-**Why PI-SYSTEM comes first.** The Pi 3 reads its first program from the card with code fixed in the chip, which needs
-an old-style partition table and a FAT section. First is where every Raspberry Pi OS card has it. Putting BOOTY first
+**Why PI-SYSTEM comes first.** The Pi 3 reads its first program from the SD card with code fixed in the chip, which needs
+an old-style partition table and a FAT section. First is where every Raspberry Pi OS SD card has it. Putting BOOTY first
 would only help Windows from before 2017.
 
 **Why FAT32 and not exFAT.** Both open on all three systems, both are in the Pi's kernel, and exFAT's license is no
@@ -96,8 +96,8 @@ size, and Booty's is already formatted. If someone reformats BOOTY as exFAT it s
 
 **How it grows.** BOOTY's file table is made for 512 GB from the start, so growing moves nothing and formats nothing.
 It changes the size in the partition table, then in BOOTY's spare first sector, then in its first sector, each a single
-sector synced before the next. There is no "already done" note: every start compares the card with the sizes, so a cut
-at any point is finished next time, and a card copied to a bigger one grows too. An oversized file table is allowed:
+sector synced before the next. There is no "already done" note: every start compares the SD card with the sizes, so a cut
+at any point is finished next time, and an SD card copied to a bigger one grows too. An oversized file table is allowed:
 [Windows](https://github.com/microsoft/Windows-driver-samples/blob/main/filesys/fastfat/allocsup.c) and
 [macOS](https://github.com/apple-oss-distributions/msdosfs) both count clusters from the size and only object when the
 table is too *small*. It costs 128 MiB of zeros in the image. A single sector is assumed to be written whole or not at
@@ -115,7 +115,7 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 |---|---|
 | `games` | `ok`, `damaged` (opens, some files may be bad), `unreadable` |
 | `data` | `ok`, `temporary` (nothing is remembered after the power goes) |
-| `start` | How many times this card has started. Use it where a date would be wanted |
+| `start` | How many times this SD card has started. Use it where a date would be wanted |
 | `logs` | `true` if logs were just copied to the Logs folder |
 
 - The programs run as `booty-cabinet` and `booty-door`. Each can change only its own files in `/data`. The service has
@@ -137,7 +137,7 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
   keeps it first.
 
 Two things make the start look and be shorter. `first-picture` puts the big B on the screen as soon as the screen's driver
-is up, and it stays until the door draws the same. `booty-warm.service` loads the graphics driver once while the card's
+is up, and it stays until the door draws the same. `booty-warm.service` loads the graphics driver once while the SD card's
 sections are being checked, so that most of what the door needs is in memory by the time it starts.
 
 ## Updates
@@ -149,7 +149,7 @@ not tried again. The Booty in the read-only system is never replaced, so there i
 that stops or falls silent while no screen is connected does not count against an update, and that start is not one
 of the three. Before it starts the Pi again to go back, it waits for a game that is on its way to the cabinet.
 
-An update replaces Booty, not the system under it. A new system means writing the card again, which erases BOOTY and
+An update replaces Booty, not the system under it. A new system means writing the SD card again, which erases BOOTY and
 `/data`, so favorites would be lost: copy the games off first.
 
 ## Trying the door on the Pi
@@ -165,7 +165,7 @@ This is how to do what `crates/door/PI-TEST.md` asks for without a login.
 2. For the settings that start with `BOOTY_DEV_`, also copy `build/Test.booty` there (`./card.sh update --test` makes it,
    signed with the same key). It is the door's development build, and plays the games in the top of the `Games` folder.
    `BOOTY_DEV_LIBRARY=big` pretends that every game is there.
-3. Put the card in the Pi, turn it on, do the test, and use Shut Down. Or wait a minute and pull the plug.
+3. Put the SD card in the Pi, turn it on, do the test, and use Shut Down. Or wait a minute and pull the plug.
 4. Turn the Pi on once more, wait for Home, and turn it off. The logs are copied at the start.
 5. In the computer, `Logs` has one text file for each start. During a test it holds the frame counter each second, and
    about every ten seconds the temperature, `get_throttled`, and what the door and its threads cost in percent of one
@@ -222,16 +222,16 @@ QEMU runs the real kernel, start code, system and services. It does not run the 
 watchdog fires the moment it is armed, and its timing means nothing. It has no screen, so one test puts a pretended
 "connected" where the kernel would say it.
 
-QEMU's card slot sometimes loses a write to BOOTY when busy, and twice the kernel's card driver broke down there, once
-while an update was being tried, and nothing could be read from the card any more. The same writes through a USB card
+QEMU's SD card slot sometimes loses a write to BOOTY when busy, and twice the kernel's SD card driver broke down there, once
+while an update was being tried, and nothing could be read from the SD card any more. The same writes through a USB SD card
 reader have not failed, so the tests that write the most, updates and the `Logs` folder, go that way. We take it for
-QEMU's fault, because every Raspberry Pi OS card is written this way by this driver, but only a real Pi 3 can settle it.
+QEMU's fault, because every Raspberry Pi OS SD card is written this way by this driver, but only a real Pi 3 can settle it.
 
 On the real Pi, in this order:
 
 1. It starts, and nothing shows before the splash. Time from power to splash, with a stopwatch.
 2. Picture at 1280x800, touch, and clips playing through the hardware decoder.
-3. BOOTY fills a real card, and opens on Windows and a Mac before and after. Eject it, and also pull it out.
+3. BOOTY fills a real SD card, and opens on Windows and a Mac before and after. Eject it, and also pull it out.
 4. Twenty power cuts, some in the first ten seconds. The `Logs` folder works, ten starts in a row, and BOOTY is still
    sound on a computer afterwards.
 5. The NetDIMM answers at its own 192.168.1 address over the real cable.
@@ -240,4 +240,4 @@ On the real Pi, in this order:
 8. Everything in `crates/door/PI-TEST.md`, as above. For the door's 60 seconds: time ten
    cold starts from `Starting booty-door` in the log to the splash. If the slowest is over 30 seconds, raise
    `WatchdogSec` in `booty-door.service`, and the 100 seconds in `app-check` with it.
-9. The same card in a Pi 4 and a Pi 5, if there is one.
+9. The same SD card in a Pi 4 and a Pi 5, if there is one.
