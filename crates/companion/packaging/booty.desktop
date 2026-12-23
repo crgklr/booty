@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Booty
+Comment=Make a Booty SD card and put games on it
+Exec=booty-companion
+Icon=booty
+Categories=Utility;
+Terminal=false
