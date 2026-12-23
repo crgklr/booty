@@ -12,5 +12,5 @@ pub use api::{
     CardProblem, Dropped, GameArt, Limit, LoginProblem, OpenProblem, Outfit, Refused, Shelf, Site, Space, Stopped,
     size,
 };
-pub use booty_library::{GameKey, ScanStep, System};
+pub use booty_library::{Game, GameKey, ScanStep, System};
 pub use login::Login;
