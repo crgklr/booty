@@ -4,8 +4,9 @@
 boot_files
 new_card
 remote_login
-head -c 2000000 /dev/urandom >$work/game.bin
-shared mcopy $card $work/game.bin "::Games/A game.bin"
+game="Pokémon and other long names, as some games have them - Ünder the Sea (USA, Rev A).bin"
+head -c 2000000 /dev/urandom >"$games/Games/$game"
+fill_games $card
 log=$work/boot1.log
 pi_on $log
 if until_says $log 'stand-in door ready' 900; then ok "the first start reaches the door"; else fail "no door"; tail -40 $log; pi_off; finish; fi
@@ -13,7 +14,7 @@ until_says $log 'Server listening' 300 && ok "ssh-keys.txt opens remote login" |
 
 grep -a -o 'CHECK [Fa].*' $log | sort -u | sed 's/^/        /'
 grep -aq 'CHECK FAILED' $log && fail "the stand-ins could not do something, or could do too much" || ok "$(grep -ac 'CHECK ok' $log) permission checks"
-[ "$(pi 'sha256sum "/games/Games/A game.bin"' | cut -d' ' -f1)" = "$(sha256sum $work/game.bin | cut -d' ' -f1)" ] && ok "the Pi's kernel reads a game copied on a computer" || fail "game differs"
+[ "$(pi "sha256sum '/games/Games/$game'" | cut -d' ' -f1)" = "$(sha256sum "$games/Games/$game" | cut -d' ' -f1)" ] && ok "the Pi's kernel reads a game copied on a computer" || fail "game differs"
 pi 'cat /run/booty/card.json; findmnt -no SOURCE,FSTYPE,OPTIONS / /data /games; for m in / /data /games; do findmnt -no TARGET,SOURCE,FSTYPE,OPTIONS $m; done; df -h /data /games; busybox ip addr | grep "inet\|state"; busybox ip route; busybox netstat -lntu; free -m; grep mmc /proc/partitions' | sed 's/^/        /'
 [ "$(pi "grep -cE '^ *[0-9]+ (drm|input|video4linux|media|dma_heap|i2c|alsa)\$' /proc/devices")" = 7 ] && ok "every kind of device the door may use is known" || fail "some kinds of device are unknown: $(pi 'cat /proc/devices')"
 pi 'systemctl --failed --no-legend' >/tmp/failed
@@ -56,13 +57,15 @@ take_data
 check "after Shut Down /data needs only its journal replayed" sh -c "e2fsck -p $work/data.ext4; [ \$? -le 1 ]"
 [ "$(data_file /owner.db)" = stand-in ] && ok "the door's file is on the card" || fail "owner.db"
 [ -n "$(data_file /system/logs/start-000001.txt)" ] && ok "a copy of the log is on the card" || fail "no log kept"
-[ "$(number_at $card 474)" = $((67108864 - SHARED_START_MIB * 2048)) ] && ok "BOOTY fills the card" || fail "BOOTY did not grow"
+only_log_changed $card && ok "nothing on BOOTY changed but the log" || fail "the Pi changed BOOTY"
+split_shared $card $work/shared.part
+check "it is sound" fsck.exfat -n $work/shared.part
+grep -aq '^======== start-000001.txt' $work/shared.part && grep -aq 'Turn the Pi off, as the door asked' $work/shared.part && ok "its log has the first start, up to Shut Down" || fail "Booty log.txt"
+rm $work/shared.part
 
-# The second start is from a USB card reader, and with a Logs folder, which makes the Pi write to BOOTY. The two go
-# together here because QEMU's card slot now and then loses such a write when it is busy. See README.md.
-shared mmd $card ::Logs
-printf 'BOOTY_FPS=1\r\nBOOTY_DEV_SCREEN=page:114\r\nLD_PRELOAD=/games/x.so\r\nBOOTY_DATA=/games\r\nBOOTY_VIDEO=a b\r\n' >$work/Test.txt
-shared mcopy $card $work/Test.txt ::
+# The second start is a test, and from a USB card reader.
+printf 'BOOTY_FPS=1\r\nBOOTY_DEV_SCREEN=page:114\r\nLD_PRELOAD=/games/x.so\r\nBOOTY_DATA=/games\r\nBOOTY_VIDEO=a b\r\n' >$games/Test.txt
+fill_games $card
 log=$work/boot2.log
 socket=usb pi_on $log
 until_says $log 'stand-in door ready' 900 && ok "the second start reaches the door" || fail "second start"
@@ -72,7 +75,4 @@ until_says $log 'test-measure.*% of one core' 200 && ok "a test is measured" || 
 grep -a 'test-measure' $log | cut -c1-180 | sed 's/^/        /'
 grep -a -o '{"games.*}' $log | head -1 | sed 's/^/        /'
 pi_off
-shared mdir $card ::Logs 2>/dev/null | grep -q '000001' && ok "the first start's log is in the Logs folder" || fail "Logs folder is empty"
-split_shared $card $work/shared.fat
-fsck.vfat -n $work/shared.fat | sed 's/^/        /'
 finish

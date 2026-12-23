@@ -19,10 +19,10 @@ dd if=$image of=$work/data.ext4 bs=1M skip=$DATA_START_MIB count=$DATA_MIB conv=
 check "/data is sound" e2fsck -fn $work/data.ext4
 
 split_shared $image $work/shared.fat
-check "BOOTY is sound" fsck.vfat -n $work/shared.fat
+check "BOOTY is sound" fsck.exfat -n $work/shared.fat
 [ "$(blkid -p -o value -s LABEL $work/shared.fat)" = "BOOTY GAMES" ] && ok "it is named BOOTY GAMES" || fail "the games drive has another name"
 blkid -p $work/boot.fat $work/shared.fat $work/data.ext4 | sed 's/^/        /'
-mdir -a -i $work/shared.fat :: | sed 's/^/        /'
+$shared_tool grow $image | sort | tr '\n' ' ' | grep -q '^exfat=true grown=false .*state=clean' && ok "the Pi finds nothing to do" || fail "the Pi would change it"
 
 rm -rf /tmp/tree
 check "the system opens" unsquashfs -q -n -no-xattrs -d /tmp/tree -o $((SYSTEM_START_MIB * 1048576)) $image

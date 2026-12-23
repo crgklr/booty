@@ -1,6 +1,6 @@
 # The SD card
 
-One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is Booty. SD cards of 16 GB and up.
+One image, written once with the companion app, and the Pi is Booty. SD cards of 16 GB and up.
 
 ```
 ./card.sh image                # with the real programs from this checkout
@@ -8,14 +8,14 @@ One image, written once with Raspberry Pi Imager ("Use custom"), and the Pi is B
 ./card.sh update 1.2.0         # a .booty file that updates an SD card already in use
 ./card.sh update --test        # Test.booty, the development build, for a test on the Pi
 ./card.sh art                  # build/Art, the pictures and clips to copy onto an SD card
-./card.sh test                 # or: test programs | image | grow | repair | boot | cuts | update
+./card.sh test                 # or: test programs | image | grow | repair | boot | old | cuts | update
 ```
 
 Every test, from a clean checkout, takes 55 to 60 minutes, most of it waiting for a slow pretended Pi:
 
     ./card.sh image --stand-ins && ./card.sh test
 
-The tests that start the Pi (boot, cuts, update) need the image with stand-ins, because they listen for what those say.
+The tests that start the Pi (boot, old, cuts, update) need the image with stand-ins, because they listen for what those say.
 If only the compressed image is left, the tests unpack it.
 
 It needs podman (and Python 3 for `art`), about 10 GB of disk and no root. Everything lands in `card/build`, which git
@@ -26,6 +26,9 @@ to files.
 from that image, and it is not in git. To keep it elsewhere, set `BOOTY_UPDATE_KEY`.
 
 ## Writing an SD card
+
+Use the companion app. It makes BOOTY GAMES as large as the SD card. Any other program that writes images works too, but
+leaves BOOTY GAMES at 12 GB, whatever the size of the SD card, and nothing makes it larger afterward:
 
 1. Put an SD card of 16 GB or more in the computer and open Raspberry Pi Imager.
 2. Choose any Pi, then under the operating system **Use custom**, then `build/booty-<version>.img.xz`.
@@ -55,8 +58,7 @@ Writing erases the whole SD card, favorites included. No script here writes to a
 
 BOOTY GAMES holds `Games`, `Art` and `READ ME.txt`. PI-SYSTEM holds the Pi's files and one named
 `GAMES GO IN THE OTHER DRIVE.txt`. Games can be added straight after writing the SD card, before the Pi has ever
-started: BOOTY is already 12 GB then, and fills the SD card at the first start. One made
-by the companion app is full size at once, by the same code, and the Pi finds nothing to do.
+started.
 
 Files on the SD card a person may make or edit:
 
@@ -65,7 +67,7 @@ Files on the SD card a person may make or edit:
 | BOOTY GAMES | `Something.booty` | Updates Booty at the next start |
 | BOOTY GAMES | `Test.txt` | Makes each start a test while it is there: see below |
 | BOOTY GAMES | `Test.booty` | Runs instead of Booty while it is there: see below |
-| BOOTY GAMES | a folder named `Logs` | Is filled with the logs of the last ten starts, at each start while it exists |
+| BOOTY GAMES | `Logs/Booty log.txt` | Read it: the logs of the last ten starts, the newest first. Not to be edited |
 | PI-SYSTEM | `screen.txt` | One `dtoverlay=` line for a small screen on the pins. Part of `config.txt` |
 | PI-SYSTEM | `ssh-keys.txt` | Public keys, one a line. Turns on login as `root` at 192.168.1.250. Without it nothing listens |
 
@@ -76,7 +78,7 @@ Files on the SD card a person may make or edit:
 | PI-SYSTEM | FAT32 | 128 MiB | 1 |
 | system | squashfs, read-only | up to 640 MiB | no |
 | `/data` | ext4 | 512 MiB | no |
-| BOOTY GAMES, `/games` | FAT32 | the rest, up to 512 GB | 2 |
+| BOOTY GAMES, `/games` | exFAT | the rest, up to 2 TB | 2 |
 
 `layout.env` holds the numbers. They are passed to the kernel on its command line, and `system/start/init` names the
 two hidden sections (`booty-card name`) before anything else runs.
@@ -89,23 +91,30 @@ that is not in the table cannot be asked about.
 an old-style partition table and a FAT section. First is where every Raspberry Pi OS SD card has it. Putting BOOTY first
 would only help Windows from before 2017.
 
-**Why FAT32 and not exFAT.** Both open on all three systems, both are in the Pi's kernel, and exFAT's license is no
-longer an obstacle (Microsoft published it and Linux has had it since 5.4). FAT32 wins on power cuts: it keeps two
-copies of its file table where exFAT keeps one, and it can grow by changing one number. Its limit is 4 GB a file; the
-largest game is 512 MB. Windows will not *format* FAT32 above 32 GB in its own window, but reads and writes it at any
-size, and Booty's is already formatted. If someone reformats BOOTY as exFAT it still opens, without repairs.
+**Why exFAT and not FAT32.** The first SD cards had FAT32, and Macs could not open them. macOS 15 reads the whole file
+table before it opens a drive, and gives up after 20 seconds. On FAT32 the table for 512 GB is 64 MB, and even the one for
+64 GB was too much for an Intel Mac. exFAT has no such table to read, only a map of what is free. That map is one bit for
+each cluster, so clusters get larger with the SD card and the map stays under 128 KB: clusters are 128 KB up to 128 GB,
+256 KB at 256 GB, 512 KB at 512 GB, and so on. All three systems open exFAT, and it is in the Pi's kernel.
 
-**How it grows.** BOOTY's file table is made for 512 GB from the start, so growing moves nothing and formats nothing.
-It changes the size in the partition table, then in BOOTY's spare first sector, then in its first sector, each a single
-sector synced before the next. There is no "already done" note: every start compares the SD card with the sizes, so a cut
-at any point is finished next time, and an SD card copied to a bigger one grows too. An oversized file table is allowed:
-[Windows](https://github.com/microsoft/Windows-driver-samples/blob/main/filesys/fastfat/allocsup.c) and
-[macOS](https://github.com/apple-oss-distributions/msdosfs) both count clusters from the size and only object when the
-table is too *small*. It costs 128 MiB of zeros in the image. A single sector is assumed to be written whole or not at
-all, as every file system does.
+**How it is made.** `booty-card make` lays out BOOTY GAMES and what is on it, for the image. The companion app uses the
+same code to lay out the same files again at the size of the SD card. Nothing grows later: exFAT has a map and checksums
+that would have to change together, and a power cut in the middle must not cost anyone their games.
 
-**When BOOTY is checked.** Booty never writes to it, so only a computer can leave it untidy, and then it is marked.
-A marked one is checked and repaired before it is opened. An unmarked one is opened at once.
+**What the Pi writes to it: the text of the log, and nothing else.** `Logs/Booty log.txt` is in the image at its full
+size of 8 MB, on blocks of the SD card that hold nothing else. The Pi opens BOOTY GAMES for reading only. To write the log
+it looks up where that file's bytes are, and replaces them there. No name, size, date, map or table ever changes. So a
+power cut can spoil a line of the log, and not a game or the start. The first line of the file is never written again. If
+it is not what it should be, or the drive is marked as pulled out too early, nothing is written.
+
+**The first SD cards, with FAT32,** go on working as they did: BOOTY GAMES grows to fill the SD card at the first start, a
+marked one is repaired, and a folder named `Logs` is filled at each start. Growing changes the size in the partition
+table, then in BOOTY's spare first sector, then in its first sector, each a single sector synced before the next. Every
+start compares the SD card with the sizes, so a cut at any point is finished next time.
+
+**When BOOTY is checked.** Only a computer can leave it untidy, and then it is marked. A marked one is checked and repaired
+before it is opened, with `fsck.exfat` or `fsck.vfat`. The mark goes last, so a repair that is cut short is done again. An
+unmarked one is opened at once.
 
 ## What runs
 
@@ -117,7 +126,7 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 | `games` | `ok`, `damaged` (opens, some files may be bad), `unreadable` |
 | `data` | `ok`, `temporary` (nothing is remembered after the power goes) |
 | `start` | How many times this SD card has started. Use it where a date would be wanted |
-| `logs` | `true` if logs were just copied to the Logs folder |
+| `logs` | `true` if logs were just copied to the Logs folder of a FAT32 SD card |
 
 - The programs run as `booty-cabinet` and `booty-door`. Each can change only its own files in `/data`. The service has
   the 192.168.1.x network, may ping without being root, and has no screen; the door has the screen, touch and decoder and no network.
@@ -133,8 +142,8 @@ wrong in the first two, the others still start. `/run/booty/card.json` says how 
 - **Brightness:** only `booty-door` is in the group that may use `/dev/i2c-*`.
 - The wired port is 192.168.1.250/24. The NetDIMM keeps the address it has: Booty looks for it at every other 192.168.1 address, and older netboot setups use 192.168.1.1. The cable is the only connection, so it cannot clash with a home network. The range is written in `10-cabinet.network` and again
   in `booty-cabinetd.service`; change both. There is no gateway, DNS, Wi-Fi or Bluetooth.
-- Logs are in memory. The last 256 KiB of each of the last ten starts is kept in `/data/system/logs`, written after 45
-  seconds and then every five minutes, so what happens in the last minutes before a cut can be missing. Shut Down
+- Logs are in memory. The last 256 KiB of each of the last ten starts is kept in `/data/system/logs` and in `Booty log.txt` on
+  BOOTY GAMES, written after 45 seconds and then every five minutes, so what happens in the last minutes before a cut can be missing. Shut Down
   keeps it first.
 
 Two things make the start look and be shorter. `first-picture` puts the big B on the screen as soon as the screen's driver
@@ -157,7 +166,7 @@ An update replaces Booty, not the system under it. A new system means writing th
 
 This is how to do what `crates/door/PI-TEST.md` asks for without a login.
 
-1. On the BOOTY GAMES drive, make a folder named `Logs`, and a text file named `Test.txt` with one setting a line:
+1. On the BOOTY GAMES drive, make a text file named `Test.txt` with one setting a line:
 
        BOOTY_FPS=1
        BOOTY_VIDEO=pixels
@@ -167,21 +176,22 @@ This is how to do what `crates/door/PI-TEST.md` asks for without a login.
    signed with the same key). It is the door's development build, and plays the games in the top of the `Games` folder.
    `BOOTY_DEV_LIBRARY=big` pretends that every game is there.
 3. Put the SD card in the Pi, turn it on, do the test, and use Shut Down. Or wait a minute and pull the plug.
-4. Turn the Pi on once more, wait for Home, and turn it off. The logs are copied at the start.
-5. In the computer, `Logs` has one text file for each start. During a test it holds the frame counter each second, and
-   about every ten seconds the temperature, `get_throttled`, and what the door and its threads cost in percent of one
-   core. At its beginning are the settings, whether `v4l2h264dec` is there, the devices, and what `ddcutil` finds.
-6. For another way, change `Test.txt` and go to 3. **At the end, delete `Test.txt` and `Test.booty`.** The usual Booty is
+4. In the computer, open `Logs/Booty log.txt`. The newest start comes first. During a test it holds the frame counter
+   each second, and about every ten seconds the temperature, `get_throttled`, and what the door and its threads cost in
+   percent of one core. At its beginning are the settings, whether `v4l2h264dec` is there, the devices, and what `ddcutil`
+   finds.
+5. For another way, change `Test.txt` and go to 3. **At the end, delete `Test.txt` and `Test.booty`.** The usual Booty is
    back at the next start; nothing of the test build is kept.
 
-A test's log is kept up to 4 MiB, which is some hours of the frame counter. The last ten starts are kept.
+A test's log is kept up to 4 MiB, which is some hours of the frame counter. `Booty log.txt` holds 8 MB, so after long tests
+it has the last one or two. The last ten are in `/data`.
 
 ## Choices
 
 - **Raspberry Pi OS's packages, assembled with mmdebstrap.** The same signed packages as Raspberry Pi OS Lite (Trixie),
   without the 635-package general system, its setup questions or its first-start resizing, all of which would have to
-  be removed. rpi-image-gen, Raspberry Pi's own builder, is mmdebstrap underneath; its layouts have no hidden sections
-  or growing shared one, and it says building on a PC is not formally supported. `build/packages.txt` lists exact
+  be removed. rpi-image-gen, Raspberry Pi's own builder, is mmdebstrap underneath; its layouts have no hidden sections,
+  and it says building on a PC is not formally supported. `build/packages.txt` lists exact
   versions. They are the newest at the time of the build, so two builds weeks apart differ.
 - **One kernel** (`kernel8.img`) for the Pi 3, 4 and 5. The Pi 5 has its own, optional, faster one.
 - **Our own start code** instead of the usual initramfs: two programs, one module, under 2 MB to load.
@@ -213,8 +223,10 @@ one line in `cmdline.txt` on PI-SYSTEM. That forces the mode when a screen is sl
 
 ## Tests, and what only a real Pi can prove
 
-`./card.sh test` checks the image's sections and files; grows image files from 16 GB to 1 TB, cutting the power after
-every single write and killing the program 200 times at random; repairs sections pulled out too early; and starts the
+`./card.sh test` checks the image's sections and files; lays out exFAT from 14 GB to 2 TB and has `fsck.exfat` look at it;
+grows FAT32 from 16 GB to 1 TB, cutting the power after every single write and killing the program 200 times at random;
+repairs sections pulled out too early, also with the repair cut short; compares BOOTY GAMES byte for byte after power cuts;
+pulls the plug while a real Linux copies games to it; and starts the
 image in QEMU's Raspberry Pi 3B, pulling the plug during first starts, destroying each section in turn, and giving it
 good, damaged, crashing and test updates. It also freezes the door, shuts down from it, and reads `Test.txt`.
 
@@ -225,15 +237,15 @@ watchdog fires the moment it is armed, and its timing means nothing. It has no s
 
 QEMU's SD card slot sometimes loses a write to BOOTY when busy, and twice the kernel's SD card driver broke down there, once
 while an update was being tried, and nothing could be read from the SD card any more. The same writes through a USB SD card
-reader have not failed, so the tests that write the most, updates and the `Logs` folder, go that way. We take it for
+reader have not failed, so the tests that write the most, updates and copies to BOOTY, go that way. We take it for
 QEMU's fault, because every Raspberry Pi OS SD card is written this way by this driver, but only a real Pi 3 can settle it.
 
 On the real Pi, in this order:
 
 1. It starts, and nothing shows before the splash. Time from power to splash, with a stopwatch.
 2. Picture at 1280x800, touch, and clips playing through the hardware decoder.
-3. BOOTY fills a real SD card, and opens on Windows and a Mac before and after. Eject it, and also pull it out.
-4. Twenty power cuts, some in the first ten seconds. The `Logs` folder works, ten starts in a row, and BOOTY is still
+3. BOOTY GAMES opens on Windows and a Mac before and after. Eject it, and also pull it out while copying.
+4. Twenty power cuts, some in the first ten seconds. `Booty log.txt` has the last ten starts, and BOOTY is still
    sound on a computer afterwards.
 5. The NetDIMM answers at its own 192.168.1 address over the real cable.
 6. The watchdog: `echo c > /proc/sysrq-trigger` over SSH restarts it (first `sysctl kernel.sysrq=1`).

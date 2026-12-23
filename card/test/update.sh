@@ -33,8 +33,9 @@ cp $updates/1.0.0.booty $updates/forged.booty
 printf x | dd of=$updates/forged.booty bs=1 seek=300000 conv=notrunc status=none
 log=$work/update.log
 start_with() { # start_with <update file> <text to wait for>
-  shared mdel $card '::*.booty' 2>/dev/null
-  shared mcopy $card "$updates/$1" ::
+  rm -f $games/*.booty
+  cp "$updates/$1" $games/
+  fill_games $card
   pi_on $log
   until_says $log "$2" 1200
 }

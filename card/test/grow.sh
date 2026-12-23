@@ -1,9 +1,9 @@
-# BOOTY filling cards of every size, from image files. The power-cut cases for each single write are in
+# FAT32 BOOTY filling cards of every size, from image files. The power-cut cases for each single write are in
 # programs/card/tests/power.rs; here the program itself is killed at random moments.
 . test/common.sh
 card=$work/card.img
 for size in 15600000000 31900000000 63800000000 127900000000 255800000000 512000000000 1000000000000; do
-  card $card $size
+  old_card $card $size
   shared mcopy $card /project/card/layout.env ::Games/before.txt # a game added before the first start
   $shared_tool grow $card >/tmp/out || fail "growing"
   sectors=$(sed -n 's/^sectors=//p' /tmp/out)
@@ -17,21 +17,23 @@ for size in 15600000000 31900000000 63800000000 127900000000 255800000000 512000
   fi
 done
 
-card $card 7900000000
+old_card $card 7900000000
 $shared_tool grow $card | grep -qx grown=false && ok "an 8 GB card is too small and is left alone" || fail "8 GB card"
 
+old=$work/old.img
+old_card $old 63800000000
+cp --sparse=always $old $card
 broken=0 midway=0
 for try in $(seq 200); do
   # Back to an unwritten card: the three places growing writes to.
-  if [ "$try" = 1 ]; then card $card 63800000000; fi
-  dd if=$image of=$card bs=1M count=1 conv=notrunc status=none
-  dd if=$image of=$card bs=1M count=1 skip=$SHARED_START_MIB seek=$SHARED_START_MIB conv=notrunc status=none
+  dd if=$old of=$card bs=1M count=1 conv=notrunc status=none
+  dd if=$old of=$card bs=1M count=1 skip=$SHARED_START_MIB seek=$SHARED_START_MIB conv=notrunc status=none
   $shared_tool grow $card >/dev/null &
   sleep "0.00$((RANDOM % 10))$((RANDOM % 10))"
   kill -9 $! 2>/dev/null
   wait $! 2>/dev/null
   table=$(number_at $card 474) itself=$(number_at $card $((shared_at + 32)))
-  first=$(number_at $image 474)
+  first=$(number_at $old 474)
   [ "$table" != "$first" ] && [ "$itself" = "$first" ] && midway=$((midway + 1))
   [ "$itself" -le "$table" ] || broken=1
   shared mdir $card ::Games >/dev/null || broken=1
@@ -42,5 +44,5 @@ done
 
 # It must refuse a real disk. A device that is no disk stands in for one: this box has none.
 [[ "$($shared_tool grow /dev/null 2>&1)" = *"nothing was touched"* ]] && ok "a device is refused outside Booty's Pi" || fail "a device was not refused"
-rm -f $card $work/shared.fat
+rm -f $card $old $work/shared.fat
 finish

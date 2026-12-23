@@ -1,9 +1,10 @@
-# BOOTY after it was pulled out of a computer too early, repaired with the commands card-start uses.
+# FAT32 BOOTY after it was pulled out of a computer too early, repaired with the commands card-start uses. For exFAT see
+# programs/card/tests/repair.rs and cuts.sh.
 . test/common.sh
 card=$work/card.img part=$work/shared.fat
 head -c 30000000 /dev/urandom >$work/game.bin
 fresh() {
-  card $card 31900000000
+  old_card $card 31900000000
   $shared_tool grow $card >/dev/null
   shared mcopy $card $work/game.bin ::Games/kept.bin
   shared mcopy $card $work/game.bin ::Games/hurt.bin

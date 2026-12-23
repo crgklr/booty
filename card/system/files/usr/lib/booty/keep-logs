@@ -14,3 +14,11 @@ else
   mv "$logs/new.tmp" "$file"
 fi
 ls "$logs" | grep '^start-' | head -n -10 | while read -r old; do rm "$logs/$old"; done
+
+# And in the log file on BOOTY GAMES, if it has one, where any computer can read it. The newest first.
+root=$(findmnt -no SOURCE /)
+part=${root%5}
+ls -r "$logs" | grep '^start-' | while read -r file; do
+  printf '\n======== %s\n\n' "$file"
+  cat "$logs/$file"
+done | /usr/lib/booty/booty-card log "${part%p}"
