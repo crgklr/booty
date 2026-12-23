@@ -41,8 +41,13 @@ struct Rig {
 impl Rig {
     /// Puts the drive in and waits until it is offered.
     fn attach(&self, name: &str) -> Drive {
-        let path = PathBuf::from(hook(&["attach", name]).unwrap());
-        self.wait(&format!("{name} as {}", path.display()), |d| d.id.path == path)
+        self.try_attach(name).unwrap()
+    }
+
+    /// `None` if this system has no such drive to test with.
+    fn try_attach(&self, name: &str) -> Option<Drive> {
+        let path = PathBuf::from(hook(&["attach", name])?);
+        Some(self.wait(&format!("{name} as {}", path.display()), |d| d.id.path == path))
     }
 
     fn detach(&self, name: &str) {
@@ -188,6 +193,18 @@ fn sd_cards_on_this_system() {
     wait_for(before);
     drop(watch);
 
+    say("locked");
+    let locked = rig.attach("locked");
+    assert_eq!(rig.make(&locked, &image, |_, _| {}), Err(Problem::Locked));
+    rig.detach("locked");
+
+    if let Some(slot) = rig.try_attach("slot") {
+        say("in a slot for SD cards instead of a USB reader");
+        let card = rig.make(&slot, &image, |_, _| {}).unwrap();
+        println!("{card:?}");
+        rig.maker.eject(card.drive()).unwrap();
+    }
+
     say("made, and open for games at once");
     let big = rig.attach("big");
     let (send, heard) = mpsc::channel();
@@ -274,8 +291,9 @@ fn sd_cards_on_this_system() {
         hook(&["detach", "big"]).unwrap();
         println!("now there is {}", hook(&["attach", "other"]).unwrap());
     };
+    let size = picked.id.size;
     refused(rig.make(&picked, &image, once(Asking, swap)));
-    let other = rig.wait("the other one", Drive::is_booty);
+    let other = rig.wait("the other one", |d| d.is_booty() && d.id.size == size);
     let card = rig.maker.card(&other).unwrap();
     assert_eq!(fs::read_to_string(card.games().join("mine.bin")).unwrap(), "mine");
 

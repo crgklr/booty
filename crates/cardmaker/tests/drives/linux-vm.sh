@@ -20,13 +20,15 @@ if [ ! -f system.img ] || [ "$here/Containerfile" -nt system.img ] || [ "$here/b
   podman export "$box" >system.tar
   podman rm "$box" >/dev/null
   truncate -s 0 system.img && truncate -s 3G system.img
-  mkfs.ext4 -q -F -d system.tar system.img
+  # Its own mkfs can read a tar file; not every one can.
+  podman run --rm --security-opt label=disable -v "$PWD":/vm booty-cardmaker-vm mkfs.ext4 -q -F -d /vm/system.tar /vm/system.img
   truncate -s 0 system.tar
 fi
-truncate -s 0 test.img big.img other.img small.img inside.img
+truncate -s 0 test.img big.img other.img small.img locked.img slot.img inside.img emmc.img
 truncate -s 200M test.img
 mkfs.ext4 -q -F -d test test.img
-truncate -s 14000M big.img other.img
+truncate -s 14000M big.img other.img locked.img
+truncate -s 16G slot.img emmc.img
 truncate -s 64M small.img inside.img
 
 file() { echo "id=$1,file=$1.img,format=raw,cache=unsafe,discard=unmap"; }
@@ -34,8 +36,11 @@ set -- -device qemu-xhci,id=usb
 for name in big other small; do
   set -- "$@" -drive "if=none,$(file $name)" -device "usb-storage,bus=usb.0,drive=$name,serial=$name,removable=on"
 done
+set -- "$@" -drive "if=none,readonly=on,$(file locked)" -device "usb-storage,bus=usb.0,drive=locked,serial=locked,removable=on" \
+  -device sdhci-pci,id=slot -drive "if=none,$(file slot)" -device sd-card,drive=slot \
+  -device sdhci-pci,id=board -drive "if=none,$(file emmc)" -device emmc,drive=emmc
 timeout 1500 nice qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 1536 -nographic -no-reboot -nic none \
-  -kernel kernel -initrd initrd -append "root=/dev/vda rw console=ttyS0 quiet booty.test=1" \
+  -kernel kernel -initrd initrd -append "root=/dev/vda rw console=ttyS0 quiet booty.test=1 systemd.mask=serial-getty@ttyS0.service" \
   -drive "if=virtio,$(file system)" -drive "if=virtio,$(file test)" \
   -device ahci,id=sata -drive "if=none,$(file inside)" -device ide-hd,bus=sata.0,drive=inside \
   "$@" </dev/null | tee log

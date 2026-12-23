@@ -15,9 +15,11 @@ case $1 in
   own) diskutil list physical | grep -o '^/dev/disk[0-9]*' ;;
   attach)
     file=$home/$2.img
+    [ "$2" != slot ] || exit 3
+    case $2 in locked) only=-readonly ;; *) only= ;; esac
     case $2 in small) size=64 ;; *) size=14000 ;; esac
     [ -f "$file" ] || mkfile -n ${size}m "$file"
-    $as hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$file" | awk 'NR==1 {print $1}'
+    $as hdiutil attach -nomount $only -imagekey diskimage-class=CRawDiskImage "$file" | awk 'NR==1 {print $1}'
     ;;
   detach)
     # None is there any more after an eject.
