@@ -257,8 +257,7 @@ component AboutPane inherits Rectangle {
     // The longest line sets the size of them all.
     property <length> size: min(28px, 752px / max(0.1, Ink.width(SettingsView.thanks[1], Face.body)));
     property <color> fill: Theme.char(0.18);
-    Image { x: 0px; y: 0px; width: 800px; height: 300px; source: SettingsView.arcade; }
-    Fitted { x: Theme.margin; y: 324px; text: "THE FIRST BITE"; room: 420px; color: Theme.peach; }
+    Image { x: 0px; y: 0px; width: 800px; height: 366px; source: SettingsView.arcade; image-fit: cover; }
     Words { x: Theme.margin; y: 394px; text: @tr("Made and painted by Craig Keller."); size: root.size; color: Theme.white; }
     for line[n] in SettingsView.thanks: Words { x: Theme.margin; y: 428px + n * 34px; text: line; size: root.size; color: Theme.white; }
     if SettingsView.facts-from != "": Paragraph { x: Theme.margin; y: 498px; text: @tr("Facts from {}.", SettingsView.facts-from); room: 752px; size: 19px; lead: 25px; color: Theme.white; }

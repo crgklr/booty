@@ -27,13 +27,7 @@ pub fn connect(door: &Door) {
 }
 
 fn shown(art: slint::Image, moment: splash::Moment) -> SplashMoment {
-    SplashMoment {
-        art,
-        b_scale: moment.b_scale,
-        bite_scale: moment.bite_scale,
-        bite_opacity: moment.bite_opacity,
-        line_opacity: moment.line_opacity,
-    }
+    SplashMoment { art, line_opacity: moment.line_opacity }
 }
 
 impl App {
