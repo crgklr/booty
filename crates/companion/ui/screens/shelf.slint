@@ -2,7 +2,7 @@ import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Down, Fitted, Side } from "@booty/words.slint";
 import { Touch } from "@booty/block.slint";
 import { Key, Keyboard } from "../parts/key.slint";
-import { DropZone } from "../parts/drop.slint";
+import { DropZone, ZoneLook } from "../parts/drop.slint";
 import { Lead, Room } from "../parts/lead.slint";
 
 export struct SpineFace {
@@ -27,9 +27,17 @@ export struct SpineFace {
 export struct SpinePlace {
     x: length,
     width: length,
+    // The same before it was fitted to whole pixels.
+    exact: length,
     open: float,
     // White, as after a hit: a game that has just landed.
     flash: float,
+}
+
+// The gameplay video of an open game.
+export struct ClipFace {
+    frame: image,
+    runs: bool,
 }
 
 export enum Band { resting, looking, copying, art }
@@ -38,10 +46,16 @@ export enum Notice { none, sign-in, tomorrow, offline, full, no-art, other }
 export global ShelfView {
     in property <[SpineFace]> faces;
     in property <[SpinePlace]> places;
+    in property <[ClipFace]> clips;
+    // Something on the shelf is on its way.
+    in property <bool> moving;
+    // How wide the open game is once it is open.
+    in property <length> full;
     in property <int> games;
     // Games are dropped on the rest of the shelf, and some of it is always in sight.
     in property <length> room-x;
     in property <length> room-width;
+    in property <ZoneLook> room-look;
     in property <bool> dropping;
     in property <int> dropping-files;
     // The place for games is white, under a press or with files over it.
@@ -82,17 +96,19 @@ export global ShelfView {
     callback left;
     callback turned(length);
     callback step(int);
-    callback sized(length, length);
+    callback sized(length, length, length);
 }
 
 component Spine inherits Rectangle {
     in property <SpineFace> face;
     in property <SpinePlace> place;
+    in property <ClipFace> clip-face;
     in property <length> foot;
     property <bool> coming: root.face.got >= 0;
     property <color> words: root.place.flash > 0.5 ? Theme.ink : root.coming ? Theme.white : root.face.text-color;
     property <length> up: root.height - root.foot;
-    property <length> closed: min(root.width, 118px);
+    // Its lettering goes by the width before that was fitted to whole pixels, or it would tremble.
+    property <length> closed: min(root.place.exact, 118px);
     // The spine turns away to the left over the first third of the way open, as on the door.
     property <length> turned: root.closed * min(1, root.place.open * 3);
     x: root.place.x;
@@ -113,13 +129,13 @@ component Spine inherits Rectangle {
     if root.place.open < 0.34: spine := Rectangle {
         x: -root.turned;
         y: 0px;
-        width: root.closed;
+        width: ceil(root.closed / 1px) * 1px;
         height: 100%;
         property <length> size: min(root.closed * 0.56, (root.up - 36px) / max(0.1, Ink.width(root.face.main, Face.poster)));
         property <length> second: root.face.rest == "" ? 0px
             : min(root.closed * 0.28, (root.up - 36px) / max(0.1, Ink.width(root.face.rest, Face.second)));
         property <length> tall: self.size * Theme.cap + (root.face.rest == "" ? 0px : root.closed * 0.11 + self.second * Theme.cap);
-        property <length> right: (self.width + self.tall) / 2;
+        property <length> right: (root.closed + self.tall) / 2;
         Down { x: spine.right; y: 18px; text: root.face.main; face: Face.poster; size: spine.size; color: root.words; }
         if root.face.rest != "": Down {
             x: spine.right - spine.tall + spine.second * Theme.cap;
@@ -149,26 +165,27 @@ component Spine inherits Rectangle {
         }
     }
 
+    // The opened game is there in its final size, and the shelf makes way for it.
     if root.place.open > 0.01: opened := Rectangle {
         x: root.closed - root.turned;
         y: 0px;
-        width: root.width;
+        width: max(root.width, ShelfView.full);
         height: 100%;
-        property <length> picture: root.width * 3 / 4;
+        property <length> picture: round(ShelfView.full * 3 / 4 / 1px) * 1px;
         property <length> below: root.height - self.picture;
         background: root.face.field;
         // Gameplay keeps its shape and has nothing over it.
         Rectangle {
             x: 0px;
             y: 0px;
-            width: root.width;
+            width: 100%;
             height: opened.picture;
             background: Theme.tone(root.face.field, root.face.text-color, 0.22);
             Image {
                 width: 100%;
                 height: 100%;
-                visible: root.face.has-still;
-                source: root.face.still;
+                visible: root.clip-face.runs || root.face.has-still;
+                source: root.clip-face.runs ? root.clip-face.frame : root.face.still;
                 image-fit: cover;
             }
         }
@@ -176,17 +193,19 @@ component Spine inherits Rectangle {
             x: Theme.margin;
             y: opened.picture + (opened.below - self.tall - 24px - 24px * Theme.cap) / 2;
             text: root.face.main;
-            room: max(10px, root.width - 2 * Theme.margin);
+            room: max(10px, ShelfView.full - 2 * Theme.margin);
             largest: max(12px, min(66px, opened.below * 0.4));
             color: root.face.text-color;
         }
-        Words { x: Theme.margin; y: name.y + name.tall + 24px; size: 24px; color: root.face.text-color;
+        system := Words { x: Theme.margin; y: name.y + name.tall + 24px; size: 24px; color: root.face.text-color;
             text: root.face.damaged ? @tr("Damaged. Add another copy.") : root.face.known ? root.face.system : @tr("Booty does not know this one. It still plays."); }
         Words {
-            x: root.width - Theme.margin;
-            y: name.y + name.tall + 24px;
+            x: ShelfView.full - Theme.margin;
+            y: name.y + name.tall + 24px + (24px - self.size) * Theme.cap;
             text: root.face.facts;
-            size: 24px;
+            // Long ones are smaller, beside the words at the left.
+            size: min(24px, max(1px, ShelfView.full - 2 * Theme.margin - 24px * Ink.width(system.text, Face.body) - 28px)
+                / max(0.1, Ink.width(self.text, Face.body)));
             side: Side.right;
             color: root.face.text-color;
         }
@@ -249,8 +268,10 @@ component Bottom inherits Rectangle {
 
 export component Shelf inherits Rectangle {
     property <length> band: Room.band(root.height);
-    property <length> notice: ShelfView.notice == Notice.none ? 0px : max(118px, root.height * 0.19);
+    property <length> notice: root.notice-to;
     animate notice { duration: 220ms; easing: ease-out; }
+    property <length> notice-to: ShelfView.notice == Notice.none ? 0px : max(118px, root.height * 0.19);
+    property <length> tall-to: root.height - root.band - root.notice-to;
     property <length> tall: root.height - root.band - root.notice;
     property <length> key: round(max(150px, root.width * 0.158) / 1px) * 1px;
     property <bool> copying: ShelfView.band == Band.copying;
@@ -266,9 +287,10 @@ export component Shelf inherits Rectangle {
     property <length> row-width: root.width - Room.lead;
     // The open game's shape follows the window, not the notice that slides in for a while.
     property <length> full: root.height - root.band;
-    changed row-width => { ShelfView.sized(root.row-width, root.full); }
-    changed full => { ShelfView.sized(root.row-width, root.full); }
-    init => { ShelfView.sized(root.row-width, root.full); }
+    changed row-width => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    changed full => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    changed tall-to => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    init => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
 
     row := FocusScope {
         x: Room.lead;
@@ -288,6 +310,7 @@ export component Shelf inherits Rectangle {
                 height: 100%;
                 face: face;
                 place: ShelfView.places[n];
+                clip-face: ShelfView.clips[n];
                 foot: root.tall * 0.283;
             }
             TouchArea {
@@ -317,6 +340,8 @@ export component Shelf inherits Rectangle {
         height: root.tall;
         over: ShelfView.dropping;
         files: ShelfView.dropping-files;
+        look: ShelfView.room-look;
+        moving: ShelfView.moving;
         alone: ShelfView.games == 0 && ShelfView.band != Band.copying;
         choose => { ShelfView.add(); }
         changed lit => { ShelfView.room-lit = self.lit; }

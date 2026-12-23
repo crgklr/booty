@@ -40,14 +40,14 @@ pub(crate) fn make(clip: &mut (impl Read + Seek), start: Duration) -> Result<Vec
 /// picture of its own at the start.
 pub(crate) fn fits(clip: &mut (impl Read + Seek), size: (u32, u32), start: Duration, end: Duration) -> bool {
     let Ok(movie) = Movie::read(clip) else { return false };
-    let key = key_at(&movie, start).filter(|&key| start.saturating_sub(movie.keys[key].at) <= NEAR);
+    let key = key_at(&movie, start).filter(|&key| start.saturating_sub(movie.pictures[movie.keys[key]].at) <= NEAR);
     let bright = |key| Picture::decode(clip, &movie, key).is_ok_and(|picture| picture.brightness() > DARK);
     (movie.width, movie.height) == size && movie.length + NEAR >= end && key.is_some_and(bright)
 }
 
 /// Which of the movie's keys is on screen at `start`.
-fn key_at(movie: &Movie, start: Duration) -> Option<usize> {
-    movie.keys.iter().take_while(|key| key.at <= start + ROUNDING).count().checked_sub(1)
+pub(crate) fn key_at(movie: &Movie, start: Duration) -> Option<usize> {
+    movie.keys.iter().take_while(|&&key| movie.pictures[key].at <= start + ROUNDING).count().checked_sub(1)
 }
 
 struct Picture {
@@ -60,7 +60,7 @@ impl Picture {
     /// Some keys are whole pictures but not a place where a decoder can begin. The key before gets it going.
     fn decode(clip: &mut (impl Read + Seek), movie: &Movie, key: usize) -> Result<Self, StillError> {
         let mut data = |n: usize| -> Result<Vec<u8>, StillError> {
-            stream(&movie.setup, &movie.picture(clip, &movie.keys[n])?).ok_or(StillError::Nothing)
+            stream(&movie.setup, &movie.picture(clip, &movie.pictures[movie.keys[n]])?).ok_or(StillError::Nothing)
         };
         let wanted = data(key)?;
         let mut decoder = Decoder::new()?;
@@ -75,30 +75,39 @@ impl Picture {
     }
 
     fn of(picture: &DecodedYUV, movie: &Movie) -> Self {
-        let ((width, height), (y_step, u_step, v_step)) = (picture.dimensions(), picture.strides());
-        let (y, u, v) = (picture.y(), picture.u(), picture.v());
-        // As a player takes it: HD colors when the clip says so, or is that large.
-        let (red_v, green_u, green_v, blue_u) =
-            if movie.says_hd_color || height > 576 { (459, 55, 136, 541) } else { (409, 100, 208, 516) };
-        let mut rgb = Vec::with_capacity(width * height * 3);
-        for row in 0..height {
-            for column in 0..width {
-                let at = |plane: &[u8], step: usize| {
-                    plane.get(row / 2 * step + column / 2).map_or(0, |&c| i32::from(c) - 128)
-                };
-                let light = 298 * (y.get(row * y_step + column).map_or(0, |&y| i32::from(y)) - 16) + 128;
-                let (u, v) = (at(u, u_step), at(v, v_step));
-                let color = [light + red_v * v, light - green_u * u - green_v * v, light + blue_u * u];
-                rgb.extend(color.map(|c| (c >> 8).clamp(0, 255) as u8));
-            }
-        }
-        Self { width, height, rgb }
+        let (width, height) = picture.dimensions();
+        Self { width, height, rgb: colors::<3>(picture, movie.says_hd_color) }
     }
 
     fn brightness(&self) -> u32 {
         let sum: u64 = self.rgb.iter().map(|&c| u64::from(c)).sum();
         (sum / self.rgb.len().max(1) as u64) as u32
     }
+}
+
+/// The picture in red, green and blue, and with `N` at 4 an opaque fourth.
+pub(crate) fn colors<const N: usize>(picture: &DecodedYUV, says_hd_color: bool) -> Vec<u8> {
+    let ((width, height), (y_step, u_step, v_step)) = (picture.dimensions(), picture.strides());
+    // As a player takes it: HD colors when the clip says so, or is that large.
+    let (red_v, green_u, green_v, blue_u) =
+        if says_hd_color || height > 576 { (459, 55, 136, 541) } else { (409, 100, 208, 516) };
+    let mut out = vec![255; width * height * N];
+    for (row, out) in out.chunks_exact_mut((width * N).max(1)).enumerate() {
+        let y = picture.y().get(row * y_step..).unwrap_or_default();
+        let u = picture.u().get(row / 2 * u_step..).unwrap_or_default();
+        let v = picture.v().get(row / 2 * v_step..).unwrap_or_default();
+        for (((two, y), &u), &v) in out.chunks_mut(2 * N).zip(y.chunks(2)).zip(u).zip(v) {
+            let (u, v) = (i32::from(u) - 128, i32::from(v) - 128);
+            let shift = [red_v * v, -green_u * u - green_v * v, blue_u * u];
+            for (pixel, &y) in two.as_chunks_mut::<N>().0.iter_mut().zip(y) {
+                let light = 298 * (i32::from(y) - 16) + 128;
+                for (color, shift) in pixel.iter_mut().zip(shift) {
+                    *color = ((light + shift) >> 8).clamp(0, 255) as u8;
+                }
+            }
+        }
+    }
+    out
 }
 
 fn jpeg(picture: &Picture) -> Result<Vec<u8>, StillError> {
@@ -110,13 +119,12 @@ fn jpeg(picture: &Picture) -> Result<Vec<u8>, StillError> {
 }
 
 /// One picture the way the decoder wants it: the setup from `avcC`, then each piece after a start mark instead of its length.
-fn stream(setup: &[u8], picture: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn stream(setup: &[u8], picture: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(picture.len() + setup.len() + 64);
     let mut piece = |data: &[u8]| {
         out.extend([0, 0, 0, 1]);
         out.extend(data);
     };
-    let width = usize::from(setup.get(4)? & 3) + 1;
     let mut rest = setup.get(5..)?;
     for mask in [0x1F, 0xFF] {
         let (count, mut left) = rest.split_first()?;
@@ -127,13 +135,45 @@ fn stream(setup: &[u8], picture: &[u8]) -> Option<Vec<u8>> {
         }
         rest = left;
     }
-    let mut rest = picture;
-    while !rest.is_empty() {
-        let length = rest.get(..width)?.iter().fold(0, |n, &b| n << 8 | usize::from(b));
-        piece(rest[width..].get(..length)?);
-        rest = &rest[width + length..];
+    for data in Pieces::of(setup, picture)? {
+        piece(data?);
     }
     Some(out)
+}
+
+/// A place where a decoder can begin, knowing nothing yet.
+pub(crate) fn is_beginning(setup: &[u8], picture: &[u8]) -> bool {
+    const FRESH_START: u8 = 5;
+    Pieces::of(setup, picture)
+        .is_some_and(|mut all| all.any(|p| p.and_then(|p| p.first()).is_some_and(|kind| kind & 0x1F == FRESH_START)))
+}
+
+/// The pieces of a picture, each of which has its length before it. `None` where it is cut off.
+struct Pieces<'a> {
+    width: usize,
+    rest: &'a [u8],
+}
+
+impl<'a> Pieces<'a> {
+    fn of(setup: &[u8], picture: &'a [u8]) -> Option<Self> {
+        Some(Self { width: usize::from(setup.get(4)? & 3) + 1, rest: picture })
+    }
+}
+
+impl<'a> Iterator for Pieces<'a> {
+    type Item = Option<&'a [u8]>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.rest.is_empty() {
+            return None;
+        }
+        let piece = self.rest.split_at_checked(self.width).and_then(|(length, rest)| {
+            let length = length.iter().fold(0, |n, &b| n << 8 | usize::from(b));
+            rest.split_at_checked(length)
+        });
+        self.rest = piece.map_or(&[], |(_, rest)| rest);
+        Some(piece.map(|(piece, _)| piece))
+    }
 }
 
 #[cfg(test)]

@@ -6,14 +6,15 @@ import { Slot, SlotView, SlotScene } from "screens/slot.slint";
 import { Pick, PickView, DriveFace } from "screens/pick.slint";
 import { Ask, AskView, Question } from "screens/ask.slint";
 import { Making, MakingView, Doing } from "screens/making.slint";
-import { Shelf, ShelfView, SpineFace, SpinePlace, Band, Notice } from "screens/shelf.slint";
+import { Shelf, ShelfView, SpineFace, SpinePlace, ClipFace, Band, Notice } from "screens/shelf.slint";
+import { ZoneLook } from "parts/drop.slint";
 import { LeftOut, LeftOutView, LeftFile } from "screens/left_out.slint";
 import { SignIn, SignInView } from "screens/sign_in.slint";
 import { About, AboutView } from "screens/about.slint";
 
 export {
     Ink, Face, Fit, Touch, Keyboard, Frame, SlotView, SlotScene, PickView, DriveFace, AskView, Question, MakingView, Doing, ShelfView,
-    SpineFace, SpinePlace, Band, Notice, LeftOutView, LeftFile, SignInView, AboutView,
+    SpineFace, SpinePlace, ClipFace, ZoneLook, Band, Notice, LeftOutView, LeftFile, SignInView, AboutView,
 }
 
 export enum Kind { slot, pick, ask, making, shelf, left-out, sign-in, about }

@@ -2,23 +2,44 @@ import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Side } from "@booty/words.slint";
 import { Touch } from "@booty/block.slint";
 import { Key, Keyboard } from "key.slint";
-import { Frame } from "frame.slint";
 
-// One side of the outline. Whole dashes at both ends, so the corners are always closed.
+// What the drop zone is laid out by. While its size changes, all of it changes evenly.
+export struct ZoneLook {
+    // Its width before it was fitted to whole pixels.
+    exact: length,
+    // The words are laid out for this width, with this much room and this far from the top and the bottom.
+    words-for: length,
+    words-room: length,
+    words-edge: length,
+    inset: length,
+    head: length,
+    thick: length,
+    pad: length,
+    // From one dash to the next.
+    across: length,
+    down: length,
+}
+
+// One side of the outline. Its first dash stays where it is: at the right, or at the top. The last one closes the
+// corner at the other end, and while the side changes its length the others slide under it.
 component Dashes inherits Rectangle {
     in property <bool> across;
     in property <length> thick;
     in property <color> ink;
+    in property <length> each;
     // 1: dashes. 0: one solid line.
     in property <float> open;
+    // Sharp edges at rest, and even steps on the way.
+    in property <bool> moving;
     property <length> long: root.across ? root.width : root.height;
-    property <length> gap: root.thick * 2.2;
-    property <int> count: max(2, round((root.long + root.gap) / (root.thick * 6.4)));
-    property <length> each: (root.long + root.gap) / root.count;
+    property <length> dash: root.each - root.thick * 2.2;
+    property <int> count: max(1, ceil((root.long - root.dash) / root.each - 0.01)) + 1;
+    pure function sharp(at: length) -> length { root.moving ? at : round(at / 1px) * 1px }
     for n in root.count: Rectangle {
-        property <length> start: round(n * root.each / 1px) * 1px;
-        property <length> size: n == root.count - 1 ? root.long - self.start : root.each - root.gap * root.open + 0.5px;
-        x: root.across ? self.start : 0px;
+        property <length> start: n == root.count - 1 ? root.long - root.dash : root.sharp(n * root.each);
+        property <length> size: n == root.count - 1 ? root.dash
+            : min(root.long - self.start, root.each - root.thick * 2.2 * root.open + 0.5px);
+        x: root.across ? root.long - self.start - self.size : 0px;
         y: root.across ? 0px : self.start;
         width: root.across ? self.size : root.thick;
         height: root.across ? root.thick : self.size;
@@ -27,13 +48,15 @@ component Dashes inherits Rectangle {
 }
 
 component Outline inherits Rectangle {
-    in property <length> thick;
+    in property <ZoneLook> look;
     in property <color> ink;
     in property <float> open;
-    Dashes { x: 0px; y: 0px; width: root.width; height: root.thick; across: true; thick: root.thick; ink: root.ink; open: root.open; }
-    Dashes { x: 0px; y: root.height - root.thick; width: root.width; height: root.thick; across: true; thick: root.thick; ink: root.ink; open: root.open; }
-    Dashes { x: 0px; y: 0px; width: root.thick; height: root.height; thick: root.thick; ink: root.ink; open: root.open; }
-    Dashes { x: root.width - root.thick; y: 0px; width: root.thick; height: root.height; thick: root.thick; ink: root.ink; open: root.open; }
+    in property <bool> moving;
+    property <length> thick: root.look.thick;
+    Dashes { x: 0px; y: 0px; width: root.width; height: root.thick; across: true; each: root.look.across; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+    Dashes { x: 0px; y: root.height - root.thick; width: root.width; height: root.thick; across: true; each: root.look.across; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+    Dashes { x: 0px; y: 0px; width: root.thick; height: root.height; each: root.look.down; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
+    Dashes { x: root.width - root.thick; y: 0px; width: root.thick; height: root.height; each: root.look.down; thick: root.thick; ink: root.ink; open: root.open; moving: root.moving; }
 }
 
 // A game file on its way to the SD card.
@@ -103,6 +126,8 @@ export component DropZone inherits Rectangle {
     // Files are over the window now, and how many.
     in property <bool> over;
     in property <int> files;
+    in property <ZoneLook> look;
+    in property <bool> moving;
     // The only thing on the shelf: it also has a button to see, and says what it takes.
     in property <bool> alone;
     callback choose;
@@ -139,11 +164,9 @@ export component DropZone inherits Rectangle {
     }
 
     // Dashed while it waits, closed when files are over it or the keyboard is on it.
-    property <bool> big: root.width > 420px;
-    property <length> inset: root.big ? 28px : 10px;
-    // Its top is clear of the window's buttons.
-    property <length> head: root.big ? root.inset : max(root.inset, Frame.clear);
-    property <length> thick: root.big ? 9px : 6px;
+    property <length> inset: root.look.inset;
+    property <length> head: root.look.head;
+    property <length> thick: root.look.thick;
     property <float> open: root.over || root.focused ? 0 : 1;
     animate open { duration: 160ms; easing: ease-out; }
     Outline {
@@ -151,7 +174,8 @@ export component DropZone inherits Rectangle {
         y: root.head;
         width: root.width - 2 * root.inset;
         height: root.height - root.head - root.inset;
-        thick: root.thick;
+        look: root.look;
+        moving: root.moving;
         ink: root.lit ? Theme.pink : Theme.white;
         open: root.open;
     }
@@ -159,12 +183,13 @@ export component DropZone inherits Rectangle {
     // What is in it, from the top down, in the middle.
     property <string> count: @tr("{n} FILE" | "{n} FILES" % root.files);
     property <[string]> lines: root.over
-        ? (root.width > 560px ? [@tr("DROP {}", root.count)] : [@tr("DROP"), root.count])
-        : root.width > 560px ? [@tr("DROP GAMES HERE")]
-        : root.width > 260px ? [@tr("DROP GAMES"), @tr("HERE")]
+        ? (root.look.words-for > 560px ? [@tr("DROP {}", root.count)] : [@tr("DROP"), root.count])
+        : root.look.words-for > 560px ? [@tr("DROP GAMES HERE")]
+        : root.look.words-for > 260px ? [@tr("DROP GAMES"), @tr("HERE")]
         : [@tr("DROP"), @tr("GAMES"), @tr("HERE")];
-    property <length> room: root.width - 2 * (root.inset + root.thick) - (root.big ? 72px : 20px);
-    property <length> inside: root.height - 2 * (root.inset + root.thick);
+    // They keep one size, unless there is no room for it yet, or no longer. A soft landing a little too far is no reason.
+    property <length> room: min(root.look.words-room, root.look.exact - 2 * (root.inset + root.thick) - root.look.pad / 2);
+    property <length> inside: root.height - 2 * root.look.words-edge;
     pure function wide(n: int) -> float { n < root.lines.length ? Ink.width(root.lines[n], Face.poster) : 0 }
     property <length> size: min(root.room / max(0.1, max(root.wide(0), max(root.wide(1), root.wide(2)))),
         root.inside * (root.lines.length == 1 ? 0.27 : root.lines.length == 2 ? 0.25 : 0.16));
@@ -177,9 +202,11 @@ export component DropZone inherits Rectangle {
     property <length> all: root.picture + root.gap + root.words
         + (root.alone ? 2 * root.gap + root.note * Theme.cap + root.key-tall : 0px);
     property <length> top: (root.height - root.all) / 2;
+    // Counted from the right, the side that never moves.
+    property <length> middle: root.width - root.look.exact / 2;
 
     Picture {
-        x: (root.width - self.width) / 2;
+        x: root.middle - self.width / 2;
         y: root.top;
         width: root.picture * 0.66;
         height: root.picture;
@@ -188,7 +215,7 @@ export component DropZone inherits Rectangle {
         moving: root.over;
     }
     for line[n] in root.lines: Words {
-        x: root.width / 2;
+        x: root.middle;
         y: root.top + root.picture + root.gap + n * root.lead;
         text: line;
         face: Face.poster;
@@ -197,7 +224,7 @@ export component DropZone inherits Rectangle {
         color: root.on;
     }
     if root.alone: Words {
-        x: root.width / 2;
+        x: root.middle;
         y: root.top + root.picture + 2 * root.gap + root.words;
         text: @tr("Game files, folders or zips.");
         size: root.note;
@@ -206,7 +233,7 @@ export component DropZone inherits Rectangle {
     }
     // Nobody can click with files in hand.
     if root.alone && !root.over: Key {
-        x: (root.width - self.width) / 2;
+        x: root.middle - self.width / 2;
         y: root.top + root.all - self.height;
         width: min(root.room, max(300px, root.key-tall * 4));
         height: root.key-tall;

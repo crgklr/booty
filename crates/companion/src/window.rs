@@ -1,6 +1,7 @@
 //! Shows the flow on the screen, and brings it what the person does. Everything here is on the drawing thread.
 
 use crate::{
+    clip::{Clip, Wanted},
     desk::{Desk, World},
     flow::{Failure, Flow, News, Notice, Order, Over, Scene, Work},
     opening,
@@ -62,6 +63,14 @@ pub struct App {
     pub flow: Flow,
     desk: Desk,
     row: Row,
+    clip: Clip,
+    /// The last picture of each clip that can still be seen.
+    frames: HashMap<GameKey, slint::Image>,
+    clips: Rc<VecModel<ClipFace>>,
+    /// The window cannot be seen, so nothing plays.
+    hidden: bool,
+    /// Pictures shown since it was last checked whether the window can be seen.
+    shown: u32,
     faces: Rc<VecModel<SpineFace>>,
     places: Rc<VecModel<SpinePlace>>,
     drives: Rc<VecModel<DriveFace>>,
@@ -140,10 +149,15 @@ impl App {
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.news(round, news)));
         });
         let now = Instant::now();
-        let app = Self {
+        let mut app = Self {
             flow,
             desk,
             row: Row::default(),
+            clip: Clip::default(),
+            frames: HashMap::new(),
+            clips: Rc::default(),
+            hidden: false,
+            shown: 0,
             faces: Rc::default(),
             places: Rc::default(),
             drives: Rc::default(),
@@ -164,6 +178,8 @@ impl App {
         let shelf = app.window.global::<ShelfView>();
         shelf.set_faces(app.faces.clone().into());
         shelf.set_places(app.places.clone().into());
+        shelf.set_clips(app.clips.clone().into());
+        app.row.clear(app.window.global::<Frame>().get_clear());
         app.window.global::<PickView>().set_drives(app.drives.clone().into());
         app.window.global::<LeftOutView>().set_files(app.left_out.clone().into());
         app.window.global::<AboutView>().set_version(env!("CARGO_PKG_VERSION").into());
@@ -180,6 +196,10 @@ impl App {
     /// Hands the flow's orders on, and shows where it is now.
     pub fn follow(&mut self, orders: Vec<Order>) {
         for order in orders {
+            if matches!(order, Order::Eject(_)) {
+                let leaving = self.clip.let_go();
+                self.desk.wait_for(leaving);
+            }
             if order == Order::Quit {
                 let _ = slint::quit_event_loop();
             } else {
@@ -221,6 +241,7 @@ impl App {
         self.show_making();
         self.show_shelf();
         self.show_over();
+        self.follow_clip();
     }
 
     /// Slides to another screen. Halfway through one slide the next begins from there.
@@ -514,18 +535,81 @@ impl App {
         let places = games.into_iter().chain(coming).map(|p| SpinePlace {
             x: p.x,
             width: p.width,
+            exact: p.exact,
             open: p.open,
             flash: p.flash,
         });
-        update(&self.places, places.collect());
+        let places: Vec<SpinePlace> = places.collect();
+        // A game that closes keeps its last picture for as long as any of it can be seen.
+        let keys = || self.keys.iter().zip(&places).filter(|(_, place)| place.open > 0.01).map(|(key, _)| key);
+        self.frames.retain(|key, _| keys().any(|seen| seen == key));
+        let clips = self.keys.iter().map(|key| {
+            let frame = self.frames.get(key).cloned();
+            ClipFace { runs: frame.is_some(), frame: frame.unwrap_or_default() }
+        });
+        update(&self.clips, clips.collect());
+        update(&self.places, places);
         let view = self.window.global::<ShelfView>();
         view.set_room_x(room.x);
         view.set_room_width(room.width);
+        view.set_full(self.row.full());
+        view.set_room_look(ZoneLook {
+            exact: room.exact,
+            words_room: room.words_for - 2.0 * (room.words_look.inset + room.words_look.thick) - room.words_look.pad,
+            words_edge: room.words_look.inset + room.words_look.thick,
+            words_for: room.words_for,
+            inset: room.look.inset,
+            head: room.look.head,
+            thick: room.look.thick,
+            pad: room.look.pad,
+            across: room.across,
+            down: room.down,
+        });
     }
 
     fn pictures_arrived(&mut self) {
         if self.pictures.collect() > 0 {
             self.show();
+        }
+    }
+
+    // ---- the gameplay video
+
+    /// Plays the open game's video, if it is on the SD card and can be seen.
+    fn follow_clip(&mut self) {
+        let seen = !self.hidden && self.flow.scene == Scene::Shelf && self.flow.over.is_none();
+        let open = self.row.open().filter(|_| seen).and_then(|n| self.keys.get(n));
+        let game = open.and_then(|key| self.flow.card.as_ref()?.shelf.games.iter().find(|game| game.key == *key));
+        let wanted = game.and_then(|game| {
+            let clip = game.look.clip.as_ref()?;
+            Some(Wanted { key: game.key.clone(), path: clip.path.clone(), start: clip.start, end: clip.end })
+        });
+        self.clip.play(wanted, || {
+            let _ = slint::invoke_from_event_loop(|| with_app(App::clip_arrived));
+        });
+    }
+
+    fn clip_arrived(&mut self) {
+        let Some((key, picture)) = self.clip.take() else { return };
+        let key = key.clone();
+        if let Some(n) = self.keys.iter().position(|k| *k == key).filter(|n| *n < self.clips.row_count()) {
+            self.clips.set_row_data(n, ClipFace { frame: picture.clone(), runs: true });
+        }
+        self.frames.insert(key, picture);
+        // Not every system says so when a window is minimized.
+        self.shown += 1;
+        if self.shown >= 30 {
+            self.look_whether_hidden(None);
+        }
+    }
+
+    fn look_whether_hidden(&mut self, covered: Option<bool>) {
+        self.shown = 0;
+        let minimized = self.window.window().with_winit_window(|window| window.is_minimized()).flatten();
+        let hidden = minimized == Some(true) || covered == Some(true);
+        if hidden != self.hidden {
+            self.hidden = hidden;
+            self.follow_clip();
         }
     }
 
@@ -537,6 +621,7 @@ impl App {
         if !motion.get_running() {
             self.frame = Instant::now();
             motion.set_running(true);
+            self.window.global::<ShelfView>().set_moving(true);
         }
     }
 
@@ -556,6 +641,7 @@ impl App {
         self.place();
         if still {
             self.window.global::<Motion>().set_running(false);
+            self.window.global::<ShelfView>().set_moving(false);
         }
     }
 
@@ -564,6 +650,7 @@ impl App {
         what(&mut self.row);
         if self.row.open() != before {
             self.show_shelf();
+            self.follow_clip();
         }
         self.move_on();
     }
@@ -583,6 +670,7 @@ impl App {
             }
         }
         self.row.dropping(welcome);
+        self.follow_clip();
         self.move_on();
     }
 
@@ -641,10 +729,11 @@ fn connect(window: &Companion) {
     shelf.on_left(|| with_app(|app| app.on_row(Row::leave)));
     shelf.on_turned(|by| with_app(move |app| app.on_row(|row| row.turn(by))));
     shelf.on_step(|by| with_app(move |app| app.on_row(|row| row.step(by as isize))));
-    shelf.on_sized(|width, height| {
+    shelf.on_sized(|width, height, tall| {
         with_app(move |app| {
-            app.row.size(width, height);
+            app.row.size(width, height, tall);
             app.place();
+            app.move_on();
         });
     });
 
@@ -679,6 +768,11 @@ fn connect(window: &Companion) {
             WindowEvent::CursorLeft { .. } if taken.get() => {
                 window.dispatch_event(slint::platform::WindowEvent::PointerExited)
             }
+            WindowEvent::Occluded(covered) => {
+                let covered = *covered;
+                with_app(move |app| app.look_whether_hidden(Some(covered)));
+            }
+            WindowEvent::Focused(_) => with_app(|app| app.look_whether_hidden(None)),
             WindowEvent::HoveredFile(_) => with_app(|app| app.hover(app.hovering + 1)),
             WindowEvent::HoveredFileCancelled => with_app(|app| app.hover(0)),
             WindowEvent::DroppedFile(file) => {

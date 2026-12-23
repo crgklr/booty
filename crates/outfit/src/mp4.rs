@@ -1,4 +1,4 @@
-//! Finds single pictures in an MP4 file. Reads only what [`crate::still`] needs, and trusts nothing the file says about itself.
+//! Finds the pictures in an MP4 file. Reads only what [`crate::still`] and [`crate::play`] need, and trusts nothing the file says about itself.
 
 use std::{
     io::{self, Read, Seek, SeekFrom},
@@ -26,8 +26,10 @@ pub(crate) struct Movie {
     pub width: u32,
     pub height: u32,
     pub length: Duration,
-    /// Pictures that need no other, in order.
-    pub keys: Vec<Key>,
+    /// In the order a decoder wants them, which is not quite the order they are shown in.
+    pub pictures: Vec<Place>,
+    /// Which of them need no other.
+    pub keys: Vec<usize>,
     /// What an H.264 decoder has to be given first, as the file has it: `avcC`.
     pub setup: Vec<u8>,
     /// The file says its colors are those of HD video.
@@ -35,7 +37,8 @@ pub(crate) struct Movie {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Key {
+pub(crate) struct Place {
+    /// When it is shown.
     pub at: Duration,
     offset: u64,
     size: u32,
@@ -53,9 +56,9 @@ impl Movie {
         movie.ok_or(Mp4Error::Bad("no video in it"))?
     }
 
-    pub fn picture(&self, file: &mut (impl Read + Seek), key: &Key) -> Result<Vec<u8>> {
-        file.seek(SeekFrom::Start(key.offset))?;
-        let mut data = vec![0; key.size as usize];
+    pub fn picture(&self, file: &mut (impl Read + Seek), place: &Place) -> Result<Vec<u8>> {
+        file.seek(SeekFrom::Start(place.offset))?;
+        let mut data = vec![0; place.size as usize];
         file.read_exact(&mut data)?;
         Ok(data)
     }
@@ -119,16 +122,23 @@ fn video(track: &[u8], index: &[u8]) -> Result<Option<Movie>> {
         }
         None => (0..places.len()).collect(),
     };
-    let keys = keys.into_iter().filter_map(|n| {
-        let (offset, size) = *places.get(n)?;
-        let at = i64::try_from(*starts.get(n)?).ok()? + i64::from(shifts.get(n).copied().unwrap_or(0)) - skipped;
-        Some(Key { at: time(at.max(0) as u64, scale), offset, size })
-    });
+    let pictures: Vec<Place> = places
+        .iter()
+        .zip(&starts)
+        .enumerate()
+        .map(|(n, (&(offset, size), &start))| {
+            let shift = i64::from(shifts.get(n).copied().unwrap_or(0));
+            let at = i64::try_from(start).unwrap_or(i64::MAX).saturating_add(shift).saturating_sub(skipped);
+            Place { at: time(at.max(0) as u64, scale), offset, size }
+        })
+        .collect();
+    let keys = keys.into_iter().filter(|&n| n < pictures.len()).collect();
     Ok(Some(Movie {
         width: u32::from(u16_at(entry, 24)?),
         height: u32::from(u16_at(entry, 26)?),
         length: time(length, scale),
-        keys: keys.collect(),
+        pictures,
+        keys,
         setup: inside(extra, b"avcC")?.to_vec(),
         // Its third number is the matrix; 1 is BT.709.
         says_hd_color: color

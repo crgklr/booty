@@ -1,6 +1,7 @@
 //! Where every spine stands, and how the shelf moves. Widths are on springs and the places follow from them, so
 //! spines always touch, whatever else is going on.
 
+use crate::zone::{Look, Outline};
 use booty_outfit::GameKey;
 use booty_ui::motion::{Feel, Spring};
 
@@ -20,8 +21,25 @@ const FLASH: f32 = 0.22;
 pub struct Place {
     pub x: f32,
     pub width: f32,
+    /// The same width before it was fitted to whole pixels. Lettering goes by this one: it changes evenly.
+    pub exact: f32,
     pub open: f32,
     pub flash: f32,
+}
+
+/// What the drop zone is drawn from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Zone {
+    pub x: f32,
+    pub width: f32,
+    pub exact: f32,
+    /// The words are laid out for this width, and stay so. It changes once, halfway from one size to another.
+    pub words_for: f32,
+    pub words_look: Look,
+    pub look: Look,
+    /// From one dash to the next, along the top and down the sides.
+    pub across: f32,
+    pub down: f32,
 }
 
 struct Item {
@@ -40,6 +58,14 @@ pub struct Row {
     /// The drop zone: the rest of the shelf, and never less than `zone`.
     room: Spring,
     zone: f32,
+    outline: Outline,
+    /// Where the drop zone's present change of width began.
+    room_from: f32,
+    words_for: f32,
+    /// How wide the open game is once it is open.
+    full: f32,
+    /// The height that is left while a notice is there.
+    tall: f32,
     /// Files are over the window.
     dropping: bool,
     scroll: Spring,
@@ -57,6 +83,11 @@ impl Default for Row {
             leaving: still,
             room: still,
             zone: 0.0,
+            outline: Outline::default(),
+            room_from: 0.0,
+            words_for: 0.0,
+            full: 0.0,
+            tall: 0.0,
             dropping: false,
             scroll: still,
             width: 0.0,
@@ -117,12 +148,29 @@ impl Row {
         self.aim();
     }
 
-    /// The window has another size. Nothing swings: it is the person's hand that moves it.
-    pub fn size(&mut self, width: f32, height: f32) {
+    /// The window's buttons take this much of its top.
+    pub fn clear(&mut self, clear: f32) {
+        self.outline.clear = clear;
+    }
+
+    /// The window has another size. Nothing swings: it is the person's hand that moves it. `tall` is the height that a
+    /// notice leaves, and if only that is new, it slides.
+    pub fn size(&mut self, width: f32, height: f32, tall: f32) {
+        let first = self.width == 0.0;
+        self.tall = tall;
+        if (self.width, self.height) == (width, height) {
+            return self.aim();
+        }
         (self.width, self.height) = (width, height);
+        if !first {
+            self.outline.hold();
+        }
         self.zone = (width * 0.16).clamp(136.0, 200.0);
         self.aim();
         self.rest();
+        if first {
+            self.outline.rest();
+        }
     }
 
     pub fn open(&self) -> Option<usize> {
@@ -186,6 +234,9 @@ impl Row {
         let zone = if self.dropping { self.zone.max(self.width * 0.34) } else { self.zone };
         let space = self.width - zone;
         let open = if self.open.is_some() { (self.height * OPEN).min(space * 0.6) } else { 0.0 };
+        if self.open.is_some() {
+            self.full = open;
+        }
         let closed = standing - usize::from(self.open.is_some());
         let calm = (self.width - self.zone) / standing.max(1) as f32;
         let calm = calm.max(if calm >= CLOSE { CLOSE } else { NARROWEST }).min(WIDEST);
@@ -198,7 +249,12 @@ impl Row {
         }
         self.coming.iter_mut().for_each(|spring| spring.target = each);
         self.leaving.target = 0.0;
-        self.room.target = (self.width - open - each * closed as f32).max(zone);
+        let room = (self.width - open - each * closed as f32).max(zone);
+        if room != self.room.target {
+            self.room.target = room;
+            self.room_from = self.room.at;
+        }
+        self.outline.aim(self.width - (self.width - room).round(), self.tall);
         self.scroll.target = self.scroll.target.clamp(0.0, self.beyond());
     }
 
@@ -215,6 +271,7 @@ impl Row {
         for spring in self.coming.iter_mut().chain([&mut self.leaving, &mut self.room, &mut self.scroll]) {
             *spring = Spring::resting(spring.target);
         }
+        self.words_for = self.room.target;
     }
 
     pub fn tick(&mut self, dt: f32) {
@@ -226,6 +283,10 @@ impl Row {
         self.coming.iter_mut().chain([&mut self.leaving]).for_each(|spring| spring.step(dt, PUSH));
         self.room.step(dt, PUSH);
         self.scroll.step(dt, SLIDE);
+        self.outline.tick(dt, PUSH);
+        if (self.room.at - self.room.target).abs() <= (self.room_from - self.room.target).abs() / 2.0 {
+            self.words_for = self.room.target;
+        }
     }
 
     /// Whether everything has come to rest.
@@ -237,23 +298,39 @@ impl Row {
         for spring in self.coming.iter_mut().chain([&mut self.leaving]) {
             still &= spring.settle(0.3);
         }
-        still & self.room.settle(0.3) & self.scroll.settle(0.3)
+        still & self.room.settle(0.3) & self.scroll.settle(0.3) & self.outline.settle()
     }
 
     /// The games in order, then the one leaving and those on their way, and the drop zone. On whole pixels, so no seam ever shows.
-    pub fn places(&self) -> (Vec<Place>, Vec<Place>, Place) {
+    pub fn places(&self) -> (Vec<Place>, Vec<Place>, Zone) {
         let mut edge = -self.scroll.at;
         let mut place = |width: f32, open: f32, flash: f32| {
             let x = edge.round();
             edge += width.max(0.0);
-            Place { x, width: edge.round() - x, open, flash }
+            Place { x, width: edge.round() - x, exact: width.max(0.0), open, flash }
         };
         let games: Vec<Place> =
             self.items.iter().map(|i| place(i.width.at, i.open.at.clamp(0.0, 1.0), i.flash)).collect();
         let coming = [&self.leaving].into_iter().chain(&self.coming).map(|spring| place(spring.at, 0.0, 0.0)).collect();
         // It stands at the end of the shelf, over the games that are scrolled out of sight, and never leaves a gap.
-        let x = (self.width - self.room.at).min(edge).round().max(0.0);
-        (games, coming, Place { x, width: self.width - x, open: 0.0, flash: 0.0 })
+        let exact = (self.width - self.room.at).min(edge).max(0.0);
+        let x = exact.round();
+        let (look, across, down) = self.outline.at(self.width - exact);
+        let zone = Zone {
+            x,
+            width: self.width - x,
+            exact: self.width - exact,
+            words_for: self.words_for,
+            words_look: self.outline.resting(self.words_for),
+            look,
+            across,
+            down,
+        };
+        (games, coming, zone)
+    }
+
+    pub fn full(&self) -> f32 {
+        self.full
     }
 }
 
@@ -267,7 +344,7 @@ mod tests {
 
     fn row(n: i64) -> Row {
         let mut row = Row::default();
-        row.size(1104.0, 600.0);
+        row.size(1104.0, 600.0, 600.0);
         row.set(&keys(n).iter().collect::<Vec<_>>(), false);
         row
     }
@@ -393,5 +470,41 @@ mod tests {
         let mut none = Row::default();
         none.step(1);
         assert_eq!(none.open(), None);
+    }
+
+    /// Every place where a dash begins, counted from the zone's fixed right side, and where its words are.
+    #[test]
+    fn nothing_in_the_drop_zone_goes_back_and_forth() {
+        for (from, to) in [(700.0, 100.0), (30.0, 700.0), (400.0, 30.0)] {
+            let mut row = row(4);
+            row.point(from);
+            run(&mut row);
+            row.point(to);
+            let mut path: Vec<[f32; 5]> = Vec::new();
+            loop {
+                row.tick(1.0 / 60.0);
+                let zone = row.places().2;
+                path.push([zone.across, zone.down, zone.exact, zone.look.inset, zone.words_for]);
+                if row.settle() {
+                    break;
+                }
+            }
+            for n in 0..5 {
+                // Way back against the way it is going, as far as anybody could see it.
+                let (mut top, mut bottom, mut turns, mut up) = (path[0][n], path[0][n], 0, None);
+                for at in path.iter().map(|step| step[n]) {
+                    (top, bottom) = (top.max(at), bottom.min(at));
+                    if at < top - 0.5 && up != Some(false) {
+                        turns += usize::from(up.is_some());
+                        (up, bottom) = (Some(false), at);
+                    }
+                    if at > bottom + 0.5 && up != Some(true) {
+                        turns += usize::from(up.is_some());
+                        (up, top) = (Some(true), at);
+                    }
+                }
+                assert!(turns <= 1, "{n} turns {turns} times: one soft landing is all");
+            }
+        }
     }
 }

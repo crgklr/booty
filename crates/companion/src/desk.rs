@@ -10,7 +10,7 @@ use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    thread,
+    thread::{self, JoinHandle},
 };
 
 type Open = dyn Fn(&Path) -> Result<Arc<dyn Outfit>, OpenProblem> + Send + Sync;
@@ -37,6 +37,8 @@ pub struct Desk {
     shared: Arc<Shared>,
     job: Option<Job>,
     cancel: Cancel,
+    /// Threads that have a file on the SD card open, and are about to close it.
+    leaving: Vec<JoinHandle<()>>,
     _watch: Watch,
 }
 
@@ -69,12 +71,17 @@ impl Desk {
             }
             tell(ALWAYS, News::Known(name));
         });
-        Self { world, send, round: 1, shared, job: None, cancel: Cancel::new(), _watch: watch }
+        Self { world, send, round: 1, shared, job: None, cancel: Cancel::new(), leaving: Vec::new(), _watch: watch }
     }
 
     /// Whether news of this round is about the SD card that is open now.
     pub fn is_now(&self, round: u64) -> bool {
         round == ALWAYS || round == self.round
+    }
+
+    /// The next eject waits for these.
+    pub fn wait_for(&mut self, leaving: Vec<JoinHandle<()>>) {
+        self.leaving = leaving;
     }
 
     /// Every order but `Quit`, which is the window's.
@@ -93,7 +100,10 @@ impl Desk {
             }
             Order::Eject(id) => {
                 let (maker, shared, tell) = (self.world.maker.clone(), self.shared.clone(), self.teller());
+                let leaving = std::mem::take(&mut self.leaving);
                 thread::spawn(move || {
+                    // A file that is still open would make the system say that the SD card is in use.
+                    leaving.into_iter().for_each(|reader| drop(reader.join()));
                     let end = maker.eject(&id);
                     if end.is_ok() {
                         *held(&shared.card) = None;

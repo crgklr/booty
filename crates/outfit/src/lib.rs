@@ -10,6 +10,7 @@ mod dropped;
 mod fetch;
 mod login;
 mod mp4;
+pub mod play;
 pub mod pretend;
 mod screenscraper;
 mod still;

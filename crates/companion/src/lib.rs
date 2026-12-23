@@ -1,6 +1,7 @@
 //! Booty's companion app: the window. What SD cards, games and art need is in `booty-cardmaker` and `booty-outfit`;
 //! what to do next is in `flow`; the look is shared with the door in `booty-ui`. See COMPANION.md.
 
+mod clip;
 mod desk;
 #[cfg(feature = "dev")]
 mod dev;
@@ -12,6 +13,7 @@ mod places;
 mod release;
 mod row;
 mod window;
+mod zone;
 
 #[allow(unsafe_code)] // Slint's generated code uses it for its item tables.
 mod screens {
