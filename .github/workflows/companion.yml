@@ -60,6 +60,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           # The helper belongs beside the program that starts it.
           copy target\debug\booty-sd-writer.exe target\debug\deps\booty-sd-writer.exe
+          (Get-Item target\debug\booty-sd-writer.exe).VersionInfo.FileDescription
           cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
         env:
           BOOTY_TEST_HOOK: pwsh -NoProfile -File ${{ github.workspace }}\crates\cardmaker\tests\drives\windows.ps1
