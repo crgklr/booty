@@ -56,7 +56,10 @@ export component Companion inherits Window {
         round(root.width * (root.back ? -1 : 1) * (root.now == kind ? root.away : root.away - 1) / 1px) * 1px
     }
 
-    FocusScope {
+    // Hears every key first. Where a screen has nothing to begin with, it holds the keyboard, but Tab never stops here.
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        init => { self.focus(); }
         capture-key-pressed(event) => {
             if (event.text == Key.Tab || event.text == Key.Backtab) {
                 Keyboard.used = true;
@@ -72,8 +75,8 @@ export component Companion inherits Window {
             }
             reject
         }
-        if root.shows(Kind.slot): Slot { x: root.place(Kind.slot); width: root.width; height: root.height; }
-        if root.shows(Kind.pick): Pick { x: root.place(Kind.pick); width: root.width; height: root.height; }
+        if root.shows(Kind.slot): Slot { x: root.place(Kind.slot); width: root.width; height: root.height; init => { keys.focus(); } }
+        if root.shows(Kind.pick): Pick { x: root.place(Kind.pick); width: root.width; height: root.height; init => { keys.focus(); } }
         // The keyboard goes to the new screen as it starts to come in.
         if root.shows(Kind.ask): Ask { x: root.place(Kind.ask); width: root.width; height: root.height; init => { self.take(); } }
         if root.shows(Kind.making): Making { x: root.place(Kind.making); width: root.width; height: root.height; init => { self.take(); } }

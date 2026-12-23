@@ -248,10 +248,14 @@ impl App {
         update(&self.drives, faces.collect());
     }
 
-    fn show_ask(&self) {
+    fn show_ask(&mut self) {
         let view = self.window.global::<AskView>();
         let (drive, question, why) = match &self.flow.scene {
-            Scene::Erase(drive) => (drive, Question::Erase, ""),
+            Scene::Erase(drive) => {
+                // They are the next thing to be seen.
+                PAINTINGS.iter().for_each(|system| drop(self.pictures.get(&painting(*system))));
+                (drive, Question::Erase, "")
+            }
             Scene::Failed { drive, failure, why, .. } => {
                 let question = match failure {
                     Failure::BadCard => Question::BadCard,
@@ -408,9 +412,12 @@ impl App {
             self.stills.retain(|key, _| self.keys.contains(key));
         }
         self.row.coming(coming.is_some());
+        let coming = coming.unwrap_or_default();
+        let (main, sub) = coming.split_once(": ").unwrap_or((&coming, ""));
         let mut faces: Vec<SpineFace> = games.iter().map(|game| self.face(game)).collect();
         faces.push(SpineFace {
-            main: capitals(coming.as_deref().unwrap_or_default()),
+            main: capitals(main),
+            rest: capitals(sub),
             field: slint::Color::from_rgb_u8(0x8A, 0x1D, 0x68),
             text_color: slint::Color::from_rgb_u8(255, 255, 255),
             got: got.max(0.0),

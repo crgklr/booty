@@ -105,14 +105,6 @@ export component Pick inherits Rectangle {
     property <length> share: root.all / max(1, root.shares);
     background: Theme.peach;
     clip: true;
-    public function take() { }
-    Lead {
-        x: 0px;
-        y: 0px;
-        height: 100%;
-        text: @tr("WHICH SD CARD?");
-        go => { PickView.about(); }
-    }
     for drive[n] in PickView.drives: Choice {
         x: Room.lead + n * root.share + (root.hot >= 0 && root.hot < n && root.count > 1 ? root.share * 0.35 : 0px);
         width: root.share * (root.hot == n && root.count > 1 ? 1.35 : 1) + 1px;
@@ -126,5 +118,12 @@ export component Pick inherits Rectangle {
             if (self.pointed) { root.hot = n; }
             else if (root.hot == n) { root.hot = -1; }
         }
+    }
+    Lead {
+        x: 0px;
+        y: 0px;
+        height: 100%;
+        text: @tr("WHICH SD CARD?");
+        go => { PickView.about(); }
     }
 }
