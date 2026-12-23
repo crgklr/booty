@@ -18,7 +18,8 @@ use std::{
 const MIB: usize = 1 << 20;
 /// Where the two sections of the test image start and how long they are, in MiB.
 const START: (usize, usize) = (4, 40);
-const GAMES: (usize, usize) = (44, 80);
+/// On Windows the helper goes on writing while the hook runs, so there must be enough to write for many seconds.
+const GAMES: (usize, usize) = (44, if cfg!(windows) { 2500 } else { 80 });
 
 /// Asks the hook to do something. `None` if this system cannot.
 fn hook(arguments: &[&str]) -> Option<String> {
@@ -269,8 +270,10 @@ fn sd_cards_on_this_system() {
 
     for stage in [Writing, CheckingCard, Opening] {
         say(&format!("pulled out while {stage:?}, then made again"));
+        let start = Instant::now();
         let end = rig.make(&next, &image, once(stage, |_| drop(hook(&["detach", "big"]))));
         assert_eq!(end, Err(Problem::CardGone));
+        println!("pulled out after {:.1?}", start.elapsed());
         let again = rig.attach("big");
         // By then everything was written and checked.
         assert!(stage == Opening || !again.is_booty(), "{again:?}");
