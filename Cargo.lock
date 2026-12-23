@@ -484,6 +484,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "booty-outfit"
+version = "0.1.0"
+dependencies = [
+ "booty-library",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "booty-proto"
 version = "0.1.0"
 dependencies = [
