@@ -700,11 +700,15 @@ dependencies = [
  "image",
  "keyring",
  "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "rfd",
  "slint",
  "slint-build",
  "thiserror 2.0.21",
+ "windows-sys 0.101.0",
  "winresource",
+ "x11rb",
 ]
 
 [[package]]

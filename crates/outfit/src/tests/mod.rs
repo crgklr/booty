@@ -35,6 +35,32 @@ impl Desk {
         desk
     }
 
+    /// Has the SD card reached through a link. Taking the link away is as near to pulling the SD card out as a test
+    /// comes on every system: its files may be open, and Windows moves no folder with an open file in it.
+    fn can_be_pulled_out(&self) {
+        fs::rename(self.at("sd"), self.at("pocket")).unwrap();
+        self.put_in();
+    }
+
+    fn put_in(&self) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(self.at("pocket"), self.at("sd")).unwrap();
+        // Only an administrator may make a link on Windows. This does the same, and anyone may.
+        #[cfg(windows)]
+        {
+            let mut link = std::process::Command::new("cmd");
+            link.args(["/c", "mklink", "/J"]).args([self.at("sd"), self.at("pocket")]);
+            assert!(link.output().unwrap().status.success());
+        }
+    }
+
+    fn pull_out(&self) {
+        #[cfg(unix)]
+        fs::remove_file(self.at("sd")).unwrap();
+        #[cfg(windows)]
+        fs::remove_dir(self.at("sd")).unwrap();
+    }
+
     fn at(&self, name: &str) -> PathBuf {
         self.dir.path().join(name)
     }

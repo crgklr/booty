@@ -292,6 +292,20 @@ fn ejecting_waits_for_the_art_and_never_cuts_a_copy_short() {
 }
 
 #[test]
+fn an_ejected_sd_card_that_is_listed_again_was_not_put_in() {
+    let mut flow = on_the_shelf(2);
+    assert_eq!(flow.eject().len(), 1);
+    news(&mut flow, News::Drives(vec![]));
+    news(&mut flow, News::Ejected(Ok(())));
+    assert!(news(&mut flow, News::Drives(vec![drive("A", 1, true)])).is_empty());
+    assert_eq!(flow.scene, Scene::SendOff { games: 2 });
+    assert!(flow.another().is_empty());
+    assert_eq!(flow.scene, Scene::PutIn);
+    // The same SD card, put in once more.
+    assert_eq!(news(&mut flow, News::Drives(vec![drive("A", 2, true)])).len(), 1);
+}
+
+#[test]
 fn an_eject_that_fails_can_be_tried_again() {
     let mut flow = on_the_shelf(2);
     assert_eq!(flow.eject().len(), 1);

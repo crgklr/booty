@@ -25,8 +25,11 @@ export global Motion {
 
 export component Companion inherits Window {
     title: "Booty";
-    preferred-width: 1200px;
-    preferred-height: 760px;
+    // Smaller where the screen is.
+    in property <length> opens-width: 1200px;
+    in property <length> opens-height: 760px;
+    preferred-width: root.opens-width;
+    preferred-height: root.opens-height;
     min-width: 900px;
     min-height: 600px;
     background: Theme.ink;

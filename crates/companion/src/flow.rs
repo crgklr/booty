@@ -768,7 +768,9 @@ impl Flow {
         let (drive, games) = (card.drive.clone(), card.shelf.games.len());
         match end {
             Ok(()) => {
-                self.passed = Some(drive.id).filter(|id| self.is_in(id));
+                // Even if it is not listed at this moment: a system may list it again after letting go of it, and what
+                // was put in anew is told apart by its count.
+                self.passed = Some(drive.id);
                 self.card = None;
                 self.scene = Scene::SendOff { games };
                 Vec::new()

@@ -6,6 +6,7 @@ mod desk;
 mod dev;
 mod flow;
 mod keychain;
+mod opening;
 mod pace;
 mod places;
 mod release;

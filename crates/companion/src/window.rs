@@ -3,6 +3,7 @@
 use crate::{
     desk::{Desk, World},
     flow::{Failure, Flow, News, Notice, Order, Over, Scene, Work},
+    opening,
     pace::minutes_and_seconds,
     row::Row,
     screens::*,
@@ -17,7 +18,10 @@ use booty_ui::{
 };
 use slint::{
     ComponentHandle, Model, ModelRc, SharedString, VecModel,
-    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+    winit_030::{
+        CustomApplicationHandler, EventResult, WinitWindowAccessor,
+        winit::{event::WindowEvent, event_loop::ActiveEventLoop},
+    },
 };
 use std::{
     cell::RefCell,
@@ -74,7 +78,26 @@ pub struct App {
     dropped: Vec<PathBuf>,
 }
 
+/// Slint makes the window right after this, and only from here on is it known what screens there are.
+struct Opening;
+
+impl CustomApplicationHandler for Opening {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) -> EventResult {
+        if let Some((size, position)) = opening::opening(event_loop) {
+            with_app(move |app| {
+                app.window.set_opens_width(size.width);
+                app.window.set_opens_height(size.height);
+                if let Some(position) = position {
+                    app.window.window().set_position(position);
+                }
+            });
+        }
+        EventResult::Propagate
+    }
+}
+
 pub fn run(world: World) -> anyhow::Result<()> {
+    slint::BackendSelector::new().with_winit_custom_application_handler(Opening).select()?;
     let window = Companion::new()?;
     let app = App::new(window.clone_strong(), world)?;
     APP.with(|slot| *slot.borrow_mut() = Some(app));

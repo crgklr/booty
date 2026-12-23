@@ -127,7 +127,9 @@ fn one_file_that_will_not_come_is_left_out() {
     shop.server.on("11/video", [Reply::CutOff(shop.clip.clone())]);
     let card = shop.card();
     let report = fetch(&card);
-    assert_eq!(report.without, [("Alpha".into(), ArtProblem::Gone), ("Alpha".into(), ArtProblem::Damaged)]);
+    // Two come at once, so either may be given up first.
+    assert_eq!(report.without.len(), 2);
+    assert!([ArtProblem::Gone, ArtProblem::Damaged].iter().all(|why| report.without.contains(&("Alpha".into(), *why))));
     assert_eq!((report.got, report.stopped, report.wanted.files), (2, vec![], 0), "nothing more to try today");
     assert_eq!(shop.art(), ALL[..2]);
     let asked = shop.server.asked().len();
@@ -152,7 +154,10 @@ fn a_changed_file_is_taken_only_if_it_fits() {
         shop.server.on("11/video", [Reply::File(new)]);
         let report = fetch(&shop.card());
         assert_eq!(report.stopped, []);
-        (report.got, report.without.into_iter().map(|(_, why)| why).collect::<Vec<_>>())
+        // The clip and the picture come from two sites at once, and either may be first.
+        let mut why: Vec<_> = report.without.into_iter().map(|(_, why)| why).collect();
+        why.sort_by_key(|why| *why == ArtProblem::Damaged);
+        (report.got, why)
     };
     let shot = jpeg(64, 48, 5);
     assert_eq!(try_with(png(800, 200, 2), clip(8, false), shot.clone()), (5, vec![]));
@@ -235,17 +240,18 @@ fn cancelling_ends_a_stuck_download_at_once() {
 #[test]
 fn an_sd_card_pulled_out_ends_it_and_the_rest_comes_later() {
     let shop = Shop::new();
+    shop.desk.can_be_pulled_out();
     shop.server.on("11/video", [Reply::Slow(shop.clip.clone())]);
     let card = shop.card();
     let mut pulled = false;
     let report = card.fetch_art(Some(&login()), &Cancel::new(), &mut |step| {
         if matches!(step, ArtStep::Coming { done: 3, .. }) && !pulled {
             pulled = true;
-            fs::rename(shop.desk.at("sd"), shop.desk.at("pocket")).unwrap();
+            shop.desk.pull_out();
         }
     });
     assert_eq!(report.stopped, [Stopped::Card(CardProblem::Gone)]);
-    fs::rename(shop.desk.at("pocket"), shop.desk.at("sd")).unwrap();
+    shop.desk.put_in();
     let report = fetch(&card);
     assert_eq!((report.got, report.stopped, shop.art()), (2, vec![], ALL.map(String::from).to_vec()));
 }
