@@ -9,7 +9,7 @@ User=tester
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/ttyS0
-Environment=BOOTY_TEST_HOOK=/test/linux.sh
+Environment=BOOTY_TEST_HOOK=/test/linux.sh BOOTY_TEST_IMAGE=/test/booty.img.xz
 ExecStart=/bin/sh -c "for n in big other small large locked; do /test/linux.sh detach $$n; done; /test/drives --ignored --nocapture; echo BOOTY TEST EXIT $$?"
 ExecStopPost=+/bin/systemctl poweroff --no-block
 

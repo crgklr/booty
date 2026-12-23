@@ -95,12 +95,12 @@ fn download(path: PathBuf) -> Download {
     Download { from: Source::File(path), sha256 }
 }
 
-/// The games drive is as big as the SD card, but for the start section and the file table.
-fn assert_full(card: &Card) {
+/// The games drive is as big as the SD card, but for what is before it and its own file table.
+fn assert_full(card: &Card, before_mib: usize) {
     let folder = card.games_drive().to_str().unwrap().to_string();
     let (size, drive) = (hook(&["size", &folder]).unwrap().parse::<u64>().unwrap(), card.drive().size);
     println!("{folder} is {size} of {drive} bytes");
-    assert!(size < drive && size + 200 * MIB as u64 > drive);
+    assert!(size < drive && size + ((before_mib + 150) * MIB) as u64 > drive);
 }
 
 /// Waits for the end, and calls `at` with each step while the work itself waits.
@@ -190,7 +190,7 @@ fn sd_cards_on_this_system() {
     say("a large one is full size at once, and a file far beyond the image's own end is kept");
     let large = rig.attach("large");
     let card = rig.make(&large, &rig.image(image::BOOTY, true), |_, _| {}).unwrap();
-    assert_full(&card);
+    assert_full(&card, image::GAMES);
     fs::write(card.games().join("far.bin"), noise(40 * MIB)).unwrap();
     rig.maker.eject(card.drive()).unwrap();
     rig.detach("large");
@@ -214,7 +214,7 @@ fn sd_cards_on_this_system() {
     use Stage::*;
     assert_eq!(stages, [CheckingFile, Asking, Writing, CheckingCard, Opening]);
     assert_eq!(card.version(), Some("0.1.0".into()));
-    assert_full(&card);
+    assert_full(&card, image::GAMES);
     let game = card.games().join("a game.bin");
     fs::write(&game, noise(3 * MIB)).unwrap();
     let made = rig.wait("a Booty SD card", |d| d.id == *card.drive() && d.is_booty());
@@ -309,4 +309,15 @@ fn sd_cards_on_this_system() {
     println!("still listed: {}", rig.maker.drives().unwrap().iter().any(|d| d.id == *card.drive()));
     println!("still open: {}", card.games().exists());
     rig.detach("other");
+
+    if let Some(real) = env::var_os("BOOTY_TEST_IMAGE").map(PathBuf::from).filter(|real| real.exists()) {
+        say("the real image");
+        let start = Instant::now();
+        let card = rig.make(&rig.attach("large"), &download(real), |_, _| {}).unwrap();
+        println!("in {:.1?}", start.elapsed());
+        assert_full(&card, 1284);
+        fs::write(card.games().join("a game.bin"), noise(3 * MIB)).unwrap();
+        rig.maker.eject(card.drive()).unwrap();
+        rig.detach("large");
+    }
 }

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Runs tests/drives.rs in a computer of its own (QEMU) that sees none of this one's disks: only files in target/vm.
+#   linux-vm.sh [the real booty-*.img.xz, to make an SD card of as well]
 set -eu
+image=${1:+$(realpath "$1")}
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../../.."
 mkdir -p target/vm/test
@@ -10,6 +12,7 @@ program=$(BOOTY_CPUS=2 BOOTY_JOBS=2 BOOTY_MEMORY=2g ./dev.sh env CARGO_TARGET_DI
   sed -n 's|.*"executable":"/app/\([^"]*/drives-[^"]*\)".*|\1|p')
 cp "$program" target/vm/test/drives
 cp "$here/linux.sh" target/vm/test/
+if [ -n "$image" ]; then cp "$image" target/vm/test/booty.img.xz; fi
 cd target/vm
 
 if [ ! -f system.img ] || [ "$here/Containerfile" -nt system.img ] || [ "$here/booty-test.service" -nt system.img ]; then
@@ -25,7 +28,7 @@ if [ ! -f system.img ] || [ "$here/Containerfile" -nt system.img ] || [ "$here/b
   truncate -s 0 system.tar
 fi
 truncate -s 0 test.img large.img big.img other.img small.img locked.img slot.img inside.img emmc.img
-truncate -s 200M test.img
+truncate -s 700M test.img
 mkfs.ext4 -q -F -d test test.img
 truncate -s 60000M large.img
 truncate -s 14000M big.img other.img locked.img
@@ -46,3 +49,11 @@ timeout 1500 nice qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 1536 -nogra
   -device ahci,id=sata -drive "if=none,$(file inside)" -device ide-hd,bus=sata.0,drive=inside \
   "$@" </dev/null | tee log
 grep -q 'BOOTY TEST EXIT 0' log
+
+# Then the Pi's own program looks at what was made. It must find nothing to do.
+cd ../..
+for disk in big large; do
+  ./dev.sh cargo run -q --manifest-path card/programs/Cargo.toml --target-dir target/programs -p booty-card -- \
+    grow "target/vm/$disk.img" | tee target/vm/pi.txt
+  grep -qx grown=false target/vm/pi.txt
+done
