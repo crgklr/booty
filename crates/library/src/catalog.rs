@@ -393,13 +393,13 @@ fn matcher(db: &Connection, games: &HashMap<i64, Entry>) -> rusqlite::Result<Mat
 }
 
 /// `media/igdb/x.jpg` in the catalog is `igdb/x.jpg` in the media folder. Anything that could lead outside it is refused.
-fn inside_media(path: &str) -> Result<PathBuf, ()> {
+pub(crate) fn inside_media(path: &str) -> Result<PathBuf, ()> {
     let path = Path::new(path.strip_prefix("media/").ok_or(())?);
     let plain = path.components().all(|c| matches!(c, Component::Normal(_)));
     if plain { Ok(path.to_path_buf()) } else { Err(()) }
 }
 
-fn bad(column: usize, what: &str) -> rusqlite::Error {
+pub(crate) fn bad(column: usize, what: &str) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(column, Type::Text, format!("not a usable {what}").into())
 }
 

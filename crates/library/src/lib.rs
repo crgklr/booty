@@ -3,6 +3,7 @@
 //! The catalog is read into memory once and never written. Everything returned is plain owned data.
 //! Calls that read or write the owner's data touch the disk, so none belong on the drawing thread.
 
+mod art;
 mod catalog;
 mod folder;
 mod letters;
@@ -14,12 +15,13 @@ mod owner;
 mod reader;
 mod rom_reader;
 
+pub use art::{Art, ArtClip, ArtFrom};
 pub use booty_proto::{Options, System};
 pub use booty_rom::OwnSetting;
 pub use catalog::CatalogError;
-pub use folder::{ScanError, ScanReport, ScanStep};
+pub use folder::{ScanError, ScanReport, ScanStep, title_of};
 pub use letters::{LetterGroup, letter_groups};
-pub use library::{Library, Places};
+pub use library::{Library, Places, Recognized};
 pub use matching::MatchedBy;
 pub use model::{
     Clip, Color, Colors, Credit, Crop, Filter, Game, GameFile, GameKey, GamePage, Gave, Highlight, Image, Need, Needs,
