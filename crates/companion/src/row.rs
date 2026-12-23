@@ -1,0 +1,361 @@
+//! Where every spine stands, and how the shelf moves. Widths are on springs and the places follow from them, so
+//! spines always touch, whatever else is going on.
+
+use booty_outfit::GameKey;
+use booty_ui::motion::{Feel, Spring};
+
+/// A spine is never wider, however few there are, nor too narrow to read. After that the shelf scrolls.
+const WIDEST: f32 = 118.0;
+const NARROWEST: f32 = 56.0;
+/// They may stand closer if that keeps all of them in sight, and closer still beside the open game.
+const CLOSE: f32 = 42.0;
+const PRESSED: f32 = 36.0;
+/// The open game: gameplay at 4:3 over a block of words, for the shelf's height.
+const OPEN: f32 = 0.967;
+const PUSH: Feel = Feel { speed: 17.0, damping: 0.78 };
+const SLIDE: Feel = Feel { speed: 15.0, damping: 1.0 };
+const FLASH: f32 = 0.22;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Place {
+    pub x: f32,
+    pub width: f32,
+    pub open: f32,
+    pub flash: f32,
+}
+
+struct Item {
+    key: GameKey,
+    width: Spring,
+    open: Spring,
+    flash: f32,
+}
+
+pub struct Row {
+    items: Vec<Item>,
+    /// The game being copied stands at the end.
+    coming: Spring,
+    is_coming: bool,
+    /// The drop zone: the rest of the shelf, and never less than `zone`.
+    room: Spring,
+    zone: f32,
+    /// Files are over the window.
+    dropping: bool,
+    scroll: Spring,
+    width: f32,
+    height: f32,
+    open: Option<usize>,
+}
+
+impl Default for Row {
+    fn default() -> Self {
+        let still = Spring::resting(0.0);
+        Self {
+            items: Vec::new(),
+            coming: still,
+            is_coming: false,
+            room: still,
+            zone: 0.0,
+            dropping: false,
+            scroll: still,
+            width: 0.0,
+            height: 0.0,
+            open: None,
+        }
+    }
+}
+
+impl Row {
+    /// Takes in what is on the SD card now. A game that is `new` grows in, white as after a hit.
+    pub fn set(&mut self, keys: &[&GameKey], new: bool) {
+        let open = self.open.and_then(|n| self.items.get(n)).map(|item| item.key.clone());
+        let mut before = std::mem::take(&mut self.items);
+        for key in keys {
+            let item = match before.iter().position(|item| item.key == **key) {
+                Some(n) => before.swap_remove(n),
+                None => Item {
+                    key: (*key).clone(),
+                    width: Spring::resting(0.0),
+                    open: Spring::resting(0.0),
+                    flash: if new { 1.0 } else { 0.0 },
+                },
+            };
+            self.items.push(item);
+        }
+        self.open = open.and_then(|key| self.items.iter().position(|item| item.key == key));
+        self.aim();
+        if !new {
+            self.rest();
+        }
+    }
+
+    pub fn coming(&mut self, yes: bool) {
+        if self.is_coming != yes {
+            self.is_coming = yes;
+            self.aim();
+            if yes {
+                self.scroll.target = self.beyond();
+            }
+        }
+    }
+
+    pub fn dropping(&mut self, yes: bool) {
+        self.dropping = yes;
+        if yes {
+            self.open = None;
+        }
+        self.aim();
+    }
+
+    /// The window has another size. Nothing swings: it is the person's hand that moves it.
+    pub fn size(&mut self, width: f32, height: f32) {
+        (self.width, self.height) = (width, height);
+        self.zone = (width * 0.16).clamp(136.0, 200.0);
+        self.aim();
+        self.rest();
+    }
+
+    pub fn open(&self) -> Option<usize> {
+        self.open
+    }
+
+    /// The mouse is here. What it is over is decided by where things are going, not by where they are on the way.
+    pub fn point(&mut self, x: f32) {
+        if self.dropping {
+            return;
+        }
+        let mut edge = -self.scroll.target;
+        let mut over = None;
+        let x = if x < self.width - self.room.target { x } else { f32::INFINITY };
+        for (n, item) in self.items.iter().enumerate() {
+            if (edge..edge + item.width.target).contains(&x) {
+                over = Some(n);
+            }
+            edge += item.width.target;
+        }
+        self.set_open(over);
+    }
+
+    pub fn leave(&mut self) {
+        self.set_open(None);
+    }
+
+    pub fn step(&mut self, by: isize) {
+        let last = self.items.len().checked_sub(1);
+        let to = match self.open {
+            Some(n) => n.saturating_add_signed(by),
+            None if by > 0 => 0,
+            None => usize::MAX,
+        };
+        self.set_open(last.map(|last| to.min(last)));
+    }
+
+    pub fn turn(&mut self, by: f32) {
+        self.scroll.target = (self.scroll.target - by).clamp(0.0, self.beyond());
+    }
+
+    fn set_open(&mut self, open: Option<usize>) {
+        if open == self.open {
+            return;
+        }
+        self.open = open;
+        self.aim();
+        // The open game is always whole.
+        if let Some(n) = open {
+            let left: f32 = self.items[..n].iter().map(|item| item.width.target).sum();
+            let right = left + self.items[n].width.target;
+            let space = self.width - self.room.target;
+            self.scroll.target = self.scroll.target.clamp((right - space).max(0.0).min(left), left);
+        }
+    }
+
+    /// Sets where everything is going.
+    fn aim(&mut self) {
+        let standing = self.items.len() + usize::from(self.is_coming);
+        // With files over the window the drop zone comes toward them.
+        let zone = if self.dropping { self.zone.max(self.width * 0.34) } else { self.zone };
+        let space = self.width - zone;
+        let open = if self.open.is_some() { (self.height * OPEN).min(space * 0.6) } else { 0.0 };
+        let closed = standing - usize::from(self.open.is_some());
+        let calm = (self.width - self.zone) / standing.max(1) as f32;
+        let calm = calm.max(if calm >= CLOSE { CLOSE } else { NARROWEST }).min(WIDEST);
+        let pressed = (space - open) / closed.max(1) as f32;
+        let each = if pressed >= PRESSED { pressed.min(calm) } else { calm };
+        for (n, item) in self.items.iter_mut().enumerate() {
+            let is_open = self.open == Some(n);
+            item.width.target = if is_open { open } else { each };
+            item.open.target = if is_open { 1.0 } else { 0.0 };
+        }
+        self.coming.target = if self.is_coming { each } else { 0.0 };
+        self.room.target = (self.width - open - each * closed as f32).max(zone);
+        self.scroll.target = self.scroll.target.clamp(0.0, self.beyond());
+    }
+
+    fn beyond(&self) -> f32 {
+        let all: f32 = self.items.iter().map(|item| item.width.target).sum();
+        (all + self.coming.target + self.room.target - self.width).max(0.0)
+    }
+
+    fn rest(&mut self) {
+        for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open]) {
+            *spring = Spring::resting(spring.target);
+        }
+        for spring in [&mut self.coming, &mut self.room, &mut self.scroll] {
+            *spring = Spring::resting(spring.target);
+        }
+    }
+
+    pub fn tick(&mut self, dt: f32) {
+        for item in &mut self.items {
+            item.width.step(dt, PUSH);
+            item.open.step(dt, Feel { damping: 1.0, ..PUSH });
+            item.flash = (item.flash - dt / FLASH).max(0.0);
+        }
+        self.coming.step(dt, PUSH);
+        self.room.step(dt, PUSH);
+        self.scroll.step(dt, SLIDE);
+    }
+
+    /// Whether everything has come to rest.
+    pub fn settle(&mut self) -> bool {
+        let mut still = true;
+        for item in &mut self.items {
+            still &= item.width.settle(0.3) & item.open.settle(0.004) & (item.flash == 0.0);
+        }
+        still & self.coming.settle(0.3) & self.room.settle(0.3) & self.scroll.settle(0.3)
+    }
+
+    /// The games in order, the one being copied, and the drop zone. On whole pixels, so no seam ever shows.
+    pub fn places(&self) -> (Vec<Place>, Place, Place) {
+        let mut edge = -self.scroll.at;
+        let mut place = |width: f32, open: f32, flash: f32| {
+            let x = edge.round();
+            edge += width.max(0.0);
+            Place { x, width: edge.round() - x, open, flash }
+        };
+        let games: Vec<Place> =
+            self.items.iter().map(|i| place(i.width.at, i.open.at.clamp(0.0, 1.0), i.flash)).collect();
+        let coming = place(self.coming.at, 0.0, 0.0);
+        // It stands at the end of the shelf, over the games that are scrolled out of sight, and never leaves a gap.
+        let x = (self.width - self.room.at).min(edge).round().max(0.0);
+        (games, coming, Place { x, width: self.width - x, open: 0.0, flash: 0.0 })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keys(n: i64) -> Vec<GameKey> {
+        (0..n).map(GameKey::Catalog).collect()
+    }
+
+    fn row(n: i64) -> Row {
+        let mut row = Row::default();
+        row.size(1104.0, 600.0);
+        row.set(&keys(n).iter().collect::<Vec<_>>(), false);
+        row
+    }
+
+    fn run(row: &mut Row) {
+        for _ in 0..2000 {
+            row.tick(1.0 / 240.0);
+        }
+        assert!(row.settle());
+    }
+
+    /// Where the last spine ends, after checking that they touch and the drop zone is there.
+    fn end(row: &Row) -> f32 {
+        let (games, coming, room) = row.places();
+        let all: Vec<Place> = games.into_iter().chain([coming]).collect();
+        for pair in all.windows(2) {
+            assert_eq!(pair[0].x + pair[0].width, pair[1].x, "spines touch");
+        }
+        let end = all.last().map_or(0.0, |p| p.x + p.width);
+        assert!(room.x <= end && room.x + room.width == 1104.0 && room.width >= 176.0, "{room:?}");
+        end
+    }
+
+    #[test]
+    fn the_drop_zone_is_always_in_sight_and_the_shelf_has_no_gap() {
+        for n in [0, 1, 3, 9, 15, 19, 150] {
+            let mut row = row(n);
+            if (1..=20).contains(&n) {
+                assert_eq!(end(&row), row.places().2.x, "{n} games are all in sight");
+            }
+            row.point(1.0);
+            run(&mut row);
+            end(&row);
+            row.dropping(true);
+            run(&mut row);
+            end(&row);
+            assert!(row.places().2.width >= 375.0);
+        }
+    }
+
+    #[test]
+    fn a_big_library_scrolls_and_the_open_game_is_whole() {
+        let mut row = row(100);
+        assert_eq!(row.places().0[0].width, NARROWEST);
+        row.turn(-99999.0);
+        run(&mut row);
+        let space = row.places().2.x;
+        assert_eq!(end(&row), space, "the last game can be seen");
+        for x in [0.0, space - 1.0] {
+            row.leave();
+            row.point(x);
+            run(&mut row);
+            let open = row.places().0[row.open().unwrap()];
+            assert!(open.x >= 0.0 && open.x + open.width <= space, "{open:?}");
+        }
+    }
+
+    #[test]
+    fn a_game_being_copied_is_in_sight() {
+        let mut row = row(100);
+        row.coming(true);
+        run(&mut row);
+        let (_, coming, room) = row.places();
+        assert_eq!(coming.x + coming.width, room.x);
+    }
+
+    #[test]
+    fn the_mouse_can_rest_on_an_open_game() {
+        let mut row = row(15);
+        for x in (0..1104).step_by(7) {
+            row.point(x as f32);
+            let open = row.open();
+            row.point(x as f32);
+            assert_eq!(row.open(), open, "at {x}");
+        }
+    }
+
+    #[test]
+    fn a_new_game_grows_in_and_the_open_one_stays_open() {
+        let mut row = row(4);
+        row.point(130.0);
+        assert_eq!(row.open(), Some(1));
+        let mut all = keys(4);
+        all.insert(0, GameKey::Catalog(9));
+        row.set(&all.iter().collect::<Vec<_>>(), true);
+        assert_eq!(row.open(), Some(2));
+        let first = row.places().0[0];
+        assert_eq!((first.width, first.flash), (0.0, 1.0));
+        run(&mut row);
+        assert!(row.places().0[0].width > 60.0);
+    }
+
+    #[test]
+    fn the_arrows_stop_at_the_ends() {
+        let mut row = row(3);
+        row.step(1);
+        assert_eq!(row.open(), Some(0));
+        row.step(-1);
+        assert_eq!(row.open(), Some(0));
+        (0..9).for_each(|_| row.step(1));
+        assert_eq!(row.open(), Some(2));
+        let mut none = Row::default();
+        none.step(1);
+        assert_eq!(none.open(), None);
+    }
+}

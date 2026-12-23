@@ -1,0 +1,66 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Down } from "@booty/words.slint";
+import { Keyboard } from "key.slint";
+import { Touch } from "@booty/block.slint";
+
+// The measures every screen shares. The window can be any size, so they follow its height.
+export global Room {
+    out property <length> lead: 96px;
+    pure public function band(height: length) -> length { round(clamp(height * 0.21, 120px, 210px) / 1px) * 1px }
+}
+
+// The black spine at the left: what this is, with the logo at its foot. It opens About.
+export component Lead inherits Rectangle {
+    in property <string> text;
+    in property <bool> logo: true;
+    in property <bool> opens: true;
+    callback go;
+    width: Room.lead;
+    background: Theme.white.mix(Theme.ink, touch.pressed || scope.down ? 1 : 0);
+    animate background { duration: touch.pressed || scope.down ? 0ms : 110ms; }
+    clip: true;
+    property <length> size: min(48px, (root.height - 2 * Theme.margin - 110px) / max(0.1, Ink.width(root.text, Face.poster)));
+    accessible-role: button;
+    accessible-label: @tr("About Booty");
+    accessible-action-default => { root.go(); }
+    scope := FocusScope {
+        property <bool> down;
+        enabled: root.opens;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { self.down = true; return accept; }
+            reject
+        }
+        key-released(event) => {
+            if (self.down) { self.down = false; root.go(); return accept; }
+            reject
+        }
+        focus-lost(reason) => { self.down = false; }
+    }
+    touch := TouchArea {
+        enabled: root.opens;
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+        clicked => { root.go(); }
+    }
+    Down {
+        x: (root.width + root.size * Theme.cap) / 2;
+        y: Theme.margin;
+        text: root.text;
+        face: Face.poster;
+        size: root.size;
+        color: touch.pressed || scope.down ? Theme.ink : Theme.white;
+    }
+    if root.logo: Image {
+        x: 12px;
+        y: root.height - self.height - 16px;
+        width: 72px;
+        height: 67.9px;
+        source: @image-url("@booty/../assets/booty.png");
+    }
+    Rectangle {
+        x: 0px;
+        y: parent.height - self.height;
+        width: 100%;
+        height: scope.has-focus && Keyboard.used ? 12px : 0px;
+        background: Theme.white;
+    }
+}

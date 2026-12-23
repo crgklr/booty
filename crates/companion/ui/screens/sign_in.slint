@@ -1,0 +1,144 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Fitted, Paragraph } from "@booty/words.slint";
+import { Key } from "../parts/key.slint";
+import { Room } from "../parts/lead.slint";
+
+export global SignInView {
+    in property <image> arcade;
+    // What ScreenScraper said, or empty.
+    in property <string> trouble;
+    in property <bool> asking;
+    // The name of who signed in before.
+    in property <string> known;
+    callback sign-in(string, string);
+    callback close;
+}
+
+component Field inherits Rectangle {
+    in property <string> label;
+    in property <bool> secret;
+    in property <bool> wrong;
+    in property <bool> enabled: true;
+    in-out property <string> text <=> input.text;
+    callback done;
+    public function take() { input.focus(); }
+    background: root.wrong ? Theme.yellow : Theme.white;
+    clip: true;
+    Words { x: 20px; y: root.height * 0.16; text: root.label; size: 22px; }
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    input := TextInput {
+        x: 20px;
+        y: root.height * 0.36;
+        width: root.width - 40px;
+        height: root.height * 0.52;
+        enabled: root.enabled;
+        single-line: true;
+        vertical-alignment: center;
+        input-type: root.secret ? InputType.password : InputType.text;
+        font-family: Theme.family(root.secret ? Face.body : Face.label);
+        font-weight: 400;
+        font-size: 40px;
+        color: Theme.ink;
+        text-cursor-width: 4px;
+        selection-background-color: Theme.pink;
+        selection-foreground-color: Theme.white;
+        accessible-label: root.label;
+        accepted => { root.done(); }
+    }
+    Rectangle {
+        x: 0px;
+        y: parent.height - self.height;
+        width: 100%;
+        height: input.has-focus ? 8px : 0px;
+        animate height { duration: 90ms; }
+        background: Theme.pink;
+    }
+}
+
+export component SignIn inherits Rectangle {
+    property <length> band: Room.band(root.height);
+    property <length> left: round(root.width * 0.4 / 1px) * 1px;
+    property <length> wide: root.width - root.left;
+    property <length> tall: root.height - root.band;
+    property <length> field: min(126px, root.tall * 0.21);
+    background: Theme.peach;
+    clip: true;
+    public function take() { if (name.text == "") { name.take(); } else { password.take(); } }
+    function send() {
+        if (name.text == "") { name.take(); }
+        else if (password.text == "") { password.take(); }
+        else { SignInView.sign-in(name.text, password.text); }
+    }
+    init => { name.text = SignInView.known; }
+
+    Image { x: 0px; y: 0px; width: root.left; height: 100%; source: SignInView.arcade; image-fit: cover; }
+    title := Fitted {
+        x: root.left + 32px;
+        y: root.tall * 0.08;
+        text: "SCREENSCRAPER";
+        room: root.wide - 64px;
+        largest: root.tall * 0.24;
+    }
+    Paragraph {
+        x: root.left + 32px;
+        y: title.y + title.tall + root.tall * 0.05;
+        room: root.wide - 64px;
+        size: 26px;
+        lead: 36px;
+        text: SignInView.trouble != "" ? SignInView.trouble
+            : @tr("Your own account there brings the art and video for your games.");
+    }
+    name := Field {
+        x: root.left + 32px;
+        y: root.tall - 2 * root.field - 16px - 44px;
+        width: root.wide - 64px;
+        height: root.field;
+        label: @tr("Name");
+        wrong: SignInView.trouble != "";
+        enabled: !SignInView.asking;
+        done => { password.take(); }
+    }
+    password := Field {
+        x: name.x;
+        y: name.y + root.field + 16px;
+        width: name.width;
+        height: root.field;
+        label: @tr("Password");
+        secret: true;
+        wrong: name.wrong;
+        enabled: name.enabled;
+        done => { root.send(); }
+    }
+    Key {
+        x: root.left;
+        y: root.tall;
+        width: root.wide * 0.236;
+        height: root.band;
+        text: @tr("Not now");
+        size: 30px;
+        fill: Theme.char(0.12);
+        go => { password.text = ""; SignInView.close(); }
+    }
+    Key {
+        x: root.left + root.wide * 0.236;
+        y: root.tall;
+        width: root.wide * 0.347;
+        height: root.band;
+        text: @tr("Make a free account");
+        size: 30px;
+        fill: Theme.char(0.22);
+        go => { Platform.open-url("https://www.screenscraper.fr/membreinscription.php"); }
+    }
+    Key {
+        x: root.left + root.wide * 0.583;
+        y: root.tall;
+        width: root.width - self.x;
+        height: root.band;
+        big: true;
+        most: 56px;
+        text: SignInView.asking ? @tr("SIGNING IN") : @tr("SIGN IN");
+        enabled: !SignInView.asking;
+        fill: SignInView.asking ? #000000.mix(Theme.pink, 0.35) : Theme.pink;
+        go => { root.send(); }
+    }
+}

@@ -1,0 +1,886 @@
+//! What the app is doing, and what comes next. No screens, no threads, no clock: news goes in, orders come out.
+
+use crate::{
+    pace::Pace,
+    release::{Release, newer},
+};
+use booty_cardmaker::{Drive, DriveId, Problem, Progress, Stage};
+use booty_outfit::{
+    AddReport, AddStep, ArtReport, ArtStep, CardProblem, Dropped, LoginProblem, OpenProblem, Refused, ScanStep, Shelf,
+    Space, Stopped,
+};
+use std::{path::PathBuf, time::Duration};
+
+/// What has happened elsewhere.
+#[derive(Debug)]
+pub enum News {
+    Drives(Vec<Drive>),
+    /// The login kept from last time, once the keychain has answered.
+    Known(Option<String>),
+    Making(Progress),
+    /// The SD card is made, and this is what the computer calls it now.
+    Made(Result<DriveId, Problem>),
+    Updated(Result<(), Problem>),
+    Opened(Result<Opened, CannotOpen>),
+    Scanning(ScanStep, Shelf),
+    Scanned(Result<Shelf, Stopped>),
+    Adding(AddStep, Option<Shelf>),
+    Added(AddReport, Shelf, Option<Space>),
+    Art(ArtStep, Option<Shelf>),
+    ArtDone(ArtReport, Shelf, Option<Space>),
+    /// The name that signed in.
+    SignedIn(Result<String, LoginProblem>),
+    Ejected(Result<(), Problem>),
+}
+
+#[derive(Debug, Clone)]
+pub struct Opened {
+    pub space: Option<Space>,
+    pub version: Option<String>,
+}
+
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum CannotOpen {
+    #[error(transparent)]
+    Maker(Problem),
+    #[error(transparent)]
+    Outfit(OpenProblem),
+}
+
+/// What to have done. Each long one ends with its own news.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Order {
+    Make(Drive),
+    Update,
+    Open(Drive),
+    Add(Vec<PathBuf>),
+    Art,
+    /// Whatever is going on. Its news still comes.
+    Stop,
+    Eject(DriveId),
+    SignOut,
+    /// Everything has ended, so the window can close.
+    Quit,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Scene {
+    PutIn,
+    /// A Booty SD card is being opened.
+    Opening(Drive),
+    Pick,
+    Erase(Drive),
+    Making { drive: Drive, update: bool, progress: Option<Progress>, left: Option<Duration>, stopping: bool },
+    Failed { drive: Drive, failure: Failure, why: String, again: Again },
+    /// The open SD card and its games.
+    Shelf,
+    /// It came out while it was in use.
+    Pulled,
+    Ejecting,
+    SendOff { games: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failure {
+    BadCard,
+    /// Writing began and did not end: there is nothing on the SD card now.
+    Unfinished,
+    Offline,
+    Permission,
+    NoImage,
+    NotBooty,
+    Other,
+}
+
+/// What trying again means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Again {
+    Make,
+    Open,
+    Update,
+    Eject,
+}
+
+/// On top of the scene, which goes on underneath.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Over {
+    LeftOut,
+    SignIn { trouble: String, asking: bool },
+    About,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Work {
+    Resting,
+    Looking { done: usize, of: usize },
+    Copying { title: String, done: usize, of: usize, written: u64, total: u64, left: Option<Duration> },
+    Art { title: String, bytes: u64, total: u64, left: Option<Duration> },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Notice {
+    SignIn,
+    Tomorrow { games: usize },
+    Offline,
+    Full { games: usize },
+    NoArt,
+    Other(String),
+}
+
+#[derive(Debug)]
+pub struct Card {
+    pub drive: Drive,
+    pub shelf: Shelf,
+    pub space: Option<Space>,
+    pub version: Option<String>,
+    pub work: Work,
+    pub stopping: bool,
+    pub refused: Vec<Dropped>,
+    pub notice: Option<Notice>,
+    /// Being copied now, and dropped since.
+    batch: Vec<PathBuf>,
+    queue: Vec<PathBuf>,
+    /// Of the batch, not on the SD card yet.
+    waiting: usize,
+    /// These files were on their way when the SD card came out, so some of them can be there already.
+    resumed: bool,
+    /// The art was asked for since the last new game. What did not come will not come now.
+    asked_for_art: bool,
+    then: Then,
+}
+
+/// What waits for the work to end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Then {
+    CarryOn,
+    Update,
+    Eject,
+    Erase,
+}
+
+pub struct Flow {
+    pub scene: Scene,
+    pub over: Option<Over>,
+    pub drives: Vec<Drive>,
+    pub card: Option<Card>,
+    /// Who is signed in to ScreenScraper. The outer `None`: the keychain has not answered yet.
+    pub login: Option<Option<String>>,
+    release: Release,
+    can_download: bool,
+    /// Left alone until it is taken out: it was ejected, or the person wants another.
+    passed: Option<DriveId>,
+    /// Notices that were answered with OK, or Not now, are not shown again.
+    seen_sign_in: bool,
+    seen_no_art: bool,
+    closing: bool,
+    pace: Pace,
+}
+
+type Orders = Vec<Order>;
+
+impl Flow {
+    pub fn new(release: Release, can_download: bool) -> Self {
+        Self {
+            scene: Scene::PutIn,
+            over: None,
+            drives: Vec::new(),
+            card: None,
+            login: None,
+            release,
+            can_download,
+            passed: None,
+            seen_sign_in: false,
+            seen_no_art: false,
+            closing: false,
+            pace: Pace::default(),
+        }
+    }
+
+    /// The SD cards to pick from.
+    pub fn choices(&self) -> Vec<&Drive> {
+        self.drives.iter().filter(|d| self.passed.as_ref() != Some(&d.id)).collect()
+    }
+
+    pub fn can_update(&self) -> bool {
+        let there = self.card.as_ref().and_then(|c| c.version.as_deref());
+        self.release.update.as_ref().is_some_and(|(_, version)| newer(version, there))
+    }
+
+    /// How many games went no further when the SD card came out.
+    pub fn waiting(&self) -> usize {
+        self.card.as_ref().map_or(0, |c| c.waiting + c.queue.len())
+    }
+
+    pub fn news(&mut self, news: News, now: Duration) -> Orders {
+        let mut orders = self.take_in(news, now);
+        if self.closing && self.at_rest() {
+            orders = vec![Order::Quit];
+        }
+        orders
+    }
+
+    fn take_in(&mut self, news: News, now: Duration) -> Orders {
+        match news {
+            News::Drives(drives) => return self.drives(drives),
+            News::Known(name) => {
+                self.login = Some(name);
+                return self.carry_on();
+            }
+            News::Making(at) => {
+                let time = self.pace.left(now, at.done, at.total);
+                if let Scene::Making { progress, left, .. } = &mut self.scene {
+                    if progress.is_none_or(|p| p.stage != at.stage) {
+                        self.pace = Pace::default();
+                    }
+                    (*progress, *left) = (Some(at), time);
+                }
+            }
+            News::Made(end) => return self.made(end),
+            News::Updated(end) => return self.updated(end),
+            News::Opened(end) => return self.opened(end),
+            News::Scanning(step, shelf) => {
+                if let Some(card) = self.card.as_mut().filter(|c| matches!(c.work, Work::Looking { .. })) {
+                    card.shelf = shelf;
+                    if let (ScanStep::Reading { done, of } | ScanStep::Fingerprints { done, of }, false) =
+                        (step, card.stopping)
+                    {
+                        card.work = Work::Looking { done, of };
+                    }
+                }
+            }
+            News::Scanned(end) => {
+                let Some(card) = working(&mut self.card) else { return Vec::new() };
+                match end {
+                    Ok(shelf) => card.shelf = shelf,
+                    Err(why) => return self.interrupted(why),
+                }
+                return self.work_ended();
+            }
+            News::Adding(step, shelf) => self.adding(step, shelf, now),
+            News::Added(report, shelf, space) => return self.added(report, shelf, space),
+            News::Art(step, shelf) => {
+                let Some(card) = working(&mut self.card) else { return Vec::new() };
+                if let Some(shelf) = shelf {
+                    card.shelf = shelf;
+                }
+                if let ArtStep::Coming { title, bytes, total, .. } = step {
+                    let left = self.pace.left(now, bytes, total);
+                    card.work = Work::Art { title, bytes, total, left };
+                }
+            }
+            News::ArtDone(report, shelf, space) => return self.art_done(report, shelf, space),
+            News::SignedIn(end) => return self.signed_in(end),
+            News::Ejected(end) => return self.ejected(end),
+        }
+        Vec::new()
+    }
+
+    // ---- SD cards coming and going
+
+    fn drives(&mut self, drives: Vec<Drive>) -> Orders {
+        self.drives = drives;
+        if self.passed.as_ref().is_some_and(|id| !self.is_in(id)) {
+            self.passed = None;
+        }
+        match &self.scene {
+            Scene::PutIn | Scene::Pick => self.choose(),
+            Scene::Opening(drive) | Scene::Erase(drive) if !self.is_in(&drive.id) => {
+                self.card = None;
+                self.choose()
+            }
+            // An SD card that lost its work is worth a word, also after it is out.
+            Scene::Failed { drive, failure, .. } if !self.is_in(&drive.id) => {
+                if *failure == Failure::Unfinished && self.choices().is_empty() {
+                    return Vec::new();
+                }
+                self.card = None;
+                self.choose()
+            }
+            Scene::Shelf => {
+                let gone = self.card.as_ref().is_some_and(|c| !self.is_in(&c.drive.id));
+                if gone { self.pulled() } else { Vec::new() }
+            }
+            Scene::Pulled => {
+                let Some(old) = self.card.as_ref().map(|c| c.drive.id.clone()) else { return self.choose() };
+                let same = |id: &DriveId| (&id.model, &id.serial, id.size) == (&old.model, &old.serial, old.size);
+                match self.drives.iter().find(|d| d.is_booty() && same(&d.id)).cloned() {
+                    Some(drive) => self.open(drive),
+                    None => Vec::new(),
+                }
+            }
+            Scene::SendOff { .. } if !self.choices().is_empty() => self.choose(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn is_in(&self, id: &DriveId) -> bool {
+        self.drives.iter().any(|d| d.id == *id)
+    }
+
+    /// Which screen the SD cards that are in ask for. The only Booty one is opened without a question.
+    fn choose(&mut self) -> Orders {
+        let choices = self.choices();
+        let mut booty = choices.iter().filter(|d| d.is_booty());
+        if let (Some(&drive), None) = (booty.next(), booty.next()) {
+            let drive = drive.clone();
+            return self.open(drive);
+        }
+        self.scene = if choices.is_empty() { Scene::PutIn } else { Scene::Pick };
+        Vec::new()
+    }
+
+    fn open(&mut self, drive: Drive) -> Orders {
+        self.scene = Scene::Opening(drive.clone());
+        vec![Order::Open(drive)]
+    }
+
+    pub fn pick(&mut self, n: usize) -> Orders {
+        let Some(drive) = self.choices().get(n).map(|d| (*d).clone()) else { return Vec::new() };
+        if drive.is_booty() {
+            return self.open(drive);
+        }
+        self.erase(drive)
+    }
+
+    /// Asks. There is no need to frighten anyone when there is nothing to write.
+    fn erase(&mut self, drive: Drive) -> Orders {
+        self.scene = if self.release.image.is_some() {
+            Scene::Erase(drive)
+        } else {
+            Scene::Failed { drive, failure: Failure::NoImage, why: String::new(), again: Again::Make }
+        };
+        Vec::new()
+    }
+
+    /// Erase it.
+    pub fn erase_it(&mut self) -> Orders {
+        let Scene::Erase(drive) = &self.scene else { return Vec::new() };
+        let drive = drive.clone();
+        self.make(drive)
+    }
+
+    fn make(&mut self, drive: Drive) -> Orders {
+        self.card = None;
+        self.start_making(drive.clone(), false);
+        vec![Order::Make(drive)]
+    }
+
+    fn start_making(&mut self, drive: Drive, update: bool) {
+        self.pace = Pace::default();
+        self.scene = Scene::Making { drive, update, progress: None, left: None, stopping: false };
+    }
+
+    /// The harmless answer to any question.
+    pub fn keep(&mut self) -> Orders {
+        match self.scene.clone() {
+            Scene::Erase(_) if self.card.is_some() => self.back_to_shelf(),
+            Scene::Erase(_) => self.choose(),
+            Scene::Failed { drive, failure: Failure::BadCard, .. } => self.make(drive),
+            Scene::Failed { .. } if self.card.is_some() => self.back_to_shelf(),
+            Scene::Failed { drive, again, .. } => {
+                if again == Again::Open {
+                    self.passed = Some(drive.id);
+                }
+                self.choose()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The other answer.
+    pub fn again(&mut self) -> Orders {
+        let Scene::Failed { drive, failure, again, .. } = self.scene.clone() else { return self.erase_it() };
+        if !self.is_in(&drive.id) {
+            self.card = None;
+            return self.choose();
+        }
+        match (failure, again) {
+            (Failure::BadCard, _) => {
+                self.passed = Some(drive.id);
+                self.choose()
+            }
+            (Failure::NoImage, _) => self.keep(),
+            (Failure::NotBooty, _) => self.erase(drive),
+            (_, Again::Make) => self.make(drive),
+            (_, Again::Open) => self.open(drive),
+            (_, Again::Update) => self.update(),
+            (_, Again::Eject) => self.eject(),
+        }
+    }
+
+    fn fail(&mut self, drive: Drive, failure: Failure, why: String, again: Again) -> Orders {
+        self.scene = Scene::Failed { drive, failure, why, again };
+        Vec::new()
+    }
+
+    fn made(&mut self, end: Result<DriveId, Problem>) -> Orders {
+        let Scene::Making { drive, progress, .. } = &self.scene else { return Vec::new() };
+        let mut drive = drive.clone();
+        let written = progress.is_some_and(|p| matches!(p.stage, Stage::Writing | Stage::CheckingCard));
+        let problem = match end {
+            Ok(id) => {
+                drive.id = id;
+                return self.open(drive);
+            }
+            Err(problem) => problem,
+        };
+        let failure = match problem {
+            Problem::Canceled if !written => {
+                return self.choose();
+            }
+            Problem::BadCard => Failure::BadCard,
+            Problem::Canceled | Problem::CardGone if written => Failure::Unfinished,
+            Problem::Offline => Failure::Offline,
+            Problem::NotAllowed => Failure::Permission,
+            _ => Failure::Other,
+        };
+        self.fail(drive, failure, problem.to_string(), Again::Make)
+    }
+
+    pub fn stop_making(&mut self) -> Orders {
+        let Scene::Making { stopping, .. } = &mut self.scene else { return Vec::new() };
+        *stopping = true;
+        vec![Order::Stop]
+    }
+
+    fn updated(&mut self, end: Result<(), Problem>) -> Orders {
+        let Scene::Making { drive, .. } = &self.scene else { return Vec::new() };
+        let drive = drive.clone();
+        match end {
+            Ok(()) => {
+                let version = self.release.update.as_ref().map(|(_, version)| version.clone());
+                if let Some(card) = &mut self.card {
+                    card.version = version;
+                }
+                self.back_to_shelf()
+            }
+            Err(Problem::Canceled) => self.back_to_shelf(),
+            Err(Problem::CardGone) => self.pulled(),
+            Err(problem) => {
+                let failure = if problem == Problem::Offline { Failure::Offline } else { Failure::Other };
+                self.fail(drive, failure, problem.to_string(), Again::Update)
+            }
+        }
+    }
+
+    // ---- the open SD card
+
+    fn opened(&mut self, end: Result<Opened, CannotOpen>) -> Orders {
+        let Scene::Opening(drive) = &self.scene else { return Vec::new() };
+        let drive = drive.clone();
+        let opened = match end {
+            Ok(opened) => opened,
+            Err(why) => {
+                self.card = None;
+                let failure = match why {
+                    CannotOpen::Maker(Problem::NotBooty) | CannotOpen::Outfit(OpenProblem::NotBooty) => {
+                        Failure::NotBooty
+                    }
+                    CannotOpen::Maker(Problem::CardGone) => return self.choose(),
+                    _ => Failure::Other,
+                };
+                return self.fail(drive, failure, why.to_string(), Again::Open);
+            }
+        };
+        // What was on its way when it came out goes first.
+        let (mut queue, mut refused) = (Vec::new(), Vec::new());
+        if let Some(old) = self.card.take() {
+            queue = old.batch;
+            queue.extend(old.queue);
+            refused = old.refused;
+        }
+        self.card = Some(Card {
+            drive,
+            shelf: Shelf::default(),
+            space: opened.space,
+            version: opened.version,
+            work: Work::Looking { done: 0, of: 0 },
+            stopping: false,
+            refused,
+            notice: None,
+            batch: Vec::new(),
+            resumed: !queue.is_empty(),
+            queue,
+            waiting: 0,
+            asked_for_art: false,
+            then: Then::CarryOn,
+        });
+        self.scene = Scene::Shelf;
+        Vec::new()
+    }
+
+    fn back_to_shelf(&mut self) -> Orders {
+        self.scene = Scene::Shelf;
+        self.carry_on()
+    }
+
+    fn work_ended(&mut self) -> Orders {
+        if let Some(card) = &mut self.card {
+            card.work = Work::Resting;
+            card.stopping = false;
+        }
+        self.carry_on()
+    }
+
+    /// Starts the next piece of work on the open SD card, if there is one and nothing is going on.
+    fn carry_on(&mut self) -> Orders {
+        let Some(card) = &mut self.card else { return Vec::new() };
+        let here = matches!(self.scene, Scene::Shelf | Scene::Ejecting);
+        if !here || card.work != Work::Resting || self.closing {
+            return Vec::new();
+        }
+        match std::mem::replace(&mut card.then, Then::CarryOn) {
+            Then::CarryOn => {}
+            Then::Eject => {
+                self.scene = Scene::Ejecting;
+                return vec![Order::Eject(card.drive.id.clone())];
+            }
+            Then::Update => {
+                let drive = card.drive.clone();
+                self.start_making(drive, true);
+                return vec![Order::Update];
+            }
+            Then::Erase => {
+                let drive = card.drive.clone();
+                return self.erase(drive);
+            }
+        }
+        if !card.queue.is_empty() {
+            card.batch = std::mem::take(&mut card.queue);
+            card.waiting = card.batch.len();
+            card.notice = None;
+            let of = card.batch.len();
+            card.work = Work::Copying { title: String::new(), done: 0, of, written: 0, total: 0, left: None };
+            self.pace = Pace::default();
+            return vec![Order::Add(card.batch.clone())];
+        }
+        if !card.asked_for_art && card.shelf.wanted.files > 0 && self.login.is_some() {
+            card.asked_for_art = true;
+            card.notice = None;
+            card.work = Work::Art { title: String::new(), bytes: 0, total: card.shelf.wanted.bytes, left: None };
+            self.pace = Pace::default();
+            return vec![Order::Art];
+        }
+        Vec::new()
+    }
+
+    /// Something else comes first: now if nothing is going on, or as soon as that has ended.
+    fn first(&mut self, then: Then) -> Orders {
+        let Some(card) = &mut self.card else { return Vec::new() };
+        card.then = then;
+        if card.work == Work::Resting {
+            return self.carry_on();
+        }
+        card.stopping = true;
+        vec![Order::Stop]
+    }
+
+    pub fn drop_files(&mut self, files: Vec<PathBuf>) -> Orders {
+        if !matches!(self.scene, Scene::Shelf | Scene::Pulled) || files.is_empty() {
+            return Vec::new();
+        }
+        self.over = None;
+        let Some(card) = &mut self.card else { return Vec::new() };
+        card.queue.extend(files);
+        if matches!(card.work, Work::Art { .. }) && !card.stopping {
+            return self.first(Then::CarryOn);
+        }
+        self.carry_on()
+    }
+
+    fn adding(&mut self, step: AddStep, shelf: Option<Shelf>, now: Duration) {
+        let Some(card) = working(&mut self.card) else { return };
+        if let Some(shelf) = shelf {
+            card.shelf = shelf;
+        }
+        let Work::Copying { title, done, of, written, total, left } = &mut card.work else { return };
+        match step {
+            AddStep::Copying { title: t, done: d, of: o, written: w, total: all } => {
+                *left = self.pace.left(now, w, all);
+                (*title, *done, *of, *written, *total) = (t, d, o, w, all);
+            }
+            AddStep::Reading { done: d, of: o, .. } | AddStep::Checking { done: d, of: o, .. } => {
+                (*done, *of) = (d, o);
+            }
+            AddStep::Looking { .. } | AddStep::Added(_) | AddStep::Refused(_) => {}
+        }
+        card.waiting = of.saturating_sub(*done);
+    }
+
+    fn added(&mut self, report: AddReport, shelf: Shelf, space: Option<Space>) -> Orders {
+        let Some(card) = working(&mut self.card) else { return Vec::new() };
+        let resumed = std::mem::take(&mut card.resumed);
+        card.shelf = shelf;
+        card.space = space.or(card.space);
+        if !report.added.is_empty() {
+            card.asked_for_art = false;
+        }
+        let rest = card.waiting;
+        let refused: Vec<Dropped> = report
+            .refused
+            .into_iter()
+            .filter(|d| !(resumed && matches!(d.why, Refused::AlreadyThere { .. })))
+            .collect();
+        let too_big = refused.iter().filter(|d| matches!(d.why, Refused::TooBig { .. })).count();
+        // With nothing new to see, what was wrong is the news.
+        if report.added.is_empty() && !refused.is_empty() && too_big == 0 && self.over.is_none() {
+            self.over = Some(Over::LeftOut);
+        }
+        card.refused.extend(refused);
+        let no_room = match report.stopped {
+            Some(Stopped::Card(CardProblem::Full)) => (rest + too_big).max(1),
+            Some(Stopped::Cancelled) | None => too_big,
+            Some(why) => return self.interrupted(why),
+        };
+        card.batch.clear();
+        card.waiting = 0;
+        let orders = self.work_ended();
+        // The art can start, but what did not fit is still said.
+        if let Some(card) = self.card.as_mut().filter(|_| no_room > 0) {
+            card.notice = Some(Notice::Full { games: no_room });
+        }
+        orders
+    }
+
+    /// The SD card itself stopped the work.
+    fn interrupted(&mut self, why: Stopped) -> Orders {
+        if why == Stopped::Card(CardProblem::Gone) {
+            return self.pulled();
+        }
+        let orders = self.work_ended();
+        if let Some(card) = self.card.as_mut().filter(|_| why != Stopped::Cancelled) {
+            card.batch.clear();
+            card.waiting = 0;
+            card.notice = Some(Notice::Other(why.to_string()));
+        }
+        orders
+    }
+
+    fn pulled(&mut self) -> Orders {
+        let Some(card) = &mut self.card else { return self.choose() };
+        self.over = None;
+        let busy = card.work != Work::Resting;
+        card.work = Work::Resting;
+        card.stopping = false;
+        let ejecting = card.then == Then::Eject;
+        if ejecting && card.batch.is_empty() {
+            self.card = None;
+            return self.choose();
+        }
+        self.scene = Scene::Pulled;
+        if busy { vec![Order::Stop] } else { Vec::new() }
+    }
+
+    /// Leaves out what was on its way to an SD card that came out, or takes another one.
+    pub fn leave_out(&mut self) -> Orders {
+        if self.scene != Scene::Pulled {
+            return Vec::new();
+        }
+        self.card = None;
+        self.choose()
+    }
+
+    fn art_done(&mut self, report: ArtReport, shelf: Shelf, space: Option<Space>) -> Orders {
+        let Some(card) = working(&mut self.card) else { return Vec::new() };
+        card.shelf = shelf;
+        card.space = space.or(card.space);
+        let games = card.shelf.games.iter().filter(|g| g.art.have < g.art.of).count();
+        let mut notice = None;
+        for why in report.stopped {
+            let next = match why {
+                Stopped::Card(CardProblem::Gone) => return self.pulled(),
+                // It was stopped for something else, so it is asked for again after that.
+                Stopped::Cancelled => {
+                    card.asked_for_art = false;
+                    continue;
+                }
+                Stopped::SignIn | Stopped::Login(LoginProblem::NotInThisBuild) if !self.can_download => {
+                    if self.seen_no_art {
+                        continue;
+                    }
+                    Notice::NoArt
+                }
+                Stopped::SignIn => {
+                    if self.seen_sign_in {
+                        continue;
+                    }
+                    Notice::SignIn
+                }
+                Stopped::Login(LoginProblem::WrongLogin) => Notice::SignIn,
+                Stopped::Login(LoginProblem::NoConnection) => Notice::Offline,
+                Stopped::DayUsedUp(_) => Notice::Tomorrow { games: games.max(1) },
+                why => Notice::Other(why.to_string()),
+            };
+            notice.get_or_insert(next);
+        }
+        card.notice = card.notice.take().or(notice);
+        self.work_ended()
+    }
+
+    /// Stops what is being copied, and leaves out what was still to come.
+    pub fn stop(&mut self) -> Orders {
+        let Some(card) = &mut self.card else { return Vec::new() };
+        if !matches!(card.work, Work::Copying { .. }) || card.stopping {
+            return Vec::new();
+        }
+        card.queue.clear();
+        self.first(Then::CarryOn)
+    }
+
+    pub fn eject(&mut self) -> Orders {
+        if self.card.as_ref().is_none_or(|c| matches!(c.work, Work::Copying { .. })) {
+            return Vec::new();
+        }
+        self.over = None;
+        self.scene = Scene::Ejecting;
+        self.first(Then::Eject)
+    }
+
+    fn ejected(&mut self, end: Result<(), Problem>) -> Orders {
+        let Some(card) = &self.card else { return Vec::new() };
+        let (drive, games) = (card.drive.clone(), card.shelf.games.len());
+        match end {
+            Ok(()) => {
+                self.passed = Some(drive.id).filter(|id| self.is_in(id));
+                self.card = None;
+                self.scene = Scene::SendOff { games };
+                Vec::new()
+            }
+            Err(Problem::CardGone) => {
+                self.card = None;
+                self.choose()
+            }
+            Err(problem) => self.fail(drive, Failure::Other, problem.to_string(), Again::Eject),
+        }
+    }
+
+    /// Done with the one that was made.
+    pub fn another(&mut self) -> Orders {
+        self.choose()
+    }
+
+    pub fn update(&mut self) -> Orders {
+        if !self.can_update() {
+            return Vec::new();
+        }
+        self.scene = Scene::Shelf;
+        self.first(Then::Update)
+    }
+
+    pub fn start_over(&mut self) -> Orders {
+        if !self.can_start_over() {
+            return Vec::new();
+        }
+        self.over = None;
+        self.first(Then::Erase)
+    }
+
+    /// Not in the middle of copying.
+    pub fn can_start_over(&self) -> bool {
+        self.scene == Scene::Shelf
+            && self.card.as_ref().is_some_and(|c| matches!(c.work, Work::Resting | Work::Art { .. }))
+    }
+
+    // ---- notices, signing in, closing
+
+    pub fn notice_key(&mut self) -> Orders {
+        let Some(card) = &mut self.card else { return Vec::new() };
+        match card.notice.take() {
+            Some(Notice::SignIn) => {
+                self.over = Some(Over::SignIn { trouble: String::new(), asking: false });
+                card.notice = Some(Notice::SignIn);
+            }
+            Some(Notice::Offline) => card.asked_for_art = false,
+            Some(Notice::NoArt) => self.seen_no_art = true,
+            Some(Notice::Full { .. }) if !card.refused.is_empty() => self.over = Some(Over::LeftOut),
+            _ => {}
+        }
+        self.carry_on()
+    }
+
+    pub fn asking(&mut self) {
+        self.over = Some(Over::SignIn { trouble: String::new(), asking: true });
+    }
+
+    fn signed_in(&mut self, end: Result<String, LoginProblem>) -> Orders {
+        match end {
+            Ok(name) => {
+                self.login = Some(Some(name));
+                if matches!(self.over, Some(Over::SignIn { .. })) {
+                    self.over = None;
+                }
+                if let Some(card) = &mut self.card {
+                    card.notice = card.notice.take().filter(|n| *n != Notice::SignIn);
+                    card.asked_for_art = false;
+                }
+                self.carry_on()
+            }
+            Err(problem) => {
+                if let Some(Over::SignIn { trouble, asking }) = &mut self.over {
+                    (*trouble, *asking) = (problem.to_string(), false);
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    pub fn sign_out(&mut self) -> Orders {
+        self.login = Some(None);
+        vec![Order::SignOut]
+    }
+
+    pub fn about(&mut self) {
+        self.over = Some(Over::About);
+    }
+
+    pub fn see_left_out(&mut self) {
+        self.over = Some(Over::LeftOut);
+    }
+
+    /// Closes what is on top.
+    pub fn close_over(&mut self) {
+        match self.over.take() {
+            Some(Over::LeftOut) => self.card.iter_mut().for_each(|c| c.refused.clear()),
+            Some(Over::SignIn { .. }) => {
+                self.seen_sign_in = true;
+                self.card.iter_mut().for_each(|c| c.notice = c.notice.take().filter(|n| *n != Notice::SignIn));
+            }
+            _ => {}
+        }
+    }
+
+    pub fn escape(&mut self) -> Orders {
+        if self.over.is_some() {
+            self.close_over();
+            return Vec::new();
+        }
+        if matches!(self.scene, Scene::Erase(_)) { self.keep() } else { Vec::new() }
+    }
+
+    /// The window is to close. What is going on ends first, unless the person insists.
+    pub fn close(&mut self) -> Orders {
+        if self.closing || self.at_rest() {
+            return vec![Order::Quit];
+        }
+        self.closing = true;
+        match &mut self.scene {
+            Scene::Making { stopping, .. } => *stopping = true,
+            _ => self.card.iter_mut().for_each(|c| c.stopping = true),
+        }
+        vec![Order::Stop]
+    }
+
+    fn at_rest(&self) -> bool {
+        !matches!(self.scene, Scene::Making { .. } | Scene::Ejecting)
+            && self.card.as_ref().is_none_or(|c| c.work == Work::Resting)
+    }
+}
+
+/// The open SD card, if what its work has to say still counts. After it came out, that is only an echo.
+fn working(card: &mut Option<Card>) -> Option<&mut Card> {
+    card.as_mut().filter(|card| card.work != Work::Resting)
+}
+
+#[cfg(test)]
+#[path = "flow_tests.rs"]
+mod tests;

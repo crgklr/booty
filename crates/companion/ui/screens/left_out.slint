@@ -1,0 +1,67 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words } from "@booty/words.slint";
+import { Key } from "../parts/key.slint";
+import { Lead, Room } from "../parts/lead.slint";
+
+export struct LeftFile { name: string, why: string }
+
+export global LeftOutView {
+    in property <[LeftFile]> files;
+    callback close;
+}
+
+// Files that did not go on the SD card, and why.
+export component LeftOut inherits Rectangle {
+    property <length> band: Room.band(root.height);
+    property <length> wide: root.width - Room.lead;
+    property <length> line: 130px;
+    background: Theme.yellow;
+    clip: true;
+    public function take() { ok.take(); }
+    Lead { x: 0px; y: 0px; height: 100%; opens: false; text: @tr("{} LEFT OUT", LeftOutView.files.length); }
+    Flickable {
+        x: Room.lead;
+        y: 0px;
+        width: root.wide;
+        height: root.height - root.band;
+        content-height: max(self.height, LeftOutView.files.length * root.line + 90px);
+        for file[n] in LeftOutView.files: Rectangle {
+            x: 0px;
+            y: n * root.line;
+            width: root.wide;
+            height: root.line;
+            background: mod(n, 2) == 0 ? Theme.yellow : #000000.mix(Theme.yellow, 0.07);
+            Words {
+                x: Theme.margin;
+                y: 32px;
+                text: file.name;
+                face: Face.label;
+                size: min(38px, (root.wide - 2 * Theme.margin) / max(0.1, Ink.width(self.text, Face.label)));
+            }
+            Words {
+                x: Theme.margin;
+                y: 80px;
+                text: file.why;
+                size: min(26px, (root.wide - 2 * Theme.margin) / max(0.1, Ink.width(self.text, Face.body)));
+            }
+        }
+        Words {
+            x: Theme.margin;
+            y: max(LeftOutView.files.length * root.line + 40px, root.height - root.band - 56px);
+            text: @tr("Your own files are where they were, untouched.");
+            size: 26px;
+        }
+    }
+    ok := Key {
+        x: Room.lead;
+        y: root.height - root.band;
+        width: root.wide;
+        height: root.band;
+        big: true;
+        face: Face.wide;
+        most: root.band * 0.44;
+        text: @tr("OK");
+        fill: Theme.ink;
+        go => { LeftOutView.close(); }
+    }
+}

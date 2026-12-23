@@ -1,0 +1,93 @@
+import { Theme, Face } from "@booty/theme.slint";
+import { Button, BigButton, Touch } from "@booty/block.slint";
+
+// Whether the last thing used was the keyboard: only then is it shown where the keyboard is.
+export global Keyboard {
+    in-out property <bool> used;
+}
+
+// A block to click, or to reach with Tab and press with Enter or Space.
+export component Key inherits Rectangle {
+    in property <string> text;
+    in property <color> fill;
+    in property <color> text-color: Theme.white;
+    in property <length> size: 34px;
+    // Poster lettering, for the main action.
+    in property <bool> big;
+    in property <Face> face: Face.poster;
+    in property <length> most: 84px;
+    in property <bool> enabled: true;
+    callback go;
+
+    public function take() { scope.focus(); }
+
+    // Under the mouse a block moves one step from its color.
+    property <bool> pointed;
+    property <color> now-fill: root.pointed ? Theme.tone(root.fill, root.text-color, 0.12) : root.fill;
+    animate now-fill { duration: 80ms; }
+
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.go(); }
+
+    scope := FocusScope {
+        property <bool> down;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                Keyboard.used = true;
+                if (!self.down) {
+                    self.down = true;
+                }
+                return accept;
+            }
+            reject
+        }
+        key-released(event) => {
+            if (self.down && (event.text == Key.Return || event.text == " ")) {
+                self.down = false;
+                root.go();
+                return accept;
+            }
+            reject
+        }
+        focus-lost(reason) => { self.down = false; }
+    }
+
+    if !root.big: Button {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        size: root.size;
+        fill: root.now-fill;
+        text-color: root.text-color;
+        held: scope.down;
+        enabled: root.enabled;
+        tapped => { root.go(); }
+        changed pointed => { root.pointed = self.pointed; }
+    }
+    if root.big: BigButton {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        face: root.face;
+        most: root.most;
+        fill: root.now-fill;
+        text-color: root.text-color;
+        held: scope.down;
+        enabled: root.enabled;
+        tapped => { root.go(); }
+        changed pointed => { root.pointed = self.pointed; }
+    }
+    // Where the keyboard is.
+    Rectangle {
+        x: 0px;
+        y: parent.height - self.height;
+        width: 100%;
+        height: scope.has-focus && Keyboard.used ? 12px : 0px;
+        background: root.text-color;
+        animate height { duration: 90ms; easing: ease-out; }
+    }
+}

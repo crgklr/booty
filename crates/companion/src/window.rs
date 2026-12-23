@@ -1,0 +1,737 @@
+//! Shows the flow on the screen, and brings it what the person does. Everything here is on the drawing thread.
+
+use crate::{
+    desk::{Desk, World},
+    flow::{Failure, Flow, News, Notice, Order, Over, Scene, Work},
+    pace::minutes_and_seconds,
+    row::Row,
+    screens::*,
+};
+use booty_cardmaker::Stage;
+use booty_library::{Crop, System};
+use booty_outfit::{CardGame, GameKey, size};
+use booty_ui::{
+    ink,
+    motion::{Clock, Feel, Spring},
+    pictures::{Cut, Pictures, Source, WHOLE},
+};
+use slint::{
+    ComponentHandle, Model, ModelRc, SharedString, VecModel,
+    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    path::PathBuf,
+    rc::Rc,
+    time::{Duration, Instant},
+};
+
+const SLIDE: Feel = Feel { speed: 17.0, damping: 1.0 };
+const PAINTINGS: [System; 5] =
+    [System::Naomi, System::Chihiro, System::Atomiswave, System::Triforce, System::Naomi2];
+/// Files dropped together arrive one by one. After this long there are no more.
+const TOGETHER: Duration = Duration::from_millis(60);
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+/// Runs `what` on the app. Slint can call back in the middle of a call; that one waits its turn.
+pub fn with_app(what: impl FnOnce(&mut App) + 'static) {
+    APP.with(|app| match app.try_borrow_mut() {
+        Ok(mut app) => {
+            if let Some(app) = app.as_mut() {
+                what(app);
+            }
+        }
+        Err(_) => slint::Timer::single_shot(Duration::ZERO, move || with_app(what)),
+    });
+}
+
+/// A picture of a game on the shelf, and the file it was made from.
+type Shown = (PathBuf, slint::Image);
+
+pub struct App {
+    pub window: Companion,
+    pub flow: Flow,
+    desk: Desk,
+    row: Row,
+    faces: Rc<VecModel<SpineFace>>,
+    places: Rc<VecModel<SpinePlace>>,
+    drives: Rc<VecModel<DriveFace>>,
+    left_out: Rc<VecModel<LeftFile>>,
+    pictures: Pictures,
+    feet: HashMap<GameKey, Shown>,
+    stills: HashMap<GameKey, Shown>,
+    /// What is on the shelf now, to know a new game from one that was there.
+    keys: Vec<GameKey>,
+    ink: Rc<ink::Ink>,
+    away: Spring,
+    clock: Clock,
+    began: Instant,
+    frame: Instant,
+    hovering: usize,
+    dropped: Vec<PathBuf>,
+}
+
+pub fn run(world: World) -> anyhow::Result<()> {
+    let window = Companion::new()?;
+    let app = App::new(window.clone_strong(), world)?;
+    APP.with(|slot| *slot.borrow_mut() = Some(app));
+    connect(&window);
+    with_app(App::show);
+    window.run()?;
+    // The desk and its threads go before the window's own things do.
+    APP.with(|slot| slot.borrow_mut().take());
+    Ok(())
+}
+
+impl App {
+    fn new(window: Companion, world: World) -> anyhow::Result<Self> {
+        let arrived = || {
+            let _ = slint::invoke_from_event_loop(|| with_app(App::pictures_arrived));
+        };
+        let ink = Rc::new(ink::Ink::default());
+        crate::connect_lettering(ink.clone(), &window.global::<Ink>());
+        let flow = Flow::new(world.release.clone(), world.site.can_download());
+        let desk = Desk::new(world, |round, news| {
+            // The loop is gone only when the app is closing.
+            let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.news(round, news)));
+        });
+        let now = Instant::now();
+        let app = Self {
+            flow,
+            desk,
+            row: Row::default(),
+            faces: Rc::default(),
+            places: Rc::default(),
+            drives: Rc::default(),
+            left_out: Rc::default(),
+            pictures: Pictures::new(arrived)?,
+            feet: HashMap::new(),
+            stills: HashMap::new(),
+            keys: Vec::new(),
+            ink,
+            away: Spring::resting(0.0),
+            clock: Clock::default(),
+            began: now,
+            frame: now,
+            hovering: 0,
+            dropped: Vec::new(),
+            window,
+        };
+        let shelf = app.window.global::<ShelfView>();
+        shelf.set_faces(app.faces.clone().into());
+        shelf.set_places(app.places.clone().into());
+        app.window.global::<PickView>().set_drives(app.drives.clone().into());
+        app.window.global::<LeftOutView>().set_files(app.left_out.clone().into());
+        app.window.global::<AboutView>().set_version(env!("CARGO_PKG_VERSION").into());
+        Ok(app)
+    }
+
+    fn news(&mut self, round: u64, news: News) {
+        if self.desk.is_now(round) {
+            let orders = self.flow.news(news, self.began.elapsed());
+            self.follow(orders);
+        }
+    }
+
+    /// Hands the flow's orders on, and shows where it is now.
+    pub fn follow(&mut self, orders: Vec<Order>) {
+        for order in orders {
+            if order == Order::Quit {
+                let _ = slint::quit_event_loop();
+            } else {
+                self.desk.take(order);
+            }
+        }
+        self.show();
+    }
+
+    pub fn sign_in(&mut self, name: String, password: String) {
+        self.flow.asking();
+        self.desk.sign_in(name, password);
+        self.show();
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn know(&self, name: &str) {
+        self.desk.know(name);
+    }
+
+    // ---- the screens
+
+    pub fn show(&mut self) {
+        self.turn_to(match (&self.flow.over, &self.flow.scene) {
+            (Some(Over::LeftOut), _) => Kind::LeftOut,
+            (Some(Over::SignIn { .. }), _) => Kind::SignIn,
+            (Some(Over::About), _) => Kind::About,
+            (None, Scene::PutIn | Scene::Opening(_) | Scene::Pulled | Scene::Ejecting | Scene::SendOff { .. }) => {
+                Kind::Slot
+            }
+            (None, Scene::Pick) => Kind::Pick,
+            (None, Scene::Erase(_) | Scene::Failed { .. }) => Kind::Ask,
+            (None, Scene::Making { .. }) => Kind::Making,
+            (None, Scene::Shelf) => Kind::Shelf,
+        });
+        self.show_slot();
+        self.show_pick();
+        self.show_ask();
+        self.show_making();
+        self.show_shelf();
+        self.show_over();
+    }
+
+    /// Slides to another screen. Halfway through one slide the next begins from there.
+    fn turn_to(&mut self, kind: Kind) {
+        let now = self.window.get_now();
+        if kind == now {
+            return;
+        }
+        let depth = |kind: Kind| match kind {
+            Kind::Slot => 0,
+            Kind::Pick => 1,
+            Kind::Ask => 2,
+            Kind::Making => 3,
+            Kind::Shelf => 4,
+            Kind::LeftOut | Kind::SignIn | Kind::About => 5,
+        };
+        // Back to the slot after the send-off is not a step back: something else begins.
+        self.window.set_back(depth(kind) < depth(now) && kind != Kind::Slot);
+        self.window.set_other(now);
+        self.window.set_away(1.0);
+        self.window.set_now(kind);
+        self.away = Spring { at: 1.0, velocity: 0.0, target: 0.0 };
+        self.move_on();
+    }
+
+    fn show_slot(&self) {
+        let view = self.window.global::<SlotView>();
+        let flow = &self.flow;
+        let scene = match flow.scene {
+            Scene::PutIn | Scene::Opening(_) => SlotScene::PutIn,
+            Scene::Pulled => SlotScene::PutBack,
+            Scene::Ejecting => SlotScene::Ejecting,
+            Scene::SendOff { .. } => SlotScene::Done,
+            // Sliding out: it stays what it was.
+            _ => return,
+        };
+        view.set_scene(scene);
+        view.set_inside(matches!(flow.scene, Scene::Opening(_) | Scene::Ejecting));
+        view.set_waiting(flow.waiting() as i32);
+        if let Scene::SendOff { games } = flow.scene {
+            view.set_games(games as i32);
+        }
+        if let Some(card) = &flow.card {
+            view.set_name(card.drive.name.as_str().into());
+        }
+    }
+
+    fn show_pick(&self) {
+        if self.flow.scene != Scene::Pick {
+            return;
+        }
+        let faces = self.flow.choices().into_iter().map(|drive| {
+            let (number, unit) = label_size(drive.id.size);
+            let names: Vec<&str> = drive.volumes.iter().map(|v| v.name.as_str()).filter(|n| !n.is_empty()).collect();
+            DriveFace {
+                name: capitals(&drive.name),
+                number: number.into(),
+                unit: unit.into(),
+                holds: names.join(", ").into(),
+                booty: drive.is_booty(),
+            }
+        });
+        update(&self.drives, faces.collect());
+    }
+
+    fn show_ask(&self) {
+        let view = self.window.global::<AskView>();
+        let (drive, question, why) = match &self.flow.scene {
+            Scene::Erase(drive) => (drive, Question::Erase, ""),
+            Scene::Failed { drive, failure, why, .. } => {
+                let question = match failure {
+                    Failure::BadCard => Question::BadCard,
+                    Failure::Unfinished => Question::Stopped,
+                    Failure::Offline => Question::Offline,
+                    Failure::Permission => Question::Permission,
+                    Failure::NoImage => Question::NoImage,
+                    Failure::NotBooty => Question::NotBooty,
+                    Failure::Other => Question::Other,
+                };
+                (drive, question, why.as_str())
+            }
+            _ => return,
+        };
+        let (number, unit) = label_size(drive.id.size);
+        view.set_question(question);
+        view.set_why(why.into());
+        view.set_name(strings(self.ink.name_lines(&capitals(&drive.name)).into_iter().take(2)));
+        view.set_number(number.into());
+        view.set_unit(unit.into());
+        view.set_booty(drive.is_booty());
+        view.set_games(self.flow.card.as_ref().map_or(-1, |card| card.shelf.games.len() as i32));
+    }
+
+    fn show_making(&mut self) {
+        let Scene::Making { drive, update, progress, left, stopping } = &self.flow.scene else { return };
+        let view = self.window.global::<MakingView>();
+        view.set_doing(match progress.map(|p| p.stage) {
+            _ if *update => Doing::Updating,
+            None | Some(Stage::Downloading) => Doing::Getting,
+            Some(Stage::CheckingFile) => Doing::CheckingFile,
+            Some(Stage::Asking) => Doing::Asking,
+            Some(Stage::Writing) => Doing::Writing,
+            Some(Stage::CheckingCard) => Doing::Checking,
+            Some(Stage::Opening) => Doing::Opening,
+        });
+        view.set_share(progress.filter(|p| p.total > 0).map_or(-1.0, |p| p.share()));
+        let (minutes, seconds) = minutes_and_seconds(*left);
+        view.set_minutes(minutes);
+        view.set_seconds(seconds);
+        view.set_stopping(*stopping);
+        let (number, unit) = label_size(drive.id.size);
+        view.set_name(drive.name.as_str().into());
+        view.set_number(number.into());
+        view.set_unit(unit.into());
+        if view.get_paintings().row_count() == 0 {
+            let pictures: Vec<slint::Image> =
+                PAINTINGS.iter().filter_map(|system| self.pictures.get(&painting(*system))).collect();
+            if pictures.len() == PAINTINGS.len() {
+                view.set_paintings(ModelRc::new(VecModel::from(pictures)));
+            }
+        }
+    }
+
+    fn show_over(&mut self) {
+        let arcade = |pictures: &mut Pictures, part: Crop, width, height| {
+            pictures.get(&Cut::new(Source::Arcade, part, width, height)).unwrap_or_default()
+        };
+        match &self.flow.over {
+            Some(Over::LeftOut) => {
+                let files = self.flow.card.iter().flat_map(|c| &c.refused);
+                let files =
+                    files.map(|file| LeftFile { name: file.from.as_str().into(), why: file.why.to_string().into() });
+                update(&self.left_out, files.collect());
+            }
+            Some(Over::SignIn { trouble, asking }) => {
+                let view = self.window.global::<SignInView>();
+                view.set_trouble(trouble.as_str().into());
+                view.set_asking(*asking);
+                view.set_arcade(arcade(&mut self.pictures, Crop { right: 0.395, ..WHOLE }, 960, 1520));
+            }
+            Some(Over::About) => {
+                let view = self.window.global::<AboutView>();
+                view.set_signed_in(matches!(self.flow.login, Some(Some(_))));
+                view.set_has_card(self.flow.can_start_over());
+                view.set_arcade(arcade(&mut self.pictures, Crop { top: 0.1875, bottom: 0.6225, ..WHOLE }, 2208, 600));
+            }
+            None => {}
+        }
+    }
+
+    // ---- the shelf
+
+    fn show_shelf(&mut self) {
+        let Some(card) = self.flow.card.as_ref().filter(|_| self.flow.scene == Scene::Shelf) else { return };
+        let view = self.window.global::<ShelfView>();
+        view.set_games(card.shelf.games.len() as i32);
+        view.set_name(capitals(&card.drive.name));
+        let (number, unit) = label_size(card.drive.id.size);
+        view.set_size(format!("{number} {unit}").into());
+        if let Some(space) = card.space {
+            view.set_free(size(space.free).into());
+            view.set_used(share(space.total - space.free.min(space.total), space.total));
+        }
+        view.set_newer(self.flow.can_update());
+        view.set_stopping(card.stopping);
+        view.set_left_out(card.refused.len() as i32);
+        let mut got = -1.0;
+        match &card.work {
+            Work::Resting => view.set_band(Band::Resting),
+            Work::Looking { done, of } => {
+                view.set_band(Band::Looking);
+                view.set_title(SharedString::new());
+                view.set_done(*done as i32);
+                view.set_of(*of as i32);
+                view.set_share(share(*done as u64, *of as u64));
+            }
+            Work::Copying { title, done, of, written, total, left } => {
+                view.set_band(Band::Copying);
+                view.set_title(title.as_str().into());
+                view.set_share(share(*written, *total));
+                let (minutes, seconds) = minutes_and_seconds(*left);
+                view.set_minutes(minutes);
+                view.set_seconds(seconds);
+                got = this_file(*done, *of, *written, *total);
+            }
+            Work::Art { title, bytes, total, left } => {
+                view.set_band(Band::Art);
+                view.set_title(title.as_str().into());
+                view.set_share(share(*bytes, *total));
+                let (minutes, seconds) = minutes_and_seconds(*left);
+                view.set_minutes(minutes);
+                view.set_seconds(seconds);
+            }
+        }
+        let (notice, count, text) = match &card.notice {
+            None => (crate::screens::Notice::None, 0, ""),
+            Some(Notice::SignIn) => (crate::screens::Notice::SignIn, 0, ""),
+            Some(Notice::Tomorrow { games }) => (crate::screens::Notice::Tomorrow, *games, ""),
+            Some(Notice::Offline) => (crate::screens::Notice::Offline, 0, ""),
+            Some(Notice::Full { games }) => (crate::screens::Notice::Full, *games, ""),
+            Some(Notice::NoArt) => (crate::screens::Notice::NoArt, 0, ""),
+            Some(Notice::Other(text)) => (crate::screens::Notice::Other, 0, text.as_str()),
+        };
+        view.set_notice(notice);
+        // Going away, a notice keeps its words until it is gone.
+        if card.notice.is_some() {
+            view.set_notice_count(count as i32);
+            view.set_notice_text(text.into());
+        }
+
+        // The game being copied is the last spine, under the name it is known by so far.
+        let coming = match &card.work {
+            Work::Copying { title, .. } if !title.is_empty() => Some(title.clone()),
+            _ => None,
+        };
+        let games = card.shelf.games.clone();
+        let keys: Vec<GameKey> = games.iter().map(|g| g.key.clone()).collect();
+        if keys != self.keys {
+            let new = matches!(card.work, Work::Copying { .. } | Work::Resting | Work::Art { .. });
+            self.row.set(&keys.iter().collect::<Vec<_>>(), new && !self.keys.is_empty() || coming.is_some());
+            self.keys = keys;
+            self.feet.retain(|key, _| self.keys.contains(key));
+            self.stills.retain(|key, _| self.keys.contains(key));
+        }
+        self.row.coming(coming.is_some());
+        let mut faces: Vec<SpineFace> = games.iter().map(|game| self.face(game)).collect();
+        faces.push(SpineFace {
+            main: capitals(coming.as_deref().unwrap_or_default()),
+            field: slint::Color::from_rgb_u8(0x8A, 0x1D, 0x68),
+            text_color: slint::Color::from_rgb_u8(255, 255, 255),
+            got: got.max(0.0),
+            ..Default::default()
+        });
+        self.place();
+        update(&self.faces, faces);
+        self.move_on();
+    }
+
+    fn face(&mut self, game: &CardGame) -> SpineFace {
+        let look = &game.look;
+        let color = |c: booty_library::Color| slint::Color::from_rgb_u8(c.red, c.green, c.blue);
+        let foot = look.foot.as_ref().map(|p| (p.image.path.clone(), Cut::of(p, 164, 340)));
+        let foot = Self::picture(&mut self.pictures, &mut self.feet, &game.key, foot);
+        // Only of the open game: they are large.
+        let is_open = self.row.open().and_then(|n| self.keys.get(n)) == Some(&game.key);
+        let still = look.still.as_ref().or(look.clip.as_ref().and_then(|c| c.poster.as_ref()));
+        let still = still.filter(|_| is_open || self.stills.contains_key(&game.key));
+        let still = still.map(|image| (image.path.clone(), Cut::whole(image, 960, 720)));
+        let still = Self::picture(&mut self.pictures, &mut self.stills, &game.key, still);
+        let year = look.year.map(|year| year.to_string());
+        let facts: Vec<String> = look.developer.clone().into_iter().chain(year).collect();
+        SpineFace {
+            main: capitals(&look.main_title),
+            rest: capitals(&look.rest_of_title),
+            facts: facts.join(", ").into(),
+            system: game.system.map(name_of).unwrap_or_default().into(),
+            known: game.known,
+            damaged: game.damaged,
+            field: color(look.colors.field),
+            text_color: color(look.colors.text),
+            has_foot: foot.is_some(),
+            foot: foot.unwrap_or_default(),
+            has_still: still.is_some(),
+            still: still.unwrap_or_default(),
+            got: -1.0,
+        }
+    }
+
+    /// The picture if it is there. While a newer one loads, the one before it.
+    fn picture(
+        pictures: &mut Pictures,
+        shown: &mut HashMap<GameKey, Shown>,
+        key: &GameKey,
+        wanted: Option<(PathBuf, Cut)>,
+    ) -> Option<slint::Image> {
+        let (path, cut) = wanted?;
+        let before = shown.get(key);
+        if before.is_none_or(|(from, _)| *from != path)
+            && let Some(image) = pictures.get(&cut)
+        {
+            shown.insert(key.clone(), (path, image));
+        }
+        shown.get(key).map(|(_, image)| image.clone())
+    }
+
+    fn place(&mut self) {
+        let (games, coming, room) = self.row.places();
+        let places = games.into_iter().chain([coming]).map(|p| SpinePlace {
+            x: p.x,
+            width: p.width,
+            open: p.open,
+            flash: p.flash,
+        });
+        update(&self.places, places.collect());
+        let view = self.window.global::<ShelfView>();
+        view.set_room_x(room.x);
+        view.set_room_width(room.width);
+    }
+
+    fn pictures_arrived(&mut self) {
+        if self.pictures.collect() > 0 {
+            self.show();
+        }
+    }
+
+    // ---- motion
+
+    /// Something moves from here on: draw until it has come to rest.
+    fn move_on(&mut self) {
+        let motion = self.window.global::<Motion>();
+        if !motion.get_running() {
+            self.frame = Instant::now();
+            motion.set_running(true);
+        }
+    }
+
+    fn tick(&mut self) {
+        let now = Instant::now();
+        let passed = now - std::mem::replace(&mut self.frame, now);
+        for dt in self.clock.steps(passed) {
+            self.row.tick(dt);
+            self.away.step(dt, SLIDE);
+        }
+        let away = self.away.settle(0.001);
+        if away {
+            self.away = Spring::resting(0.0);
+        }
+        self.window.set_away(self.away.at.max(0.0));
+        let still = self.row.settle() && away;
+        self.place();
+        if still {
+            self.window.global::<Motion>().set_running(false);
+        }
+    }
+
+    fn on_row(&mut self, what: impl FnOnce(&mut Row)) {
+        let before = self.row.open();
+        what(&mut self.row);
+        if self.row.open() != before {
+            self.show_shelf();
+        }
+        self.move_on();
+    }
+
+    // ---- files over the window
+
+    pub fn hover(&mut self, files: usize) {
+        self.hovering = files;
+        let welcome = files > 0 && self.flow.scene == Scene::Shelf;
+        let view = self.window.global::<ShelfView>();
+        view.set_dropping(welcome);
+        if welcome {
+            view.set_dropping_files(files as i32);
+            if self.flow.over.is_some() {
+                self.flow.close_over();
+                self.show();
+            }
+        }
+        self.row.dropping(welcome);
+        self.move_on();
+    }
+
+    fn drop_one(&mut self, file: PathBuf) {
+        if self.dropped.is_empty() {
+            slint::Timer::single_shot(TOGETHER, || {
+                with_app(|app| {
+                    let files = std::mem::take(&mut app.dropped);
+                    app.drop_files(files);
+                });
+            });
+        }
+        self.dropped.push(file);
+    }
+
+    pub fn drop_files(&mut self, files: Vec<PathBuf>) {
+        self.hover(0);
+        let orders = self.flow.drop_files(files);
+        self.follow(orders);
+    }
+}
+
+fn connect(window: &Companion) {
+    window.on_escape(|| act(Flow::escape));
+    window.on_open_files(choose_files);
+    // The mouse is in use now, so where the keyboard is does not matter.
+    let weak = window.as_weak();
+    window.global::<Touch>().on_landed(move || {
+        if let Some(window) = weak.upgrade() {
+            window.global::<Keyboard>().set_used(false);
+        }
+    });
+    window.global::<Motion>().on_frame(|| with_app(App::tick));
+
+    let slot = window.global::<SlotView>();
+    slot.on_about(|| tell(Flow::about));
+    slot.on_leave_out(|| act(Flow::leave_out));
+    slot.on_another(|| act(Flow::another));
+    let pick = window.global::<PickView>();
+    pick.on_about(|| tell(Flow::about));
+    pick.on_pick(|n| act(move |flow| flow.pick(n as usize)));
+    let ask = window.global::<AskView>();
+    ask.on_keep(|| act(Flow::keep));
+    ask.on_go(|| act(Flow::again));
+    window.global::<MakingView>().on_stop(|| act(Flow::stop_making));
+
+    let shelf = window.global::<ShelfView>();
+    shelf.on_about(|| tell(Flow::about));
+    shelf.on_add(choose_files);
+    shelf.on_eject(|| act(Flow::eject));
+    shelf.on_stop(|| act(Flow::stop));
+    shelf.on_update(|| act(Flow::update));
+    shelf.on_notice_key(|| act(Flow::notice_key));
+    shelf.on_see_left_out(|| tell(Flow::see_left_out));
+    shelf.on_pointed(|x| with_app(move |app| app.on_row(|row| row.point(x))));
+    shelf.on_left(|| with_app(|app| app.on_row(Row::leave)));
+    shelf.on_turned(|by| with_app(move |app| app.on_row(|row| row.turn(by))));
+    shelf.on_step(|by| with_app(move |app| app.on_row(|row| row.step(by as isize))));
+    shelf.on_sized(|width, height| {
+        with_app(move |app| {
+            app.row.size(width, height);
+            app.place();
+        });
+    });
+
+    window.global::<LeftOutView>().on_close(|| tell(Flow::close_over));
+    let sign_in = window.global::<SignInView>();
+    sign_in.on_close(|| tell(Flow::close_over));
+    sign_in.on_sign_in(|name, password| with_app(move |app| app.sign_in(name.into(), password.into())));
+    let about = window.global::<AboutView>();
+    about.on_close(|| tell(Flow::close_over));
+    about.on_sign_out(|| act(Flow::sign_out));
+    about.on_start_over(|| act(Flow::start_over));
+
+    window.window().on_close_requested(|| {
+        act(Flow::close);
+        slint::CloseRequestResponse::KeepWindowShown
+    });
+    window.window().on_winit_window_event(|_, event| {
+        match event {
+            WindowEvent::HoveredFile(_) => with_app(|app| app.hover(app.hovering + 1)),
+            WindowEvent::HoveredFileCancelled => with_app(|app| app.hover(0)),
+            WindowEvent::DroppedFile(file) => {
+                let file = file.clone();
+                with_app(move |app| app.drop_one(file));
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    });
+}
+
+fn act(what: impl FnOnce(&mut Flow) -> Vec<Order> + 'static) {
+    with_app(move |app| {
+        let orders = what(&mut app.flow);
+        app.follow(orders);
+    });
+}
+
+fn tell(what: impl FnOnce(&mut Flow) + 'static) {
+    with_app(move |app| {
+        what(&mut app.flow);
+        app.show();
+    });
+}
+
+/// The system's own window for picking files. The app goes on behind it.
+fn choose_files() {
+    with_app(|app| {
+        if app.flow.scene != Scene::Shelf {
+            return;
+        }
+        let picked = rfd::AsyncFileDialog::new().set_parent(&app.window.window().window_handle()).pick_files();
+        let _ = slint::spawn_local(async move {
+            if let Some(files) = picked.await {
+                let files = files.iter().map(|file| file.path().to_owned()).collect();
+                with_app(move |app| app.drop_files(files));
+            }
+        });
+    });
+}
+
+/// Changes only the rows that differ, so only they are drawn again.
+fn update<T: Clone + PartialEq + 'static>(model: &VecModel<T>, now: Vec<T>) {
+    if model.row_count() != now.len() {
+        return model.set_vec(now);
+    }
+    for (n, row) in now.into_iter().enumerate() {
+        if model.row_data(n).as_ref() != Some(&row) {
+            model.set_row_data(n, row);
+        }
+    }
+}
+
+fn strings(lines: impl Iterator<Item = String>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(lines.map(SharedString::from).collect::<Vec<_>>()))
+}
+
+fn capitals(text: &str) -> SharedString {
+    text.to_uppercase().into()
+}
+
+fn share(part: u64, whole: u64) -> f32 {
+    if whole == 0 { 0.0 } else { (part as f64 / whole as f64).min(1.0) as f32 }
+}
+
+/// How far the file being copied is. Only the bytes of all files are known, so with several it is their even share.
+fn this_file(done: usize, of: usize, written: u64, total: u64) -> f32 {
+    (share(written, total) * of.max(1) as f32 - done as f32).clamp(0.0, 1.0)
+}
+
+fn painting(system: System) -> Cut {
+    Cut::new(Source::Painting(system), WHOLE, 1350, 900)
+}
+
+fn name_of(system: System) -> &'static str {
+    match system {
+        System::Naomi => "NAOMI",
+        System::Naomi2 => "NAOMI 2",
+        System::Atomiswave => "Atomiswave",
+        System::Triforce => "Triforce",
+        System::Chihiro => "Chihiro",
+    }
+}
+
+/// The size printed on an SD card: the next one that is sold, as a drive always holds a little less.
+fn label_size(bytes: u64) -> (String, &'static str) {
+    let gigabytes = bytes.div_ceil(1_000_000_000).max(1);
+    let sold = gigabytes.next_power_of_two();
+    let shown = if gigabytes * 100 >= sold * 85 { sold } else { gigabytes };
+    if shown >= 1000 { (shown.div_ceil(1024).to_string(), "TB") } else { (shown.to_string(), "GB") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_sd_card_has_the_size_on_its_label() {
+        let label = |bytes| label_size(bytes).0;
+        assert_eq!([63_864_569_856, 31_914_983_424, 15_931_539_456, 256_000_000_000].map(label), [
+            "64", "32", "16", "256"
+        ]);
+        assert_eq!(label_size(1_000_204_886_016), ("1".into(), "TB"));
+        assert_eq!(label_size(20_000_000_000), ("20".into(), "GB"));
+    }
+
+    #[test]
+    fn a_spine_fills_with_its_own_file() {
+        assert_eq!(this_file(0, 2, 50, 200), 0.5);
+        assert_eq!(this_file(1, 2, 150, 200), 0.5);
+        assert_eq!(this_file(1, 2, 90, 200), 0.0);
+        assert_eq!(this_file(0, 0, 0, 0), 0.0);
+    }
+}

@@ -1,0 +1,110 @@
+import { Theme } from "@booty/theme.slint";
+import { Poster, Paragraph } from "@booty/words.slint";
+import { Key } from "../parts/key.slint";
+import { SdCard } from "../parts/sd.slint";
+import { Room } from "../parts/lead.slint";
+
+export enum Question { erase, bad-card, stopped, offline, permission, no-image, not-booty, other }
+
+export global AskView {
+    in property <Question> question;
+    // The SD card's name in capitals, on one line or two.
+    in property <[string]> name;
+    in property <string> number;
+    in property <string> unit;
+    in property <bool> booty;
+    // Games on it, or -1 when nobody has looked.
+    in property <int> games: -1;
+    // What went wrong, in a sentence.
+    in property <string> why;
+    callback keep;
+    callback go;
+}
+
+// One thing to decide, with the SD card it is about.
+export component Ask inherits Rectangle {
+    property <Question> question: AskView.question;
+    property <bool> erase: root.question == Question.erase;
+    property <color> on: root.erase ? Theme.white : Theme.ink;
+    property <length> band: Room.band(root.height);
+    property <bool> has-card: root.question != Question.offline && root.question != Question.permission && root.question != Question.no-image;
+    property <length> card-width: min(root.width * 0.275, (root.height - root.band) * 0.55);
+    property <length> room: root.has-card ? root.width - root.card-width - 96px - 96px : root.width - 200px;
+    background: root.erase ? Theme.red : Theme.yellow;
+    clip: true;
+
+    // The keyboard starts on the choice that changes nothing.
+    public function take() { if (root.erase) { keep.take(); } else { go.take(); } }
+
+    if root.has-card: SdCard {
+        x: root.width - self.width - 96px;
+        y: (root.height - root.band) * 0.13;
+        width: root.card-width;
+        number: AskView.booty ? "" : AskView.number;
+        unit: AskView.unit;
+        number-color: root.background;
+    }
+    words := Poster {
+        property <string> second: AskView.name[1];
+        x: 48px;
+        y: (root.height - root.band) * 0.12;
+        room: min(root.room, root.has-card ? root.width * 0.5 : root.room);
+        // Three lines leave room for the sentence under them.
+        largest: (root.height - root.band) * (root.erase ? (self.second == "" ? 0.40 : 0.255) : root.has-card ? 0.36 : 0.45) / Theme.cap * 0.69;
+        gap: 24px;
+        color: root.on;
+        lines: root.erase ? (self.second == "" ? [@tr("ERASE"), AskView.name[0] + "?"] : [@tr("ERASE"), AskView.name[0], self.second + "?"])
+            : root.question == Question.bad-card ? [@tr("THIS SD CARD"), @tr("IS NO GOOD")]
+            : root.question == Question.stopped ? [@tr("NOT FINISHED")]
+            : root.question == Question.offline ? [@tr("NO INTERNET")]
+            : root.question == Question.permission ? [@tr("IT NEEDS"), @tr("YOUR OK")]
+            : root.question == Question.no-image ? [@tr("NOTHING"), @tr("TO WRITE")]
+            : root.question == Question.not-booty ? [@tr("NOT BOOTY’S")]
+            : [@tr("THAT DID"), @tr("NOT WORK")];
+    }
+    Paragraph {
+        x: 48px;
+        y: words.y + words.tall + 10px;
+        room: root.has-card ? root.width * 0.53 : root.room;
+        lead: 40px;
+        color: root.on;
+        text: root.erase
+                ? (!AskView.booty ? @tr("Everything on this SD card goes, and nothing brings it back.")
+                    : AskView.games > 0
+                        ? @tr("Its game and your favorites go too, and nothing brings them back."
+                            | "Its {n} games and your favorites go too, and nothing brings them back." % AskView.games)
+                        : @tr("Its games and your favorites go too, and nothing brings them back."))
+            : root.question == Question.stopped ? @tr("This SD card is empty now. It has to be made again before the Pi can use it.")
+            : root.question == Question.no-image ? @tr("This copy of the app does not know where to get Booty.")
+            : AskView.why;
+    }
+    keep := Key {
+        x: 0px;
+        y: root.height - root.band;
+        // Nothing to decide: one key is enough.
+        width: root.question == Question.no-image ? 0px : round(root.width * 0.4167 / 1px) * 1px;
+        enabled: self.width > 0px;
+        height: root.band;
+        text: root.erase ? @tr("Keep it as it is") : root.question == Question.bad-card ? @tr("Try it again") : @tr("Not now");
+        size: 40px;
+        fill: root.erase ? Theme.char(0.12) : Theme.ink;
+        go => { AskView.keep(); }
+    }
+    go := Key {
+        x: keep.width;
+        y: root.height - root.band;
+        width: root.width - self.x;
+        height: root.band;
+        big: true;
+        most: root.band * 0.525;
+        text: root.erase ? @tr("ERASE IT")
+            : root.question == Question.bad-card ? @tr("USE ANOTHER")
+            : root.question == Question.stopped || root.question == Question.not-booty ? @tr("MAKE IT AGAIN")
+            : root.question == Question.permission ? @tr("ASK AGAIN")
+            : root.question == Question.no-image ? @tr("OK")
+            : @tr("TRY AGAIN");
+        fill: root.erase ? Theme.yellow : root.question == Question.bad-card ? Theme.red : Theme.pink;
+        text-color: root.erase ? Theme.ink : Theme.white;
+        go => { AskView.go(); }
+    }
+}

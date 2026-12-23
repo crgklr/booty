@@ -1,0 +1,231 @@
+//! Does what the flow orders, each on a thread of its own, and sends back news. Nothing here draws or decides.
+
+use crate::{
+    flow::{CannotOpen, News, Opened, Order},
+    keychain,
+    release::Release,
+};
+use booty_cardmaker::{CardMaker, Drive, Event, Job, Problem, Watch};
+use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    thread,
+};
+
+type Open = dyn Fn(&Path) -> Result<Arc<dyn Outfit>, OpenProblem> + Send + Sync;
+
+/// What the app is made on: the real things, or in development pretend ones.
+#[derive(Clone)]
+pub struct World {
+    pub maker: CardMaker,
+    pub site: Arc<dyn Site>,
+    /// Opens the games drive that is at this folder.
+    pub open: Arc<Open>,
+    pub release: Release,
+    /// The login is kept in the system's keychain.
+    pub keychain: bool,
+}
+
+type Tell = Arc<dyn Fn(u64, News) + Send + Sync>;
+
+pub struct Desk {
+    world: World,
+    send: Tell,
+    /// Counts the SD cards opened. News of an earlier one is old.
+    round: u64,
+    shared: Arc<Shared>,
+    job: Option<Job>,
+    cancel: Cancel,
+    _watch: Watch,
+}
+
+#[derive(Default)]
+struct Shared {
+    card: Mutex<Option<(booty_cardmaker::Card, Arc<dyn Outfit>)>>,
+    login: Mutex<Option<Login>>,
+}
+
+fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+    what.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Desk {
+    /// `send` is called from many threads, with the round the news belongs to.
+    pub fn new(world: World, send: impl Fn(u64, News) + Send + Sync + 'static) -> Self {
+        let send: Tell = Arc::new(send);
+        let shared = Arc::new(Shared::default());
+        let tell = send.clone();
+        let watch = world.maker.watch(move |drives| {
+            let drives = drives.inspect_err(|e| log::warn!("cannot look for SD cards: {e}")).unwrap_or_default();
+            tell(ALWAYS, News::Drives(drives));
+        });
+        let (tell, know, keychain) = (send.clone(), shared.clone(), world.keychain);
+        thread::spawn(move || {
+            let login = if keychain { keychain::load() } else { None };
+            let name = login.as_ref().map(|login| login.name().to_owned());
+            if login.is_some() {
+                *held(&know.login) = login;
+            }
+            tell(ALWAYS, News::Known(name));
+        });
+        Self { world, send, round: 1, shared, job: None, cancel: Cancel::new(), _watch: watch }
+    }
+
+    /// Whether news of this round is about the SD card that is open now.
+    pub fn is_now(&self, round: u64) -> bool {
+        round == ALWAYS || round == self.round
+    }
+
+    /// Every order but `Quit`, which is the window's.
+    pub fn take(&mut self, order: Order) {
+        match order {
+            Order::Make(drive) => self.make(&drive),
+            Order::Update => self.update(),
+            Order::Open(drive) => self.open(drive),
+            Order::Add(files) => self.add(files),
+            Order::Art => self.art(),
+            Order::Stop => {
+                self.cancel.cancel();
+                if let Some(job) = &self.job {
+                    job.cancel();
+                }
+            }
+            Order::Eject(id) => {
+                let (maker, shared, tell) = (self.world.maker.clone(), self.shared.clone(), self.teller());
+                thread::spawn(move || {
+                    let end = maker.eject(&id);
+                    if end.is_ok() {
+                        *held(&shared.card) = None;
+                    }
+                    tell(News::Ejected(end));
+                });
+            }
+            Order::SignOut => {
+                *held(&self.shared.login) = None;
+                if self.world.keychain {
+                    thread::spawn(keychain::forget);
+                }
+            }
+            Order::Quit => {}
+        }
+    }
+
+    /// As if this login came out of the keychain.
+    #[cfg(feature = "dev")]
+    pub fn know(&self, name: &str) {
+        *held(&self.shared.login) = Some(Login::new(name, "pretend"));
+        (self.send)(ALWAYS, News::Known(Some(name.to_owned())));
+    }
+
+    pub fn sign_in(&self, name: String, password: String) {
+        let (site, shared, tell, keep) =
+            (self.world.site.clone(), self.shared.clone(), self.send.clone(), self.world.keychain);
+        thread::spawn(move || {
+            let login = Login::new(&*name, &*password);
+            let end = site.sign_in(&login).map(|_| login.name().to_owned());
+            if end.is_ok() {
+                *held(&shared.login) = Some(login);
+            }
+            let good = end.is_ok();
+            tell(ALWAYS, News::SignedIn(end));
+            if good && keep {
+                keychain::save(&name, &password);
+            }
+        });
+    }
+
+    /// Sends news of this round.
+    fn teller(&self) -> impl Fn(News) + Send + 'static + use<> {
+        let (send, round) = (self.send.clone(), self.round);
+        move |news| send(round, news)
+    }
+
+    fn make(&mut self, drive: &Drive) {
+        *held(&self.shared.card) = None;
+        let tell = self.teller();
+        let Some(image) = self.world.release.image.clone() else {
+            // The flow never asks for this without one.
+            return tell(News::Made(Err(Problem::PartMissing("Booty".into()))));
+        };
+        self.job = Some(self.world.maker.make(drive, image, move |event| match event {
+            Event::Progress(progress) => tell(News::Making(progress)),
+            Event::Finished(end) => tell(News::Made(end.map(|card| card.drive().clone()))),
+        }));
+    }
+
+    fn update(&mut self) {
+        let tell = self.teller();
+        let card = held(&self.shared.card).as_ref().map(|(card, _)| card.clone());
+        let Some((card, (update, _))) = card.zip(self.world.release.update.clone()) else {
+            return tell(News::Updated(Err(Problem::CardGone)));
+        };
+        self.job = Some(self.world.maker.update(&card, update, move |event| match event {
+            Event::Progress(progress) => tell(News::Making(progress)),
+            Event::Finished(end) => tell(News::Updated(end.map(|_| ()))),
+        }));
+    }
+
+    fn open(&mut self, drive: Drive) {
+        self.round += 1;
+        self.cancel = Cancel::new();
+        let (world, shared, cancel, tell) =
+            (self.world.clone(), self.shared.clone(), self.cancel.clone(), self.teller());
+        thread::spawn(move || {
+            let card = match world.maker.card(&drive) {
+                Ok(card) => card,
+                Err(problem) => return tell(News::Opened(Err(CannotOpen::Maker(problem)))),
+            };
+            let outfit = match (world.open)(card.games_drive()) {
+                Ok(outfit) => outfit,
+                Err(problem) => {
+                    if let OpenProblem::Catalog(why) = &problem {
+                        log::error!("the catalog cannot be used: {why}");
+                    }
+                    return tell(News::Opened(Err(CannotOpen::Outfit(problem))));
+                }
+            };
+            *held(&shared.card) = Some((card.clone(), outfit.clone()));
+            tell(News::Opened(Ok(Opened { space: outfit.space().ok(), version: card.version() })));
+            let end = outfit.scan(&cancel, &mut |step| tell(News::Scanning(step, outfit.shelf())));
+            tell(News::Scanned(end));
+        });
+    }
+
+    /// The open SD card, for a piece of work that can be stopped.
+    fn begin(&mut self) -> Option<(Arc<dyn Outfit>, Cancel)> {
+        self.cancel = Cancel::new();
+        let outfit = held(&self.shared.card).as_ref().map(|(_, outfit)| outfit.clone())?;
+        Some((outfit, self.cancel.clone()))
+    }
+
+    fn add(&mut self, files: Vec<PathBuf>) {
+        let Some((outfit, cancel)) = self.begin() else { return };
+        let tell = self.teller();
+        thread::spawn(move || {
+            let report = outfit.add(&files, &cancel, &mut |step| {
+                let shelf = matches!(step, AddStep::Added(_)).then(|| outfit.shelf());
+                tell(News::Adding(step, shelf));
+            });
+            tell(News::Added(report, outfit.shelf(), outfit.space().ok()));
+        });
+    }
+
+    fn art(&mut self) {
+        let Some((outfit, cancel)) = self.begin() else { return };
+        let (tell, login) = (self.teller(), held(&self.shared.login).clone());
+        thread::spawn(move || {
+            let report = outfit.fetch_art(login.as_ref(), &cancel, &mut |step| {
+                let shelf = matches!(step, ArtStep::Got { .. } | ArtStep::GameDone { .. }).then(|| outfit.shelf());
+                tell(News::Art(step, shelf));
+            });
+            for (game, why) in &report.without {
+                log::info!("{game}: {why}");
+            }
+            tell(News::ArtDone(report, outfit.shelf(), outfit.space().ok()));
+        });
+    }
+}
+
+/// News that is about no SD card in particular.
+const ALWAYS: u64 = 0;

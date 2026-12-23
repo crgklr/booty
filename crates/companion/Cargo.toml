@@ -1,0 +1,38 @@
+[package]
+name = "booty-companion"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The app for Mac, Windows and Linux that makes a Booty SD card and puts games on it"
+
+[lints]
+workspace = true
+
+[features]
+# Pretend SD cards and a pretend ScreenScraper, driven by a script. Never in a release build.
+dev = ["dep:image"]
+
+[dependencies]
+booty-cardmaker = { path = "../cardmaker" }
+booty-outfit.workspace = true
+booty-library.workspace = true
+booty-ui.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+log.workspace = true
+env_logger.workspace = true
+keyring = "4"
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+# Wayland gives winit no dropped files yet, and games are dropped here. X11 programs run on Wayland desktops too.
+[target.'cfg(target_os = "linux")'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit-x11", "renderer-femtovg", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
+rfd = { version = "0.18", default-features = false }
+
+[build-dependencies]
+slint-build = "1.19"

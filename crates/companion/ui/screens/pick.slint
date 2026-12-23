@@ -1,0 +1,115 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Fitted } from "@booty/words.slint";
+import { Touch } from "@booty/block.slint";
+import { Lead, Room } from "../parts/lead.slint";
+import { SdCard } from "../parts/sd.slint";
+import { Keyboard } from "../parts/key.slint";
+
+export struct DriveFace {
+    // In capitals.
+    name: string,
+    number: string,
+    unit: string,
+    // The names on it, or empty.
+    holds: string,
+    booty: bool,
+}
+
+export global PickView {
+    in property <[DriveFace]> drives;
+    callback pick(int);
+    callback about;
+}
+
+component Choice inherits Rectangle {
+    in property <DriveFace> face;
+    in property <int> place;
+    in property <color> fill;
+    in property <color> text-color;
+    out property <bool> pointed: touch.has-hover || (scope.has-focus && Keyboard.used);
+    callback go;
+    public function take() { scope.focus(); }
+    property <bool> down: touch.pressed || scope.down;
+    property <float> lit: root.down ? 1 : 0;
+    animate lit { duration: root.down ? 0ms : 110ms; }
+    property <color> now-color: root.lit > 0.5 ? Theme.ink : root.text-color;
+    background: Theme.white.mix(root.fill, root.lit);
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.face.name + " " + root.face.number + " " + root.face.unit;
+    accessible-action-default => { root.go(); }
+    scope := FocusScope {
+        property <bool> down;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { Keyboard.used = true; self.down = true; return accept; }
+            reject
+        }
+        key-released(event) => {
+            if (self.down) { self.down = false; root.go(); return accept; }
+            reject
+        }
+        focus-lost(reason) => { self.down = false; }
+    }
+    touch := TouchArea {
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+        clicked => { root.go(); }
+    }
+    property <length> card-width: max(60px, min(root.width - 96px, root.height * 0.435));
+    // It lifts toward whoever points at it.
+    SdCard {
+        x: 48px;
+        y: root.height * 0.095 - (root.pointed ? 14px : 0px);
+        animate y { duration: 180ms; easing: ease-out-back; }
+        width: root.card-width;
+        number: root.face.booty ? "" : root.face.number;
+        unit: root.face.unit;
+        number-color: root.fill;
+    }
+    name := Fitted {
+        x: 48px;
+        y: root.height * 0.75;
+        text: root.face.name;
+        room: root.width - 96px;
+        largest: root.height * 0.16;
+        color: root.now-color;
+    }
+    Words {
+        x: 48px;
+        y: name.y + name.tall + 28px;
+        text: root.face.booty ? @tr("A Booty SD card") : root.face.holds == "" ? "" : @tr("Holds {}", root.face.holds);
+        size: min(28px, (root.width - 96px) / max(0.1, Ink.width(self.text, Face.body)));
+        color: root.now-color;
+    }
+}
+
+export component Pick inherits Rectangle {
+    property <int> count: PickView.drives.length;
+    property <int> hot: -1;
+    property <length> all: root.width - Room.lead;
+    property <float> shares: root.count + (root.hot >= 0 && root.count > 1 ? 0.35 : 0);
+    property <length> share: root.all / max(1, root.shares);
+    background: Theme.peach;
+    clip: true;
+    public function take() { }
+    Lead {
+        x: 0px;
+        y: 0px;
+        height: 100%;
+        text: @tr("WHICH SD CARD?");
+        go => { PickView.about(); }
+    }
+    for drive[n] in PickView.drives: Choice {
+        x: Room.lead + n * root.share + (root.hot >= 0 && root.hot < n && root.count > 1 ? root.share * 0.35 : 0px);
+        width: root.share * (root.hot == n && root.count > 1 ? 1.35 : 1) + 1px;
+        animate x, width { duration: 260ms; easing: ease-out-back; }
+        height: 100%;
+        face: drive;
+        fill: mod(n, 4) == 0 ? Theme.peach : mod(n, 4) == 1 ? Theme.purple : mod(n, 4) == 2 ? Theme.yellow : Theme.grape;
+        text-color: mod(n, 2) == 0 ? Theme.ink : Theme.white;
+        go => { PickView.pick(n); }
+        changed pointed => {
+            if (self.pointed) { root.hot = n; }
+            else if (root.hot == n) { root.hot = -1; }
+        }
+    }
+}
