@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # The Pi's small programs keep a workspace of their own; one of them is also used here.
-exclude = ["card/programs"]
+exclude = ["card/programs", "vendor"]
 
 [workspace.package]
 version = "0.2.0"
@@ -25,6 +25,11 @@ serde_json = "1"
 log = "0.4"
 env_logger = "0.11"
 rusqlite = { version = "0.44", features = ["bundled"] }
+
+# winit 0.30.13 loses files dropped on X11 before their names have come, and gives them to the next drop instead.
+# What was changed is in vendor/README.md.
+[patch.crates-io]
+winit = { path = "vendor/winit" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

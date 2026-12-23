@@ -44,6 +44,10 @@ windows-sys = { version = "0.101", features = ["Win32_Graphics_Gdi"] }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSGraphics", "NSResponder", "NSScreen", "NSWindow", "objc2-core-foundation"] }
 
+# For tests/drop.rs, which is another program that drags files.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+winit = { version = "0.30", default-features = false, features = ["x11", "rwh_06"] }
+
 [build-dependencies]
 slint-build = "1.19"
 

@@ -219,6 +219,51 @@ fn a_drop_during_the_art_comes_first_and_the_art_goes_on_after_it() {
 }
 
 #[test]
+fn a_drop_before_an_sd_card_is_open_waits_for_it() {
+    // Before there is one, while it is asked about, made and opened, and while its games are looked at.
+    let mut flow = flow();
+    assert!(flow.drop_files(files(&["a.bin"])).is_empty());
+    news(&mut flow, News::Drives(vec![drive("A", 1, false)]));
+    flow.drop_files(files(&["b.bin"]));
+    flow.pick(0);
+    flow.drop_files(files(&["c.bin"]));
+    flow.erase_it();
+    making(&mut flow, Stage::Writing);
+    flow.drop_files(files(&["d.bin"]));
+    news(&mut flow, News::Made(Ok(drive("A", 9, true).id)));
+    assert!(matches!(flow.scene, Scene::Opening(_)));
+    assert!(flow.drop_files(files(&["e.bin"])).is_empty());
+    assert!(news(&mut flow, opened("0.2.0")).is_empty());
+    assert!(flow.drop_files(files(&["f.bin"])).is_empty(), "its games are looked at first");
+    let all = files(&["a.bin", "b.bin", "c.bin", "d.bin", "e.bin", "f.bin"]);
+    assert_eq!(news(&mut flow, News::Scanned(Ok(done(0)))), [Order::Add(all)]);
+    // One that is there already is news here, unlike after an SD card came out halfway.
+    let there = refused("a.bin", Refused::AlreadyThere { title: "A".into() });
+    news(&mut flow, News::Added(AddReport { refused: vec![there], ..Default::default() }, done(5), None));
+    assert_eq!(flow.over, Some(Over::LeftOut));
+}
+
+#[test]
+fn a_drop_during_the_eject_is_for_the_next_sd_card_or_this_one_if_it_stays() {
+    for stays in [false, true] {
+        let mut flow = on_the_shelf(2);
+        assert!(matches!(flow.eject()[..], [Order::Eject(_)]));
+        assert!(flow.drop_files(files(&["a.bin"])).is_empty());
+        let orders = if stays {
+            news(&mut flow, News::Ejected(Err(Problem::Busy)));
+            flow.keep()
+        } else {
+            news(&mut flow, News::Ejected(Ok(())));
+            news(&mut flow, News::Drives(vec![]));
+            assert!(matches!(news(&mut flow, News::Drives(vec![drive("B", 5, true)]))[..], [Order::Open(_)]));
+            news(&mut flow, opened("0.2.0"));
+            news(&mut flow, News::Scanned(Ok(done(0))))
+        };
+        assert_eq!(orders, [Order::Add(files(&["a.bin"]))], "stays: {stays}");
+    }
+}
+
+#[test]
 fn games_on_their_way_are_named_in_order() {
     let mut flow = on_the_shelf(2);
     flow.drop_files(files(&["a.bin", "b.bin", "c.bin"]));

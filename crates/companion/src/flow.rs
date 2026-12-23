@@ -184,6 +184,8 @@ pub struct Flow {
     can_download: bool,
     /// Left alone until it is taken out: it was ejected, or the person wants another.
     passed: Option<DriveId>,
+    /// Dropped while no SD card was open for them. The next one that is gets them.
+    held: Vec<PathBuf>,
     /// Notices that were answered with OK, or Not now, are not shown again.
     seen_sign_in: bool,
     seen_no_art: bool,
@@ -204,6 +206,7 @@ impl Flow {
             release,
             can_download,
             passed: None,
+            held: Vec::new(),
             seen_sign_in: false,
             seen_no_art: false,
             closing: false,
@@ -512,6 +515,8 @@ impl Flow {
             queue.extend(old.queue);
             refused = old.refused;
         }
+        let resumed = !queue.is_empty();
+        queue.append(&mut self.held);
         self.card = Some(Card {
             drive,
             shelf: Shelf::default(),
@@ -522,7 +527,7 @@ impl Flow {
             refused,
             notice: None,
             batch: Vec::new(),
-            resumed: !queue.is_empty(),
+            resumed,
             queue,
             names: Vec::new(),
             waiting: 0,
@@ -535,6 +540,9 @@ impl Flow {
 
     fn back_to_shelf(&mut self) -> Orders {
         self.scene = Scene::Shelf;
+        if let Some(card) = &mut self.card {
+            card.queue.append(&mut self.held);
+        }
         self.carry_on()
     }
 
@@ -601,11 +609,15 @@ impl Flow {
     }
 
     pub fn drop_files(&mut self, files: Vec<PathBuf>) -> Orders {
-        if !matches!(self.scene, Scene::Shelf | Scene::Pulled) || files.is_empty() {
+        if files.is_empty() {
             return Vec::new();
         }
         self.over = None;
-        let Some(card) = &mut self.card else { return Vec::new() };
+        let Some(card) = self.card.as_mut().filter(|_| matches!(self.scene, Scene::Shelf | Scene::Pulled)) else {
+            // Nothing that is dropped is lost: it waits for an SD card.
+            self.held.extend(files);
+            return Vec::new();
+        };
         card.queue.extend(files);
         if matches!(card.work, Work::Art { .. }) && !card.stopping {
             return self.first(Then::CarryOn);
