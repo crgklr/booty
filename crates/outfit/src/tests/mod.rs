@@ -1,0 +1,103 @@
+//! The real SD card against made-up games, pictures and clips and a pretend server. No real art or games are in here.
+
+mod adding;
+mod art;
+mod made_up;
+mod server;
+
+use crate::{
+    Card, Outfit, Setup,
+    screenscraper::{Developer, ScreenScraper},
+};
+use rusqlite::Connection;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+use tempfile::TempDir;
+
+const DEVELOPER: &str = "dev-secret-id";
+const DEVELOPER_PASSWORD: &str = "dev-secret-word";
+
+/// Games: 1 Alpha with art, 2 Beta with art of which one picture is Alpha's, 3 Gamma by filename only (Triforce).
+struct Desk {
+    dir: TempDir,
+}
+
+impl Desk {
+    fn new() -> Self {
+        let desk = Self { dir: tempfile::tempdir().unwrap() };
+        fs::create_dir_all(desk.at("sd/Games")).unwrap();
+        fs::create_dir_all(desk.at("home")).unwrap();
+        let db = Connection::open(desk.at("booty.db")).unwrap();
+        db.execute_batch(include_str!("../../../library/catalog.sql")).unwrap();
+        db.execute_batch(include_str!("catalog.sql")).unwrap();
+        desk
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.dir.path().join(name)
+    }
+
+    /// A catalog row for a file the server has.
+    fn has_art(&self, game: i64, kind: &str, path: &str, source: (&str, &str), size: (u32, u32), data: &[u8]) -> i64 {
+        let db = Connection::open(self.at("booty.db")).unwrap();
+        db.execute(
+            "INSERT INTO media(game_id,kind,path,source,source_id,width,height,seconds,bytes,sha1) VALUES(?,?,?,?,?,?,?,2,?,?)",
+            rusqlite::params![game, kind, format!("media/{path}"), source.0, source.1, size.0, size.1, data.len() as i64, made_up::sha1(data)],
+        )
+        .unwrap();
+        db.last_insert_rowid()
+    }
+
+    fn has_clip(&self, media: i64, times: (u32, u32), poster: &str) {
+        let db = Connection::open(self.at("booty.db")).unwrap();
+        let poster = format!("media/{poster}");
+        db.execute(
+            "INSERT INTO clips VALUES(?,?,?,'rule',?,64,48)",
+            rusqlite::params![media, times.0, times.1, poster],
+        )
+        .unwrap();
+    }
+
+    fn drop(&self, name: &str, data: &[u8]) -> PathBuf {
+        let path = self.at("home").join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, data).unwrap();
+        path
+    }
+
+    fn card(&self) -> Card {
+        self.card_at(&self.at("sd"), "http://127.0.0.1:1/")
+    }
+
+    fn card_at(&self, folder: &Path, server: &str) -> Card {
+        let developer = Developer { id: DEVELOPER.into(), password: DEVELOPER_PASSWORD.into() };
+        let setup = Setup { catalog: self.at("booty.db"), cache: self.at("cache") };
+        let site = ScreenScraper::at(&format!("{server}api2/"), Some(developer));
+        Card::open_with(folder, &setup, site, format!("{server}igdb/")).unwrap()
+    }
+
+    fn games(&self) -> Vec<String> {
+        names(&self.at("sd/Games"))
+    }
+}
+
+/// Everything in a folder, leftovers too.
+fn names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.path().is_dir() {
+            names.extend(self::names(&entry.path()).iter().map(|inner| format!("{name}/{inner}")));
+        } else {
+            names.push(name);
+        }
+    }
+    names.sort();
+    names
+}
+
+fn titles(card: &Card) -> Vec<String> {
+    card.shelf().games.into_iter().map(|game| game.title).collect()
+}

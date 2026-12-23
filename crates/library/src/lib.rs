@@ -19,7 +19,7 @@ pub use art::{Art, ArtClip, ArtFrom};
 pub use booty_proto::{Options, System};
 pub use booty_rom::OwnSetting;
 pub use catalog::CatalogError;
-pub use folder::{ScanError, ScanReport, ScanStep};
+pub use folder::{ScanError, ScanReport, ScanStep, title_of};
 pub use letters::{LetterGroup, letter_groups};
 pub use library::{Library, Places, Recognized};
 pub use matching::MatchedBy;

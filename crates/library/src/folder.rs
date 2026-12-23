@@ -176,7 +176,7 @@ pub(crate) fn identify_all(catalog: &Catalog, known: &[(Found, FileFacts)]) -> V
 }
 
 /// The title of a file nobody knows.
-pub(crate) fn title_of(filename: &str) -> String {
+pub fn title_of(filename: &str) -> String {
     let words = names::stem(filename).replace('_', " ");
     let title = words.split_whitespace().collect::<Vec<_>>().join(" ");
     if title.is_empty() { filename.to_string() } else { title }
