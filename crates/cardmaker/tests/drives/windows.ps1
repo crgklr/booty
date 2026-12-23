@@ -1,11 +1,16 @@
 # Drives for tests/drives.rs on Windows: virtual disks in files, never anything else.
-#   windows.ps1 own | size FOLDER | attach NAME | detach NAME
+#   windows.ps1 own | size FOLDER | check DRIVE | attach NAME | detach NAME
 param([string]$do, [string]$name)
 $ErrorActionPreference = 'Stop'
 $file = Join-Path $env:BOOTY_DISKS "$name.vhd"
 switch ($do) {
   'own' { Get-Disk | Where-Object BusType -ne 'File Backed Virtual' | ForEach-Object { "\\.\PhysicalDrive$($_.Number)" } }
   'size' { ([IO.DriveInfo]$name).TotalSize }
+  'check' {
+    $letter = (Get-Partition -DiskNumber ($name -replace '\D') -PartitionNumber 2).DriveLetter
+    chkdsk "${letter}:"
+    if ($LASTEXITCODE) { throw 'chkdsk found something' }
+  }
   'attach' {
     if ($name -eq 'slot') { exit 3 }
     if (-not (Test-Path $file)) {

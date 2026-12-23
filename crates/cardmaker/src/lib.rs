@@ -29,14 +29,14 @@
 //! | Windows | a drive letter, `E:\` or later | another letter |
 //!
 //! A number may follow the name if another drive has it already. Use [`Card::games_drive`], never a fixed path. The
-//! drive fills the SD card at once, up to 512 GB.
+//! drive fills the SD card at once, up to 2 TB.
 
 #[cfg(all(feature = "virtual-disks", not(debug_assertions)))]
 compile_error!("the `virtual-disks` feature is for tests and must never be in a release build");
 
 mod drive;
 mod file;
-mod grow;
+mod fit;
 mod job;
 #[cfg(target_os = "linux")]
 #[path = "linux/mod.rs"]

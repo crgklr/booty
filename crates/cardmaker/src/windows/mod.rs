@@ -8,8 +8,8 @@ mod writer;
 pub use writer::helper;
 
 use crate::{
-    Drive, DriveId, Problem, file,
-    grow::Inside,
+    Drive, DriveId, Problem,
+    fit::Fitted,
     job::Reporter,
     real::{Computer, Found},
 };
@@ -55,7 +55,7 @@ impl Computer for Windows {
         Ok(disk::all())
     }
 
-    fn write(&self, id: &DriveId, image: &Path, inside: &Inside, report: &mut Reporter) -> Result<(), Problem> {
+    fn write(&self, id: &DriveId, image: &Path, fitted: &Fitted, report: &mut Reporter) -> Result<(), Problem> {
         // Not to be guessed, and used once.
         let name = format!("{:016x}{:016x}", RandomState::new().hash_one(0), RandomState::new().hash_one(1));
         let to = Pipe::new(&format!("{PIPES}{name}-to")).map_err(stopped)?;
@@ -64,9 +64,8 @@ impl Computer for Windows {
         let to = to.connect(&helper).map_err(stopped)?;
         let from = from.connect(&helper).map_err(stopped)?;
 
-        let order =
-            Order { drive: id.clone(), size: inside.size, sha256: inside.sha256, changes: inside.changes.clone() };
-        let image = file::uncompressed(image)?;
+        let order = Order { drive: id.clone(), size: fitted.size, sha256: fitted.sha256 };
+        let image = fitted.open(image)?;
         let sending = thread::spawn(move || send(to, &order, image));
         let end = listen(BufReader::new(from), report);
         // The helper ends when both pipes are closed, and lets go of the drive then.

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Drives for tests/drives.rs inside the test computer that linux-vm.sh starts: its pretended USB readers are
 # unplugged and plugged in again. Refuses to run anywhere else.
-#   linux.sh own | size FOLDER | attach NAME | detach NAME | deny | allow
+#   linux.sh own | size FOLDER | check DRIVE | attach NAME | detach NAME | deny | allow
 set -eu
 grep -q booty.test=1 /proc/cmdline || { echo "only inside the test computer" >&2; exit 1; }
 usb() {
@@ -32,6 +32,8 @@ case $1 in
     done
     exit 1
     ;;
+  # Nothing has opened it yet.
+  check) sudo fsck.exfat -n "${2}2" ;;
   size) df -B1 --output=size "$2" | tail -1 ;;
   detach) echo 0 | sudo tee "$(usb "$2")/authorized" >/dev/null ;;
   deny) rule 'polkit.addRule(function(a) { if (a.id.indexOf("org.freedesktop.udisks2.open-device") == 0) return "no"; });' ;;

@@ -29,19 +29,15 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST" && mkdir "$BOOTY_DISKS"
-      - name: How long the system takes to open each kind and size
-        continue-on-error: true
-        timeout-minutes: 20
-        run: crates/cardmaker/tests/drives/mac-look.sh
       - name: Drives of our own
-        run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives sd_cards -- --ignored --nocapture
+        run: cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
         env:
           BOOTY_TEST_HOOK: ${{ github.workspace }}/crates/cardmaker/tests/drives/mac.sh
       - name: Drives that need permission
         if: ${{ !cancelled() }}
         run: |
           "$BOOTY_TEST_HOOK" allow
-          cargo test --locked -p booty-cardmaker --features virtual-disks --test drives sd_cards -- --ignored --nocapture
+          cargo test --locked -p booty-cardmaker --features virtual-disks --test drives -- --ignored --nocapture
         env:
           BOOTY_ASK: 1
           BOOTY_TEST_HOOK: ${{ github.workspace }}/crates/cardmaker/tests/drives/mac.sh

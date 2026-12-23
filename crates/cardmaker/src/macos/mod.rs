@@ -2,8 +2,8 @@
 //! `authopen` asks the person and hands over the open drive.
 
 use crate::{
-    Drive, DriveId, Problem, Refusal, Volume, file,
-    grow::Inside,
+    Drive, DriveId, Problem, Refusal, Stage, Volume,
+    fit::Fitted,
     job::Reporter,
     real::{Computer, Found, right_drive},
     write::{self, Failure, Image},
@@ -208,7 +208,7 @@ impl Computer for Mac {
         Some(format!("{disks:?} {:?}", names(FOR_PEOPLE, "")))
     }
 
-    fn write(&self, id: &DriveId, image: &Path, inside: &Inside, report: &mut Reporter) -> Result<(), Problem> {
+    fn write(&self, id: &DriveId, image: &Path, fitted: &Fitted, report: &mut Reporter) -> Result<(), Problem> {
         let name = name_of(&id.path);
         if self.media()?.iter().any(|m| m.name == name && !m.writable) {
             return Err(Problem::Locked);
@@ -223,13 +223,14 @@ impl Computer for Mac {
         let same = fstat(&disk).is_ok_and(|open| stat(&raw).is_ok_and(|named| open.st_rdev == named.st_rdev));
         let now = self.found()?.into_iter().find(|f| same && f.drive.id.path == id.path);
         right_drive(id, now)?;
-        let mut from = file::uncompressed(image)?;
-        let image = Image { from: &mut from, size: inside.size, sha256: inside.sha256, changes: &inside.changes };
+        let mut from = fitted.open(image)?;
+        let image = Image { from: &mut from, size: fitted.size, sha256: fitted.sha256 };
         let end = write::write(&mut disk, id.size, image, &mut |stage, done, total| report.at(stage, done, total));
         drop(disk);
         match end {
             Ok(()) => {
-                // It does so by itself as well, a little later.
+                // It does so by itself as well, a little later. This waits until it has.
+                report.at(Stage::Opening, 0, 0)?;
                 diskutil(&["mountDisk", name]);
                 Ok(())
             }
