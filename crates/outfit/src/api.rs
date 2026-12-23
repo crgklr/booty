@@ -264,11 +264,11 @@ pub enum OpenProblem {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CardProblem {
-    #[error("The SD card is gone. Put it back in to carry on.")]
+    #[error("The SD card is gone. Reconnect it to carry on.")]
     Gone,
     #[error("The SD card is full.")]
     Full,
-    #[error("The SD card is locked. Slide the small switch on its side, then put it back in.")]
+    #[error("The SD card is locked. Slide the small switch on its side, then reconnect it.")]
     ReadOnly,
     /// The text is for the log.
     #[error("The SD card is not working right. Try another one.")]

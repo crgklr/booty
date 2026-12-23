@@ -46,10 +46,11 @@ use std::{
     time::Duration,
 };
 
-/// A library too large to have at hand.
-struct Big {
-    inner: pretend::Card,
-    shelf: Shelf,
+/// Another outfit on an SD card of a size that makes sense, or with a library too large to have at hand.
+struct Staged {
+    inner: Box<dyn Outfit>,
+    shelf: Option<Shelf>,
+    space: Space,
 }
 
 struct NameOnly;
@@ -60,8 +61,13 @@ impl ReadInside for NameOnly {
     }
 }
 
-impl Big {
-    fn new(folder: &Path) -> anyhow::Result<Self> {
+impl Staged {
+    fn real(folder: &Path, setup: &Setup) -> Result<Self, OpenProblem> {
+        let space = Space { free: 60_200_000_000, total: 64_000_000_000 };
+        Ok(Self { inner: Box::new(Card::open(folder, setup)?), shelf: None, space })
+    }
+
+    fn big(folder: &Path) -> anyhow::Result<Self> {
         let games = folder.join("Games");
         for name in include_str!("../../door/dev/big.txt").lines() {
             std::fs::write(games.join(name), "a pretend game")?;
@@ -83,22 +89,23 @@ impl Big {
             look,
         });
         let shelf = Shelf { games: games.collect(), ..Shelf::default() };
-        Ok(Self { inner: pretend::Card::new(folder, 0, Duration::ZERO), shelf })
+        let space = Space { free: 201_000_000_000, total: 256_000_000_000 };
+        Ok(Self { inner: Box::new(pretend::Card::new(folder, 0, Duration::ZERO)), shelf: Some(shelf), space })
     }
 }
 
-impl Outfit for Big {
+impl Outfit for Staged {
     fn folder(&self) -> &Path {
         self.inner.folder()
     }
     fn shelf(&self) -> Shelf {
-        self.shelf.clone()
+        self.shelf.clone().unwrap_or_else(|| self.inner.shelf())
     }
     fn space(&self) -> Result<Space, CardProblem> {
-        Ok(Space { free: 201_000_000_000, total: 256_000_000_000 })
+        Ok(self.space)
     }
-    fn scan(&self, _: &Cancel, _: &mut dyn FnMut(ScanStep)) -> Result<Shelf, Stopped> {
-        Ok(self.shelf())
+    fn scan(&self, cancel: &Cancel, step: &mut dyn FnMut(ScanStep)) -> Result<Shelf, Stopped> {
+        if self.shelf.is_some() { Ok(self.shelf()) } else { self.inner.scan(cancel, step) }
     }
     fn add(&self, dropped: &[PathBuf], cancel: &Cancel, step: &mut dyn FnMut(AddStep)) -> AddReport {
         self.inner.add(dropped, cancel, step)
@@ -131,12 +138,11 @@ pub fn world() -> anyhow::Result<Option<World>> {
     let there = |name: &str| env::var_os(name).is_some();
     let site: Arc<dyn Site> =
         if there("BOOTY_DEV_NO_SITE") { Arc::new(pretend::NoSite) } else { Arc::new(pretend::Site) };
-    let real = there("BOOTY_DEV_REAL").then(|| Setup {
-        catalog: crate::places::catalog().unwrap_or_default(),
-        cache: folder.join("cache"),
-    });
+    let real = there("BOOTY_DEV_REAL")
+        .then(|| Setup { catalog: crate::places::catalog().unwrap_or_default(), cache: folder.join("cache") });
     let big = there("BOOTY_DEV_BIG");
-    let file = |name: &str| Download { from: Source::Web(format!("https://example.com/{name}")), sha256: Sha256([0; 32]) };
+    let file =
+        |name: &str| Download { from: Source::Web(format!("https://example.com/{name}")), sha256: Sha256([0; 32]) };
     let release = if there("BOOTY_DEV_NO_IMAGE") {
         Release::default()
     } else {
@@ -147,8 +153,10 @@ pub fn world() -> anyhow::Result<Option<World>> {
         site,
         open: Arc::new(move |folder| {
             Ok(match &real {
-                _ if big => Arc::new(Big::new(folder).map_err(|e| OpenProblem::Catalog(e.to_string()))?) as Arc<dyn Outfit>,
-                Some(setup) => Arc::new(Card::open(folder, setup)?),
+                _ if big => {
+                    Arc::new(Staged::big(folder).map_err(|e| OpenProblem::Catalog(e.to_string()))?) as Arc<dyn Outfit>
+                }
+                Some(setup) => Arc::new(Staged::real(folder, setup)?),
                 None => Arc::new(pretend::Card::new(folder, count.load(Ordering::Relaxed), pace)),
             })
         }),
@@ -229,7 +237,9 @@ fn perform(step: &str) -> anyhow::Result<()> {
         "update" => flow(Flow::update),
         "over" => flow(Flow::start_over),
         "notice" => flow(Flow::notice_key),
-        "stop" => flow(|f| if matches!(f.scene, crate::flow::Scene::Making { .. }) { f.stop_making() } else { f.stop() }),
+        "stop" => {
+            flow(|f| if matches!(f.scene, crate::flow::Scene::Making { .. }) { f.stop_making() } else { f.stop() })
+        }
         "about" => flow(|f| {
             f.about();
             Vec::new()

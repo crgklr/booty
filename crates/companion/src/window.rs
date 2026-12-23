@@ -28,8 +28,7 @@ use std::{
 };
 
 const SLIDE: Feel = Feel { speed: 17.0, damping: 1.0 };
-const PAINTINGS: [System; 5] =
-    [System::Naomi, System::Chihiro, System::Atomiswave, System::Triforce, System::Naomi2];
+const PAINTINGS: [System; 5] = [System::Naomi, System::Chihiro, System::Atomiswave, System::Triforce, System::Naomi2];
 /// Files dropped together arrive one by one. After this long there are no more.
 const TOGETHER: Duration = Duration::from_millis(60);
 
@@ -234,9 +233,12 @@ impl App {
         }
         let faces = self.flow.choices().into_iter().map(|drive| {
             let (number, unit) = label_size(drive.id.size);
+            let (top, rest) = halves(&drive.name);
             let names: Vec<&str> = drive.volumes.iter().map(|v| v.name.as_str()).filter(|n| !n.is_empty()).collect();
             DriveFace {
                 name: capitals(&drive.name),
+                top: capitals(top),
+                rest: capitals(rest),
                 number: number.into(),
                 unit: unit.into(),
                 holds: names.join(", ").into(),
@@ -342,7 +344,7 @@ impl App {
         view.set_size(format!("{number} {unit}").into());
         if let Some(space) = card.space {
             view.set_free(size(space.free).into());
-            view.set_used(share(space.total - space.free.min(space.total), space.total));
+            view.set_used(used(space.free, card.drive.id.size));
         }
         view.set_newer(self.flow.can_update());
         view.set_stopping(card.stopping);
@@ -682,6 +684,21 @@ fn capitals(text: &str) -> SharedString {
     text.to_uppercase().into()
 }
 
+/// A name on two lines, as even as its words allow.
+fn halves(name: &str) -> (&str, &str) {
+    let spaces = name.match_indices(' ').map(|(at, _)| at);
+    match spaces.min_by_key(|at| at.abs_diff(name.len() / 2)) {
+        Some(at) => (&name[..at], &name[at + 1..]),
+        None => (name, ""),
+    }
+}
+
+/// How full the bar is, by the two numbers written on it: the size of the SD card and what is free. So what Booty itself
+/// takes counts too.
+fn used(free: u64, size: u64) -> f32 {
+    share(size.saturating_sub(free), size)
+}
+
 fn share(part: u64, whole: u64) -> f32 {
     if whole == 0 { 0.0 } else { (part as f64 / whole as f64).min(1.0) as f32 }
 }
@@ -720,11 +737,27 @@ mod tests {
     #[test]
     fn an_sd_card_has_the_size_on_its_label() {
         let label = |bytes| label_size(bytes).0;
-        assert_eq!([63_864_569_856, 31_914_983_424, 15_931_539_456, 256_000_000_000].map(label), [
-            "64", "32", "16", "256"
-        ]);
+        assert_eq!(
+            [63_864_569_856, 31_914_983_424, 15_931_539_456, 256_000_000_000].map(label),
+            ["64", "32", "16", "256"]
+        );
         assert_eq!(label_size(1_000_204_886_016), ("1".into(), "TB"));
         assert_eq!(label_size(20_000_000_000), ("20".into(), "GB"));
+    }
+
+    #[test]
+    fn a_long_name_breaks_near_its_middle() {
+        assert_eq!(halves("Kingston Canvas"), ("Kingston", "Canvas"));
+        assert_eq!(halves("SD Card Reader USB"), ("SD Card", "Reader USB"));
+        assert_eq!(halves("Ultra"), ("Ultra", ""));
+    }
+
+    #[test]
+    fn the_bar_shows_what_is_used() {
+        let near = |free, size, share: f32| (used(free, size) - share).abs() < 0.001;
+        assert!(near(60_200_000_000, 64_000_000_000, 0.059));
+        assert!(near(0, 64_000_000_000, 1.0) && near(64, 64, 0.0));
+        assert!(near(0, 0, 0.0) && near(9, 8, 0.0));
     }
 
     #[test]

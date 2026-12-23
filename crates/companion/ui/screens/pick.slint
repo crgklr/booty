@@ -8,6 +8,9 @@ import { Keyboard } from "../parts/key.slint";
 export struct DriveFace {
     // In capitals.
     name: string,
+    // The same in two parts, for where one line would be too small to read.
+    top: string,
+    rest: string,
     number: string,
     unit: string,
     // The names on it, or empty.
@@ -54,10 +57,11 @@ component Choice inherits Rectangle {
         pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
         clicked => { root.go(); }
     }
-    property <length> card-width: max(60px, min(root.width - 96px, root.height * 0.435));
+    property <length> pad: root.width < 260px ? 24px : 48px;
+    property <length> card-width: max(60px, min(root.width - 2 * root.pad, root.height * 0.435));
     // It lifts toward whoever points at it.
     SdCard {
-        x: 48px;
+        x: root.pad;
         y: root.height * 0.095 - (root.pointed ? 14px : 0px);
         animate y { duration: 180ms; easing: ease-out-back; }
         width: root.card-width;
@@ -65,19 +69,30 @@ component Choice inherits Rectangle {
         unit: root.face.unit;
         number-color: root.fill;
     }
+    property <length> room: root.width - 2 * root.pad;
+    property <bool> broken: root.face.rest != "" && root.room / Ink.width(root.face.name, Face.poster) < 34px;
+    property <length> half: root.room / max(Ink.width(root.face.top, Face.poster), Ink.width(root.face.rest, Face.poster));
     name := Fitted {
-        x: 48px;
+        x: root.pad;
         y: root.height * 0.75;
-        text: root.face.name;
-        room: root.width - 96px;
-        largest: root.height * 0.16;
+        text: root.broken ? root.face.top : root.face.name;
+        room: root.width - 2 * root.pad;
+        largest: root.broken ? root.half : root.height * 0.16;
+        color: root.now-color;
+    }
+    if root.broken: Fitted {
+        x: root.pad;
+        y: name.y + name.tall + 12px;
+        text: root.face.rest;
+        room: root.width - 2 * root.pad;
+        largest: root.half;
         color: root.now-color;
     }
     Words {
-        x: 48px;
-        y: name.y + name.tall + 28px;
+        x: root.pad;
+        y: name.y + name.tall * (root.broken ? 2 : 1) + (root.broken ? 34px : 28px);
         text: root.face.booty ? @tr("A Booty SD card") : root.face.holds == "" ? "" : @tr("Holds {}", root.face.holds);
-        size: min(28px, (root.width - 96px) / max(0.1, Ink.width(self.text, Face.body)));
+        size: min(28px, (root.width - 2 * root.pad) / max(0.1, Ink.width(self.text, Face.body)));
         color: root.now-color;
     }
 }

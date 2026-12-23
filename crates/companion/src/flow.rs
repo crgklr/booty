@@ -70,14 +70,27 @@ pub enum Scene {
     Opening(Drive),
     Pick,
     Erase(Drive),
-    Making { drive: Drive, update: bool, progress: Option<Progress>, left: Option<Duration>, stopping: bool },
-    Failed { drive: Drive, failure: Failure, why: String, again: Again },
+    Making {
+        drive: Drive,
+        update: bool,
+        progress: Option<Progress>,
+        left: Option<Duration>,
+        stopping: bool,
+    },
+    Failed {
+        drive: Drive,
+        failure: Failure,
+        why: String,
+        again: Again,
+    },
     /// The open SD card and its games.
     Shelf,
     /// It came out while it was in use.
     Pulled,
     Ejecting,
-    SendOff { games: usize },
+    SendOff {
+        games: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

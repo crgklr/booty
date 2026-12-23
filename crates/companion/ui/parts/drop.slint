@@ -201,7 +201,8 @@ export component DropZone inherits Rectangle {
         side: Side.center;
         color: root.on;
     }
-    if root.alone: Key {
+    // Nobody can click with files in hand.
+    if root.alone && !root.over: Key {
         x: (root.width - self.width) / 2;
         y: root.top + root.all - self.height;
         width: min(root.room, max(300px, root.key-tall * 4));
