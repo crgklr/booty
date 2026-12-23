@@ -1,6 +1,6 @@
 # How Booty is built
 
-What it must do is in `~/Code/booty-notes/FUNC-SPEC.md`. How it must look is in `~/Code/booty-next/app/reference/` (`screens/*.png`, and exact numbers in `design.json`). That folder is not in git, because the pictures contain game art. When they disagree, a newer decision by Craig wins, then the design, then the spec.
+What it must do is in a spec, and how it must look is in design pictures in `reference/`. Neither is in this repository, because they contain game art and private notes. When they disagree, a newer decision by Craig wins, then the design, then the spec.
 
 ## Parts
 

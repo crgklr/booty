@@ -13,4 +13,4 @@ Open one: `git clone libnaomi/libnaomi-c840eb8.bundle libnaomi`. Check the files
 
 It downloads GCC, binutils and newlib from their official sites.
 
-The author accepts no AI-made contributions to libnaomi. Never send any upstream.
+The author accepts no AI-made contributions to libnaomi. Never send any upstream, and nothing here speaks for the author.
