@@ -10,12 +10,19 @@ usb() {
   done
   return 1
 }
+# The slot or the soldered-in storage: which comes first differs from start to start.
+mmc() {
+  for d in /sys/block/mmcblk?; do
+    [ "$(cat "$d/device/type")" = "$1" ] && echo "/dev/${d##*/}" && return
+  done
+  return 1
+}
 rule() { echo "$1" | sudo tee /etc/polkit-1/rules.d/10-deny.rules >/dev/null && sleep 2; }
 case $1 in
-  own) for d in vda vdb sda mmcblk1; do echo /dev/$d; done ;;
+  own) for d in vda vdb sda; do echo /dev/$d; done; mmc MMC ;;
   attach)
     # Always in, as the pretended slot cannot be emptied.
-    [ "$2" != slot ] || { echo /dev/mmcblk0; exit 0; }
+    [ "$2" != slot ] || { mmc SD; exit 0; }
     d=$(usb "$2")
     echo 1 | sudo tee "$d/authorized" >/dev/null
     for _ in $(seq 100); do
