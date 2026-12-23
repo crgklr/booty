@@ -31,6 +31,18 @@ impl fmt::Debug for Developer {
     }
 }
 
+include!("scramble.rs");
+
+/// Scrambled by build.rs.
+const LOGIN: Option<(u64, &[u8], &[u8])> = include!(concat!(env!("OUT_DIR"), "/login.rs"));
+
+fn built_in() -> Option<Developer> {
+    // Without the black box the compiler puts it back by itself, and the plain words are in the program after all.
+    let (key, id, password) = std::hint::black_box(LOGIN)?;
+    let word = |key, bytes| String::from_utf8(scramble(key, bytes)).ok();
+    Some(Developer { id: word(key, id)?, password: word(!key, password)? })
+}
+
 #[derive(Debug, Clone)]
 pub struct ScreenScraper {
     api: String,
@@ -40,10 +52,7 @@ pub struct ScreenScraper {
 impl ScreenScraper {
     #[allow(clippy::new_without_default)] // it is not a neutral value: it goes on the internet
     pub fn new() -> Self {
-        let given = |word: Option<&str>| word.filter(|word| !word.is_empty()).map(str::to_owned);
-        let id = given(option_env!("BOOTY_SS_DEVID"));
-        let password = given(option_env!("BOOTY_SS_DEVPASSWORD"));
-        Self::at(API, id.zip(password).map(|(id, password)| Developer { id, password }))
+        Self::at(API, built_in())
     }
 
     pub(crate) fn at(api: &str, developer: Option<Developer>) -> Self {
@@ -231,4 +240,27 @@ pub(crate) fn picture(agent: &Agent, address: &str) -> Result<impl Read + use<>,
 /// Whether a file that came is ScreenScraper's way of saying that it has none.
 pub(crate) fn is_no_file(start: &[u8]) -> bool {
     start.starts_with(b"NOMEDIA")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scrambled_twice_is_the_same_again() {
+        let hidden = scramble(7, b"a password");
+        assert_ne!(hidden, b"a password");
+        assert_eq!(scramble(7, &hidden), b"a password");
+        assert_ne!(scramble(8, &hidden), b"a password");
+    }
+
+    /// In a build that was given the login. Asks the real server once and prints no login.
+    #[test]
+    #[ignore = "goes on the internet, and needs the login"]
+    fn the_built_in_login_is_known() {
+        let Developer { id, password } = built_in().expect("this build has no login");
+        let query = [("devid", &*id), ("devpassword", &*password), ("softname", "Booty"), ("output", "json")];
+        let answer = agent(&Cancel::new()).get(format!("{API}ssinfraInfos.php")).query_pairs(query).call();
+        assert!(answer.is_ok_and(|answer| answer.status().is_success()), "refused, or no connection");
+    }
 }
