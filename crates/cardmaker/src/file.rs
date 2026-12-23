@@ -2,7 +2,7 @@
 
 use crate::{
     Download, Problem, Sha256, Source, Stage,
-    grow::{Inside, Kept},
+    fit::{Fitted, Fitting},
     job::Reporter,
 };
 use lzma_rust2::XzReader;
@@ -120,28 +120,12 @@ pub(crate) fn check(path: &Path, sha256: Sha256, report: &mut Reporter) -> Resul
     if sha256.0 == *sum.finalize() { Ok(()) } else { Err(Problem::FileDamaged) }
 }
 
-/// What was seen of an image that is not yet meant for any one drive.
-pub(crate) struct Looked {
-    size: u64,
-    sha256: Sha256,
-    kept: Kept,
-}
-
-impl Looked {
-    /// The image as it will be on a drive of this many bytes.
-    pub fn on_drive(self, drive: u64) -> Result<Inside, Problem> {
-        if drive < self.size {
-            return Err(Problem::TooSmall { need: self.size, have: drive });
-        }
-        Ok(Inside { size: self.size, sha256: self.sha256, changes: self.kept.grow(drive)? })
-    }
-}
-
-/// Uncompresses an image once without using it, so that a drive is only erased for a file known to be good.
-pub(crate) fn look_inside(path: &Path, report: &mut Reporter) -> Result<Looked, Problem> {
+/// Uncompresses an image once without using it, so that a drive is only erased for a file known to be good and to fit.
+/// `drive` is its size in bytes.
+pub(crate) fn look_inside(path: &Path, drive: u64, report: &mut Reporter) -> Result<Fitted, Problem> {
     let total = open(path)?.metadata().map_err(on_computer)?.len();
     let mut image = uncompressed(path)?;
-    let (mut sum, mut size, mut kept) = (sha2::Sha256::new(), 0, Kept::default());
+    let (mut at, mut fitting) = (0, None);
     let mut buffer = Vec::with_capacity(1 << 20);
     loop {
         // It is the same stage to a person: the bar stays full.
@@ -151,14 +135,18 @@ pub(crate) fn look_inside(path: &Path, report: &mut Reporter) -> Result<Looked, 
         if length == 0 {
             break;
         }
-        sum.update(&buffer);
-        kept.look(size, &buffer);
-        size += length as u64;
+        let first = buffer.first_chunk().ok_or(Problem::OtherImage)?;
+        let fitting = match &mut fitting {
+            Some(fitting) => fitting,
+            none => none.insert(Fitting::new(*first, drive)?),
+        };
+        fitting.look(at, &buffer)?;
+        at += length as u64;
     }
-    if size == 0 { Err(Problem::FileDamaged) } else { Ok(Looked { size, sha256: Sha256(sum.finalize().into()), kept }) }
+    fitting.ok_or(Problem::FileDamaged)?.finish()
 }
 
-pub(crate) fn uncompressed(path: &Path) -> Result<impl Read + use<>, Problem> {
+pub(crate) fn uncompressed(path: &Path) -> Result<impl Read + Send + use<>, Problem> {
     Ok(XzReader::new_mem_limit(BufReader::with_capacity(1 << 20, open(path)?), true, XZ_MEMORY_KB))
 }
 
@@ -254,12 +242,12 @@ mod tests {
         let sum = |bytes: &[u8]| Sha256(sha2::Sha256::digest(bytes).into());
         fs::write(&path, &good).unwrap();
         assert_eq!(check(&path, sum(&good), &mut report), Ok(()));
-        let inside = look_inside(&path, &mut report).unwrap();
-        assert_eq!((inside.size, inside.sha256), (3_000_000, sum(&vec![7; 3_000_000])));
         assert_eq!(check(&path, sum(b"other"), &mut report), Err(Problem::FileDamaged));
+        fs::write(&path, &good).unwrap();
+        assert_eq!(look_inside(&path, 16_000_000_000, &mut report).err(), Some(Problem::OtherImage));
         for bad in [&good[..good.len() / 2], b"not xz at all", b""] {
             fs::write(&path, bad).unwrap();
-            assert_eq!(look_inside(&path, &mut report).err(), Some(Problem::FileDamaged));
+            assert_eq!(look_inside(&path, 16_000_000_000, &mut report).err(), Some(Problem::FileDamaged));
         }
         fs::remove_file(path).unwrap();
     }

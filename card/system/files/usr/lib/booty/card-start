@@ -1,10 +1,10 @@
 #!/bin/sh
-# Get the card's sections ready, in order: make BOOTY fill the card, open /data, open /games.
+# Get the card's sections ready, in order: make BOOTY fill the card if it is FAT32, open /data, open /games.
 # Whatever is wrong, finish: Booty starts and says so. The result is in /run/booty/card.json:
 #   games  ok | damaged (readable, some files may be bad) | unreadable
 #   data   ok | temporary (nothing will be remembered after the power goes)
 #   start  how many times this card has been started
-#   logs   true if logs were copied to the Logs folder
+#   logs   true if logs were copied to the Logs folder of a FAT32 SD card
 set -u
 say() { echo "$*"; }
 
@@ -28,22 +28,24 @@ echo "$start" >/data/system/starts.tmp && sync /data/system/starts.tmp && mv /da
 sync /data/system # so a number is never used twice
 echo "$start" >/run/booty-start
 
-# The shared section. Only ever written here, before anything uses it.
+# The shared section. Only ever written here, before anything uses it, but for the log's own bytes: see keep-logs.
 games=ok logs=false
 eval "$(/usr/lib/booty/booty-card grow "$disk")"
 if [ -n "${sectors:-}" ]; then
   say "BOOTY: $((sectors / 2048)) MiB, grown: $grown, $state"
 fi
 if [ "${state:-}" = dirty ]; then
-  # 1 means it found faults and fixed them all.
-  if timeout 200 fsck.vfat -a "${part}2" || [ $? = 1 ]; then
+  # Both repair without asking, and 1 means they found faults and fixed them all.
+  check="fsck.vfat -a"
+  [ "${exfat:-}" != true ] || check="fsck.exfat -p"
+  if timeout 200 $check "${part}2" || [ $? = 1 ]; then
     /usr/lib/booty/booty-card clean "$disk"
   else
     games=damaged
   fi
 fi
 open() { mount -t "$1" -o "$2,nosuid,nodev,noexec,umask=022,iocharset=utf8" "${part}2" /games; }
-if open vfat ro; then
+if [ "${exfat:-}" != true ] && open vfat ro; then
   if [ -d /games/Logs ] && umount /games && open vfat rw; then
     cp /data/system/logs/* /games/Logs/ && logs=true
     umount /games && open vfat ro

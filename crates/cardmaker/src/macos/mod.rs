@@ -2,8 +2,8 @@
 //! `authopen` asks the person and hands over the open drive.
 
 use crate::{
-    Drive, DriveId, Problem, Refusal, Volume, file,
-    grow::Inside,
+    Drive, DriveId, Problem, Refusal, Stage, Volume,
+    fit::Fitted,
     job::Reporter,
     real::{Computer, Found, right_drive},
     write::{self, Failure, Image},
@@ -145,8 +145,24 @@ fn sections(list: List) -> (Vec<(String, Vec<Section>)>, Vec<String>) {
     (volumes, system)
 }
 
+/// Closes a drive. The system itself looks into a drive it has just opened, and lets go of it after a moment.
+fn let_go(how: &str, name: &str) -> bool {
+    (0..4).any(|n| {
+        thread::sleep(Duration::from_secs(n));
+        diskutil(&[how, name])
+    })
+}
+
 fn diskutil(arguments: &[&str]) -> bool {
     let run = Command::new("/usr/sbin/diskutil").args(arguments).stdin(Stdio::null()).output();
+    // It names the program that holds the drive, which the tests' output should tell.
+    #[cfg(feature = "virtual-disks")]
+    if let Ok(done) = &run
+        && !done.status.success()
+    {
+        let said = [&done.stdout[..], &done.stderr].concat();
+        println!("{arguments:?}: {}", String::from_utf8_lossy(&said));
+    }
     run.is_ok_and(|done| done.status.success())
 }
 
@@ -208,12 +224,12 @@ impl Computer for Mac {
         Some(format!("{disks:?} {:?}", names(FOR_PEOPLE, "")))
     }
 
-    fn write(&self, id: &DriveId, image: &Path, inside: &Inside, report: &mut Reporter) -> Result<(), Problem> {
+    fn write(&self, id: &DriveId, image: &Path, fitted: &Fitted, report: &mut Reporter) -> Result<(), Problem> {
         let name = name_of(&id.path);
         if self.media()?.iter().any(|m| m.name == name && !m.writable) {
             return Err(Problem::Locked);
         }
-        if !diskutil(&["unmountDisk", name]) {
+        if !let_go("unmountDisk", name) {
             return Err(if self.still_there(id) { Problem::InUse } else { Problem::CardGone });
         }
         // The raw one goes past the system's memory.
@@ -223,13 +239,14 @@ impl Computer for Mac {
         let same = fstat(&disk).is_ok_and(|open| stat(&raw).is_ok_and(|named| open.st_rdev == named.st_rdev));
         let now = self.found()?.into_iter().find(|f| same && f.drive.id.path == id.path);
         right_drive(id, now)?;
-        let mut from = file::uncompressed(image)?;
-        let image = Image { from: &mut from, size: inside.size, sha256: inside.sha256, changes: &inside.changes };
+        let mut from = fitted.open(image)?;
+        let image = Image { from: &mut from, size: fitted.size, sha256: fitted.sha256 };
         let end = write::write(&mut disk, id.size, image, &mut |stage, done, total| report.at(stage, done, total));
         drop(disk);
         match end {
             Ok(()) => {
-                // It does so by itself as well, a little later.
+                // It does so by itself as well, a little later. This waits until it has.
+                report.at(Stage::Opening, 0, 0)?;
                 diskutil(&["mountDisk", name]);
                 Ok(())
             }
@@ -251,7 +268,7 @@ impl Computer for Mac {
     }
 
     fn eject(&self, drive: &Drive) -> Result<(), Problem> {
-        if diskutil(&["eject", name_of(&drive.id.path)]) {
+        if let_go("eject", name_of(&drive.id.path)) {
             Ok(())
         } else {
             Err(if self.still_there(&drive.id) { Problem::InUse } else { Problem::CardGone })

@@ -5,4 +5,4 @@ Games   Your game files. Folders inside it are fine.
 Art     Pictures and clips. Booty works without them.
 
 To update Booty, copy the new .booty file here, beside this one.
-If something goes wrong, make a folder here named Logs. Booty fills it the next time it starts.
+If something goes wrong, Booty log.txt in the Logs folder says what Booty did.

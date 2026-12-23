@@ -76,9 +76,18 @@ impl Rig {
         run(|on_event| self.maker.make(drive, image.clone(), on_event), at)
     }
 
-    fn image(&self, signature: u32, far: bool) -> Download {
-        let disk = image::image(signature, far);
-        let path = self.folder.join(format!("{signature:x}-{far}.img.xz"));
+    /// Takes the drive out and puts it in again, and has the system's own checker look at BOOTY GAMES.
+    fn check_and_open(&self, name: &str) -> Card {
+        self.detach(name);
+        let path = self.attach(name).id.path;
+        let drive = self.wait("it with its sections", |d| d.id.path == path && d.is_booty());
+        println!("{}", hook(&["check", path.to_str().unwrap()]).unwrap());
+        self.maker.card(&drive).unwrap()
+    }
+
+    fn image(&self, signature: u32, games: usize) -> Download {
+        let disk = image::image(signature, games);
+        let path = self.folder.join(format!("{signature:x}-{games}.img.xz"));
         let options = lzma_rust2::XzOptions::with_preset(0);
         let mut xz = lzma_rust2::XzWriter::new(File::create(&path).unwrap(), options).unwrap();
         // It cannot take 2 GB at once.
@@ -95,12 +104,20 @@ fn download(path: PathBuf) -> Download {
     Download { from: Source::File(path), sha256 }
 }
 
+/// Names as games have them, and as people type them.
+const NAMES: [&str; 3] = [
+    "eight888.bin",
+    "Pokémon Übung ñ ÿ - Größe 100%.bin",
+    "A very long name, as some games have it, with everything in it that somebody thought was worth knowing (World, Rev A, \
+     2001-12-23) [NAOMI GD-ROM, GDS-0001].bin",
+];
+
 /// The games drive is as big as the SD card, but for what is before it and its own file table.
-fn assert_full(card: &Card, before_mib: usize) {
+fn assert_full(card: &Card) {
     let folder = card.games_drive().to_str().unwrap().to_string();
     let (size, drive) = (hook(&["size", &folder]).unwrap().parse::<u64>().unwrap(), card.drive().size);
     println!("{folder} is {size} of {drive} bytes");
-    assert!(size < drive && size + ((before_mib + 150) * MIB) as u64 > drive);
+    assert!(size < drive && size + ((image::GAMES + 30) * MIB) as u64 > drive);
 }
 
 /// Waits for the end, and calls `at` with each step while the work itself waits.
@@ -146,7 +163,7 @@ fn sd_cards_on_this_system() {
     let folder = env::temp_dir().join("booty-drives-test");
     fs::create_dir_all(&folder).unwrap();
     let rig = Rig { maker: CardMaker::new(folder.join("downloads")), folder };
-    let (image, other_image) = (rig.image(image::BOOTY, false), rig.image(0xb007_0002, false));
+    let (image, other_image) = (rig.image(image::BOOTY, image::GAMES), rig.image(0xb007_0002, image::GAMES));
 
     say("the computer's own drives are not offered, and refused when forced");
     let own = hook(&["own"]).unwrap();
@@ -182,22 +199,33 @@ fn sd_cards_on_this_system() {
 
     if let Some(slot) = rig.try_attach("slot") {
         say("in a slot for SD cards instead of a USB reader");
-        let card = rig.make(&slot, &image, |_, _| {}).unwrap();
+        // A short image: QEMU reads it back at 3 MB a second.
+        let card = rig.make(&slot, &rig.image(image::BOOTY, 140), |_, _| {}).unwrap();
         println!("{card:?}");
         rig.maker.eject(card.drive()).unwrap();
     }
 
     say("a large one is full size at once, and a file far beyond the image's own end is kept");
     let large = rig.attach("large");
-    let card = rig.make(&large, &rig.image(image::BOOTY, true), |_, _| {}).unwrap();
-    assert_full(&card, image::GAMES);
-    fs::write(card.games().join("far.bin"), noise(40 * MIB)).unwrap();
+    let start = Instant::now();
+    let card = rig.make(&large, &image, |_, _| {}).unwrap();
+    println!("in {:.1?}: {card:?}", start.elapsed());
+    assert_full(&card);
+    // Takes the place up to there. Most systems write nothing for it.
+    let filler = File::create(card.games().join("filler.bin")).unwrap();
+    filler.set_len(((image::FIRST_END + 1000) * MIB) as u64).unwrap();
+    drop(filler);
+    for name in NAMES {
+        fs::write(card.games().join(name), noise(20 * MIB)).unwrap();
+    }
+    fs::remove_file(card.games().join("filler.bin")).unwrap();
     rig.maker.eject(card.drive()).unwrap();
-    rig.detach("large");
-    let large = rig.attach("large");
-    let large = rig.wait("it with its sections", |d| d.id.path == large.id.path && d.is_booty());
-    let card = rig.maker.card(&large).unwrap();
-    assert!(fs::read(card.games().join("far.bin")).unwrap() == noise(40 * MIB));
+    let card = rig.check_and_open("large");
+    for name in NAMES {
+        assert!(fs::read(card.games().join(name)).unwrap() == noise(20 * MIB), "{name}");
+    }
+    let there = fs::read_dir(card.games()).unwrap().count();
+    assert_eq!(there, NAMES.len());
     rig.maker.eject(card.drive()).unwrap();
     rig.detach("large");
 
@@ -214,7 +242,7 @@ fn sd_cards_on_this_system() {
     use Stage::*;
     assert_eq!(stages, [CheckingFile, Asking, Writing, CheckingCard, Opening]);
     assert_eq!(card.version(), Some("0.1.0".into()));
-    assert_full(&card, image::GAMES);
+    assert_full(&card);
     let game = card.games().join("a game.bin");
     fs::write(&game, noise(3 * MIB)).unwrap();
     let made = rig.wait("a Booty SD card", |d| d.id == *card.drive() && d.is_booty());
@@ -306,6 +334,8 @@ fn sd_cards_on_this_system() {
 
     say("ejected");
     rig.maker.eject(card.drive()).unwrap();
+    let card = rig.check_and_open("other");
+    rig.maker.eject(card.drive()).unwrap();
     println!("still listed: {}", rig.maker.drives().unwrap().iter().any(|d| d.id == *card.drive()));
     println!("still open: {}", card.games().exists());
     rig.detach("other");
@@ -315,9 +345,10 @@ fn sd_cards_on_this_system() {
         let start = Instant::now();
         let card = rig.make(&rig.attach("large"), &download(real), |_, _| {}).unwrap();
         println!("in {:.1?}", start.elapsed());
-        assert_full(&card, 1284);
+        assert_full(&card);
         fs::write(card.games().join("a game.bin"), noise(3 * MIB)).unwrap();
         rig.maker.eject(card.drive()).unwrap();
+        rig.maker.eject(rig.check_and_open("large").drive()).unwrap();
         rig.detach("large");
     }
 }

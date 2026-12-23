@@ -35,7 +35,7 @@ truncate -s 14000M big.img other.img locked.img
 truncate -s 16G slot.img emmc.img
 truncate -s 64M small.img inside.img
 
-file() { echo "id=$1,file=$1.img,format=raw,cache=unsafe,discard=unmap"; }
+file() { echo "id=$1,file=$1.img,format=raw,cache=unsafe,discard=unmap,detect-zeroes=unmap"; }
 set -- -device qemu-xhci,id=usb
 for name in big other small large; do
   set -- "$@" -drive "if=none,$(file $name)" -device "usb-storage,bus=usb.0,drive=$name,serial=$name,removable=on"
@@ -55,5 +55,5 @@ cd ../..
 for disk in big large; do
   ./dev.sh cargo run -q --manifest-path card/programs/Cargo.toml --target-dir target/programs -p booty-card -- \
     grow "target/vm/$disk.img" | tee target/vm/pi.txt
-  grep -qx grown=false target/vm/pi.txt
+  tr '\n' ' ' <target/vm/pi.txt | grep -q 'grown=false exfat=true state=clean'
 done

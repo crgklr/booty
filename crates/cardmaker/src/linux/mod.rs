@@ -4,8 +4,8 @@
 mod udisks;
 
 use crate::{
-    Drive, DriveId, Problem, Refusal, Volume, file,
-    grow::Inside,
+    Drive, DriveId, Problem, Refusal, Volume,
+    fit::Fitted,
     job::Reporter,
     real::{Computer, Found, right_drive},
     write::{self, Failure, Image},
@@ -172,7 +172,7 @@ impl Computer for Linux {
         Ok(names.iter().filter_map(|name| self.look_at(name, &mounts)).map(|(found, _)| found).collect())
     }
 
-    fn write(&self, id: &DriveId, image: &Path, inside: &Inside, report: &mut Reporter) -> Result<(), Problem> {
+    fn write(&self, id: &DriveId, image: &Path, fitted: &Fitted, report: &mut Reporter) -> Result<(), Problem> {
         let udisks = Udisks::new()?;
         if self.read(Path::new("sys/block").join(id.path.file_name().unwrap_or_default()).join("ro")) == "1" {
             return Err(Problem::Locked);
@@ -187,8 +187,8 @@ impl Computer for Linux {
         let mut disk = File::from(StdFd::from(open));
 
         right_drive(id, self.behind(&disk))?;
-        let mut from = file::uncompressed(image)?;
-        let image = Image { from: &mut from, size: inside.size, sha256: inside.sha256, changes: &inside.changes };
+        let mut from = fitted.open(image)?;
+        let image = Image { from: &mut from, size: fitted.size, sha256: fitted.sha256 };
         let end = write::write(&mut disk, id.size, image, &mut |stage, done, total| report.at(stage, done, total));
         drop(disk);
         match end {

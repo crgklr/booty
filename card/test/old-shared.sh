@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make BOOTY, the shared section, as a file: make-shared.sh <file> <sectors at first> <most clusters> <start sector>
+# BOOTY as FAT32, as the first SD cards have it, as a file: old-shared.sh <file> <sectors at first> <most clusters> <start sector>
 #
 # It is formatted at its largest size, so its file table fits the largest card, and then told it is smaller.
 # The file ends where the owner's files would begin: everything after that is empty and needs no writing.

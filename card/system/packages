@@ -11,6 +11,7 @@ passwd
 busybox-static
 # Checking the sections
 dosfstools
+exfatprogs
 e2fsprogs
 # Verifying a new Booty
 minisign

@@ -34,9 +34,12 @@ pub enum Problem {
     NotOpened,
     #[error("The file cannot be read ({0}).")]
     FileUnreadable(String),
-    /// Not what its checksum says, or not an image at all.
+    /// Not what its checksum says, or not compressed as it should be.
     #[error("The file is damaged. Get it again.")]
     FileDamaged,
+    /// Whole, but not laid out as this version of the app knows it.
+    #[error("This file is not a Booty image that this version of the app can use. Get the newest app and image.")]
+    OtherImage,
     /// What has arrived is kept, and trying again goes on from there.
     #[error("The connection was lost. Try again to go on from here.")]
     Offline,
