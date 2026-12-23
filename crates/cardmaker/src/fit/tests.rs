@@ -8,7 +8,7 @@ const MIB: usize = 1 << 20;
 const GAMES: usize = image::GAMES * MIB;
 
 fn fit(image: &[u8], drive: u64) -> Result<Fitted, Problem> {
-    let mut fitting = Fitting::new(*image.first_chunk().ok_or(Problem::FileDamaged)?, drive)?;
+    let mut fitting = Fitting::new(*image.first_chunk().ok_or(Problem::OtherImage)?, drive)?;
     for (n, piece) in image.chunks(MIB).enumerate() {
         fitting.look((n * MIB) as u64, piece)?;
     }
@@ -69,6 +69,6 @@ fn an_image_that_is_not_bootys_is_refused() {
     let mut no_games = good.clone();
     no_games[GAMES + 3] = 0;
     for bad in [&[][..], &[0; 700], &good[..5 * MIB], &good[..good.len() - MIB], &no_games] {
-        assert_eq!(fit(bad, 64_000_000_000).err(), Some(Problem::FileDamaged));
+        assert_eq!(fit(bad, 64_000_000_000).err(), Some(Problem::OtherImage));
     }
 }

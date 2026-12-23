@@ -135,7 +135,7 @@ pub(crate) fn look_inside(path: &Path, drive: u64, report: &mut Reporter) -> Res
         if length == 0 {
             break;
         }
-        let first = buffer.first_chunk().ok_or(Problem::FileDamaged)?;
+        let first = buffer.first_chunk().ok_or(Problem::OtherImage)?;
         let fitting = match &mut fitting {
             Some(fitting) => fitting,
             none => none.insert(Fitting::new(*first, drive)?),
@@ -243,8 +243,9 @@ mod tests {
         fs::write(&path, &good).unwrap();
         assert_eq!(check(&path, sum(&good), &mut report), Ok(()));
         assert_eq!(check(&path, sum(b"other"), &mut report), Err(Problem::FileDamaged));
-        // Good as a file, but not one of ours.
-        for bad in [&good[..], &good[..good.len() / 2], b"not xz at all", b""] {
+        fs::write(&path, &good).unwrap();
+        assert_eq!(look_inside(&path, 16_000_000_000, &mut report).err(), Some(Problem::OtherImage));
+        for bad in [&good[..good.len() / 2], b"not xz at all", b""] {
             fs::write(&path, bad).unwrap();
             assert_eq!(look_inside(&path, 16_000_000_000, &mut report).err(), Some(Problem::FileDamaged));
         }

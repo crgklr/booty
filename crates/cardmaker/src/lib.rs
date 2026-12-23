@@ -5,7 +5,7 @@
 //! # fn main() -> Result<(), Problem> {
 //! let maker = CardMaker::new("/home/me/.cache/booty");
 //! let drive = maker.drives()?.remove(0); // the one the person picked
-//! let image = Download { from: Source::File("booty-0.1.0.img.xz".into()), sha256: "00".repeat(32).parse()? };
+//! let image = Download { from: Source::File("booty-0.2.0.img.xz".into()), sha256: "00".repeat(32).parse()? };
 //! let job = maker.make(&drive, image, |event| match event {
 //!     Event::Progress(p) => println!("{:?} {:.0}%", p.stage, p.share() * 100.0),
 //!     Event::Finished(Ok(card)) => println!("copy games to {}", card.games().display()),

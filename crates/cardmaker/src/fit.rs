@@ -54,7 +54,7 @@ impl Fitting {
         let signature = u32::from_le_bytes([first[440], first[441], first[442], first[443]]);
         // Its checksum was right, so it is somebody's image, but not one of ours.
         let (mut table, start, least) = booty_card::sections(&mut Section { start: 0, bytes: &first }, signature)
-            .map_err(|_| Problem::FileDamaged)?;
+            .map_err(|_| Problem::OtherImage)?;
         let sectors = booty_card::room(drive / SECTOR, start);
         if sectors < least {
             return Err(Problem::TooSmall { need: (start + least) * SECTOR, have: drive });
@@ -70,18 +70,18 @@ impl Fitting {
         let (before, games) = piece.split_at(before);
         if from == 0 {
             self.sum.update(self.table);
-            self.sum.update(before.get(SECTOR as usize..).ok_or(Problem::FileDamaged)?);
+            self.sum.update(before.get(SECTOR as usize..).ok_or(Problem::OtherImage)?);
         } else {
             self.sum.update(before);
         }
         self.games.extend(games);
-        if self.games.len() > LARGEST { Err(Problem::FileDamaged) } else { Ok(()) }
+        if self.games.len() > LARGEST { Err(Problem::OtherImage) } else { Ok(()) }
     }
 
     pub fn finish(mut self) -> Result<Fitted, Problem> {
         let mut own = Section { start: self.start, bytes: &self.games };
         let nodes = ExFat::read(&mut own, self.start).and_then(|exfat| exfat.map(|e| e.nodes(&mut own)).transpose());
-        let nodes = nodes.ok().flatten().ok_or(Problem::FileDamaged)?;
+        let nodes = nodes.ok().flatten().ok_or(Problem::OtherImage)?;
         let need = (self.start + self.sectors) * SECTOR;
         let games =
             exfat::make(self.start, self.sectors, &nodes).ok_or(Problem::TooSmall { need, have: self.drive })?;
