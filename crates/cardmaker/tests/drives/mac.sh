@@ -31,9 +31,8 @@ case $1 in
       # Not while it is being written. Without the program behind it the disk is gone at once, as when pulled out.
       pid=$(echo "$all" | awk -v file="$home/$2.img" '/^image-path/ {ours = index($0, file)} ours && /^process ID/ {print $NF; exit}')
       sudo kill -9 "$pid"
-      for _ in $(seq 50); do [ -e "$disk" ] || exit 0; sleep 0.2; done
-      echo "$all" >&2
-      exit 1
+      # Its name stays in /dev until the writer closes it.
+      sleep 1
     fi
     ;;
   deny) rule deny ;;

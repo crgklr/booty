@@ -13,7 +13,7 @@ use crate::{
     job::Reporter,
     real::{Computer, Found},
 };
-use calls::{Helper, Pipe, Way, control};
+use calls::{Helper, Pipe, control};
 use std::{
     env,
     fs::File,
@@ -58,8 +58,8 @@ impl Computer for Windows {
     fn write(&self, id: &DriveId, image: &Path, inside: &Inside, report: &mut Reporter) -> Result<(), Problem> {
         // Not to be guessed, and used once.
         let name = format!("{:016x}{:016x}", RandomState::new().hash_one(0), RandomState::new().hash_one(1));
-        let to = Pipe::new(&format!("{PIPES}{name}-to"), Way::ToHelper).map_err(stopped)?;
-        let from = Pipe::new(&format!("{PIPES}{name}-from"), Way::FromHelper).map_err(stopped)?;
+        let to = Pipe::new(&format!("{PIPES}{name}-to")).map_err(stopped)?;
+        let from = Pipe::new(&format!("{PIPES}{name}-from")).map_err(stopped)?;
         let helper = start_helper(&name)?;
         let to = to.connect(&helper).map_err(stopped)?;
         let from = from.connect(&helper).map_err(stopped)?;
