@@ -1,0 +1,40 @@
+# The companion app
+
+A free desktop app for Mac, Windows and Linux. It makes a Booty card, and puts games, art and video on it. The Pi never goes online; this does that work for it.
+
+## What a person does
+
+1. **Make a card.** Put in an SD card, pick it, confirm that it will be erased. The app gets the Booty image, writes it, and reads it back.
+2. **Add games.** Drop game files on the app, now or any day later with the card in. Each is recognized by what is inside, copied to `Games` on BOOTY GAMES, and checked.
+3. **The art follows.** For the games on the card, and no others, it downloads the art, logos and gameplay video into `Art`.
+4. **Eject.** The card goes in the Pi, and it works.
+
+Files dragged onto the card by hand work too: the app finds games there that have no art yet and gets it.
+
+## Decided
+
+- The catalog of all 173 games ships with the app and in the card image. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
+- No games, art or video ship with anything. The app never downloads games and never says where to find them.
+- Each person signs in with their own free ScreenScraper account. Threads, quotas and "closed" answers from ScreenScraper are obeyed. IGDB pictures come from their public image addresses, with no key.
+- Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Without it, the app builds and says that art cannot be downloaded in this build.
+- A person's own login is kept in the system's keychain, or only for the session where there is none.
+- NAOMI GD-ROM games are NAOMI games. No separate section, here or anywhere.
+- The look is Booty's. Words are plain and short.
+
+## Parts
+
+| Crate | Job |
+|---|---|
+| `cardmaker` | Finds removable drives, writes and verifies an image, ejects. A small helper with administrator rights does only the writing |
+| `outfit` | Knows a card: which games are on it, what art they lack. Copies games in, downloads art. Uses `library` and `rom` |
+| `companion` | The window. Holds no rules of its own |
+
+`cardmaker` and `outfit` know nothing about screens. Long work runs off the drawing thread, reports progress, and can be cancelled.
+
+## Rules
+
+1. **Never erase the wrong drive.** Only removable drives are offered, never one that holds the running system or a mounted system folder. The helper checks the drive's identity (path, size, model, serial) again just before the first byte, and refuses if anything changed. No "show all drives" switch.
+2. A card pulled out, a full card, a lost connection or a quit at any instant leaves something the app can recognize and carry on from. Files are written under a temporary name, synced, checked, then renamed.
+3. Making a card again erases favorites and games: say so. Updating a card is a different act, and keeps them.
+4. Everything downloaded is checked against the catalog's checksum when it has one. All input is hostile.
+5. A person's own files are never moved, changed or deleted.

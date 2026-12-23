@@ -24,8 +24,8 @@ Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, f
 
 - **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen.
 - **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and smaller screens.
-- **No card image to download yet.** You can build one, but it needs the game catalog, which is not in this repository yet: its descriptions come from other sites, and their terms have to be settled first.
-- **Planned:** an app for Mac, Windows and Linux that prepares the SD card, and fetches the art and video for your games.
+- **No ready-made card to download yet.** You can build one from the code.
+- **Being built now:** an app for Mac, Windows and Linux that makes the SD card, adds your games, and fetches their art and video. See [COMPANION.md](COMPANION.md).
 
 ## What you need
 
