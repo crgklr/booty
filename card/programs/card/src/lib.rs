@@ -5,13 +5,17 @@
 //! first sector. Every step is one 512-byte sector, written and synced before the next, and what is left to do
 //! is worked out from the card itself, never from a note of how far we got. So power can go between any two
 //! steps, the section is usable at every point, and running it again finishes the job.
+//!
+//! The companion app makes SD cards with these same rules, so there the Pi finds nothing left to do.
 
+#[cfg(target_os = "linux")]
 pub mod kernel;
 
+use std::{fmt, io};
+#[cfg(unix)]
 use std::{
-    fmt,
     fs::File,
-    io::{self, Seek, SeekFrom},
+    io::{Seek, SeekFrom},
     os::unix::fs::FileExt,
 };
 
@@ -43,8 +47,8 @@ impl From<io::Error> for Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(e) => write!(f, "the card cannot be read or written: {e}"),
-            Self::NotBooty(why) => write!(f, "this is not a Booty card: {why}"),
+            Self::Io(e) => write!(f, "the SD card cannot be read or written: {e}"),
+            Self::NotBooty(why) => write!(f, "this is not a Booty SD card: {why}"),
         }
     }
 }
@@ -59,6 +63,7 @@ pub trait Card {
     fn write(&mut self, at: u64, data: &Sector) -> io::Result<()>;
 }
 
+#[cfg(unix)]
 impl Card for File {
     fn sectors(&mut self) -> io::Result<u64> {
         Ok(self.seek(SeekFrom::End(0))? / SECTOR)

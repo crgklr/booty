@@ -1,6 +1,6 @@
 #!/bin/bash
 # Drives for tests/drives.rs on a Mac: disk images, never anything else.
-#   mac.sh own | attach NAME | detach NAME | deny | allow
+#   mac.sh own | size FOLDER | attach NAME | detach NAME | deny | allow
 # With BOOTY_ASK=1 the drives belong to root, so opening one goes through authopen as it does for a real SD card.
 set -euo pipefail
 home=${BOOTY_DISKS:?a folder for the disk images}
@@ -18,7 +18,7 @@ case $1 in
     file=$home/$2.img
     [ "$2" != slot ] || exit 3
     case $2 in locked) only=-readonly ;; *) only= ;; esac
-    case $2 in small) size=64 ;; *) size=14000 ;; esac
+    case $2 in small) size=64 ;; large) size=60000 ;; *) size=14000 ;; esac
     [ -f "$file" ] || mkfile -n ${size}m "$file"
     $as hdiutil attach -nomount $only -imagekey diskimage-class=CRawDiskImage "$file" | awk 'NR==1 {print $1}'
     ;;
@@ -35,6 +35,7 @@ case $1 in
       sleep 1
     fi
     ;;
+  size) df -k "$2" | awk 'NR==2 {printf "%.0f\n", $2 * 1024}' ;;
   deny) rule deny ;;
   allow) rule allow ;;
 esac

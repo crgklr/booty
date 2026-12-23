@@ -1,14 +1,15 @@
 # Drives for tests/drives.rs on Windows: virtual disks in files, never anything else.
-#   windows.ps1 own | attach NAME | detach NAME
+#   windows.ps1 own | size FOLDER | attach NAME | detach NAME
 param([string]$do, [string]$name)
 $ErrorActionPreference = 'Stop'
 $file = Join-Path $env:BOOTY_DISKS "$name.vhd"
 switch ($do) {
   'own' { Get-Disk | Where-Object BusType -ne 'File Backed Virtual' | ForEach-Object { "\\.\PhysicalDrive$($_.Number)" } }
+  'size' { ([IO.DriveInfo]$name).TotalSize }
   'attach' {
     if ($name -eq 'slot') { exit 3 }
     if (-not (Test-Path $file)) {
-      $size = if ($name -eq 'small') { 64 } else { 14000 }
+      $size = switch ($name) { 'small' { 64 } 'large' { 60000 } default { 14000 } }
       $script = Join-Path $env:BOOTY_DISKS 'create.txt'
       "create vdisk file=`"$file`" maximum=$size type=expandable" | Set-Content -Encoding ascii $script
       diskpart /s $script | Out-Null

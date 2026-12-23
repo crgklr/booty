@@ -3,7 +3,10 @@
 //! The first 4 MiB, which hold the table of sections, are emptied first and written last, after everything else has been
 //! checked. So whatever happens on the way, the SD card is either finished or plainly empty, never half of each.
 
-use crate::{Problem, Sha256, Stage};
+use crate::{
+    Problem, Sha256, Stage,
+    grow::{Change, apply},
+};
 use sha2::Digest;
 use std::{
     fs::File,
@@ -33,7 +36,10 @@ impl Disk for File {
 pub(crate) struct Image<'a> {
     pub from: &'a mut dyn Read,
     pub size: u64,
+    /// Of `from` as it comes, before the changes.
     pub sha256: Sha256,
+    /// Made on the way, so what is read back must have them.
+    pub changes: &'a [Change],
 }
 
 pub(crate) enum Failure {
@@ -76,12 +82,14 @@ pub(crate) fn write(
     disk.sync()?;
 
     let (mut whole, mut rest) = (sha2::Sha256::new(), sha2::Sha256::new());
-    let first = fill(image.from, buffer.chunk(), size)?.to_vec();
+    let mut first = fill(image.from, buffer.chunk(), size)?.to_vec();
     whole.update(&first);
+    apply(image.changes, 0, &mut first);
     let mut done = first.len() as u64;
     while done < size {
         let chunk = fill(image.from, buffer.chunk(), size - done)?;
         whole.update(&*chunk);
+        apply(image.changes, done, chunk);
         rest.update(&*chunk);
         let length = chunk.len();
         put(disk, done, buffer.blocks(length))?;
@@ -262,22 +270,35 @@ mod tests {
         (0..(13 << 20) + 700u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8 | 1).collect()
     }
 
+    /// One in what is written last, one in the rest.
+    fn changes() -> [Change; 2] {
+        [5 * 512, 6 << 20].map(|at| Change { at, bytes: vec![0xCC; 512] })
+    }
+
+    /// The image with its changes.
+    fn changed(mut image: Vec<u8>) -> Vec<u8> {
+        apply(&changes(), 0, &mut image);
+        image
+    }
+
     fn run(disk: &mut Test, image: &[u8]) -> Result<(), Failure> {
         let room = disk.disk.get_ref().len() as u64;
         let sha256 = Sha256(sha2::Sha256::digest(image).into());
-        write(disk, room, Image { from: &mut &image[..], size: image.len() as u64, sha256 }, &mut |_, _, _| Ok(()))
+        let whole = Image { from: &mut &image[..], size: image.len() as u64, sha256, changes: &changes() };
+        write(disk, room, whole, &mut |_, _, _| Ok(()))
     }
 
     #[test]
     fn a_finished_drive_holds_the_image() {
         let (mut disk, image) = (Test::new(ROOM), image());
         assert!(run(&mut disk, &image).is_ok());
-        assert_eq!(disk.disk.get_ref()[..image.len()], image);
+        assert_eq!(disk.disk.get_ref()[..image.len()], changed(image));
     }
 
     #[test]
     fn pulled_out_at_any_moment_it_is_empty_or_finished() {
         let image = image();
+        let expected = changed(image.clone());
         let mut finished = 0;
         for calls in 0.. {
             let mut disk = Test::new(ROOM);
@@ -286,7 +307,7 @@ mod tests {
             let start = &disk.disk.get_ref()[..CHUNK];
             let untouched = start.iter().all(|&b| b == 0xAA);
             let empty = start.iter().all(|&b| b == 0);
-            let whole = disk.disk.get_ref()[..image.len()] == image;
+            let whole = disk.disk.get_ref()[..image.len()] == expected;
             assert!(untouched && calls == 0 || empty || whole, "after {calls} calls");
             finished += usize::from(whole);
             match end {
@@ -320,8 +341,8 @@ mod tests {
         let size = image.len() as u64;
         for (bytes, sha256) in [(&image[..], Sha256([0; 32])), (&image[..9 << 20], Sha256([0; 32]))] {
             let mut disk = Test::new(ROOM);
-            let end =
-                write(&mut disk, ROOM as u64, Image { from: &mut { bytes }, size, sha256 }, &mut |_, _, _| Ok(()));
+            let whole = Image { from: &mut { bytes }, size, sha256, changes: &[] };
+            let end = write(&mut disk, ROOM as u64, whole, &mut |_, _, _| Ok(()));
             assert!(matches!(end, Err(Failure::Other(_))));
             assert!(disk.disk.get_ref()[..CHUNK].iter().all(|&b| b == 0));
         }
@@ -340,7 +361,7 @@ mod tests {
         for stop in [Stage::Writing, Stage::CheckingCard] {
             let mut disk = Test::new(ROOM);
             let sha256 = Sha256(sha2::Sha256::digest(&image).into());
-            let whole = Image { from: &mut &image[..], size: image.len() as u64, sha256 };
+            let whole = Image { from: &mut &image[..], size: image.len() as u64, sha256, changes: &[] };
             let end = write(&mut disk, ROOM as u64, whole, &mut |stage, done, _| {
                 if stage == stop && done > 0 { Err(Problem::Canceled) } else { Ok(()) }
             });

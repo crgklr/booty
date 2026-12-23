@@ -8,8 +8,8 @@ mod writer;
 pub use writer::helper;
 
 use crate::{
-    Drive, DriveId, Problem,
-    file::{self, Inside},
+    Drive, DriveId, Problem, file,
+    grow::Inside,
     job::Reporter,
     real::{Computer, Found},
 };
@@ -64,7 +64,8 @@ impl Computer for Windows {
         let to = to.connect(&helper).map_err(stopped)?;
         let from = from.connect(&helper).map_err(stopped)?;
 
-        let order = Order { drive: id.clone(), size: inside.size, sha256: inside.sha256 };
+        let order =
+            Order { drive: id.clone(), size: inside.size, sha256: inside.sha256, changes: inside.changes.clone() };
         let image = file::uncompressed(image)?;
         let sending = thread::spawn(move || send(to, &order, image));
         let end = listen(BufReader::new(from), report);

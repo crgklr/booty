@@ -24,16 +24,17 @@ if [ ! -f system.img ] || [ "$here/Containerfile" -nt system.img ] || [ "$here/b
   podman run --rm --security-opt label=disable -v "$PWD":/vm booty-cardmaker-vm mkfs.ext4 -q -F -d /vm/system.tar /vm/system.img
   truncate -s 0 system.tar
 fi
-truncate -s 0 test.img big.img other.img small.img locked.img slot.img inside.img emmc.img
+truncate -s 0 test.img large.img big.img other.img small.img locked.img slot.img inside.img emmc.img
 truncate -s 200M test.img
 mkfs.ext4 -q -F -d test test.img
+truncate -s 60000M large.img
 truncate -s 14000M big.img other.img locked.img
 truncate -s 16G slot.img emmc.img
 truncate -s 64M small.img inside.img
 
 file() { echo "id=$1,file=$1.img,format=raw,cache=unsafe,discard=unmap"; }
 set -- -device qemu-xhci,id=usb
-for name in big other small; do
+for name in big other small large; do
   set -- "$@" -drive "if=none,$(file $name)" -device "usb-storage,bus=usb.0,drive=$name,serial=$name,removable=on"
 done
 set -- "$@" -drive "if=none,readonly=on,$(file locked)" -device "usb-storage,bus=usb.0,drive=locked,serial=locked,removable=on" \

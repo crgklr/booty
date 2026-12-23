@@ -1,6 +1,10 @@
 //! The file to use: got from the web if need be, compared with its checksum, uncompressed.
 
-use crate::{Download, Problem, Sha256, Source, Stage, job::Reporter};
+use crate::{
+    Download, Problem, Sha256, Source, Stage,
+    grow::{Inside, Kept},
+    job::Reporter,
+};
 use lzma_rust2::XzReader;
 use sha2::Digest;
 use std::{
@@ -116,27 +120,42 @@ pub(crate) fn check(path: &Path, sha256: Sha256, report: &mut Reporter) -> Resul
     if sha256.0 == *sum.finalize() { Ok(()) } else { Err(Problem::FileDamaged) }
 }
 
-pub(crate) struct Inside {
-    pub size: u64,
-    pub sha256: Sha256,
+/// What was seen of an image that is not yet meant for any one drive.
+pub(crate) struct Looked {
+    size: u64,
+    sha256: Sha256,
+    kept: Kept,
+}
+
+impl Looked {
+    /// The image as it will be on a drive of this many bytes.
+    pub fn on_drive(self, drive: u64) -> Result<Inside, Problem> {
+        if drive < self.size {
+            return Err(Problem::TooSmall { need: self.size, have: drive });
+        }
+        Ok(Inside { size: self.size, sha256: self.sha256, changes: self.kept.grow(drive)? })
+    }
 }
 
 /// Uncompresses an image once without using it, so that a drive is only erased for a file known to be good.
-pub(crate) fn look_inside(path: &Path, report: &mut Reporter) -> Result<Inside, Problem> {
+pub(crate) fn look_inside(path: &Path, report: &mut Reporter) -> Result<Looked, Problem> {
     let total = open(path)?.metadata().map_err(on_computer)?.len();
     let mut image = uncompressed(path)?;
-    let (mut sum, mut size, mut buffer) = (sha2::Sha256::new(), 0, vec![0; 1 << 20]);
+    let (mut sum, mut size, mut kept) = (sha2::Sha256::new(), 0, Kept::default());
+    let mut buffer = Vec::with_capacity(1 << 20);
     loop {
         // It is the same stage to a person: the bar stays full.
         report.at(Stage::CheckingFile, total, total)?;
-        let length = image.read(&mut buffer).map_err(|_| Problem::FileDamaged)?;
+        buffer.clear();
+        let length = (&mut image).take(1 << 20).read_to_end(&mut buffer).map_err(|_| Problem::FileDamaged)?;
         if length == 0 {
             break;
         }
-        sum.update(&buffer[..length]);
+        sum.update(&buffer);
+        kept.look(size, &buffer);
         size += length as u64;
     }
-    if size == 0 { Err(Problem::FileDamaged) } else { Ok(Inside { size, sha256: Sha256(sum.finalize().into()) }) }
+    if size == 0 { Err(Problem::FileDamaged) } else { Ok(Looked { size, sha256: Sha256(sum.finalize().into()), kept }) }
 }
 
 pub(crate) fn uncompressed(path: &Path) -> Result<impl Read + use<>, Problem> {

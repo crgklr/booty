@@ -10,6 +10,7 @@ license.workspace = true
 virtual-disks = []
 
 [dependencies]
+booty-card.workspace = true
 lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz", "optimization"] }
 serde.workspace = true
 sha2 = "0.11"

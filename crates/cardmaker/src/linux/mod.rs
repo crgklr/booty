@@ -4,8 +4,8 @@
 mod udisks;
 
 use crate::{
-    Drive, DriveId, Problem, Refusal, Volume,
-    file::{self, Inside},
+    Drive, DriveId, Problem, Refusal, Volume, file,
+    grow::Inside,
     job::Reporter,
     real::{Computer, Found, right_drive},
     write::{self, Failure, Image},
@@ -188,7 +188,7 @@ impl Computer for Linux {
 
         right_drive(id, self.behind(&disk))?;
         let mut from = file::uncompressed(image)?;
-        let image = Image { from: &mut from, size: inside.size, sha256: inside.sha256 };
+        let image = Image { from: &mut from, size: inside.size, sha256: inside.sha256, changes: &inside.changes };
         let end = write::write(&mut disk, id.size, image, &mut |stage, done, total| report.at(stage, done, total));
         drop(disk);
         match end {

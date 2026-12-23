@@ -4,7 +4,7 @@ name: companion
 on:
   push:
     branches: [cardmaker]
-    paths: [crates/cardmaker/**, .github/workflows/companion.yml, Cargo.lock]
+    paths: [crates/cardmaker/**, card/programs/card/**, .github/workflows/companion.yml, Cargo.lock]
   workflow_dispatch:
 
 permissions:
