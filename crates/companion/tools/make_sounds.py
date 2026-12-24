@@ -1,4 +1,4 @@
-"""Makes three of the companion app's menu sounds in crates/companion/sounds: about-button-click, files-dropped and problem.
+"""Makes three of the companion app's menu sounds in crates/companion/sounds: settings-button-click, files-dropped and problem.
 
 Craig chose the others there. So that all of them sound like one machine, files-dropped and problem are made out of three
 of those: the same tones, bent, turned around, and laid over each other. All are at the same 22 kHz and 8 bits.
@@ -96,7 +96,7 @@ def main():
     out = part(ready, 0.0, 0.26)[::-1]
     # A switch: two hard metal clicks, the second a fourth higher. Nothing of the others is in it.
     click = lambda note: tone(0.12, note, 1.5, 4.5, 55, 34) + 0.6 * tone(0.12, note * 1.189, 2.76, 3, 70, 42)
-    save("about-button-click", mix((0, 0.9, click(330)), (0.062, 1.0, click(440))), 0.36)
+    save("settings-button-click", mix((0, 0.9, click(330)), (0.062, 1.0, click(440))), 0.36)
     # A fall, and the fan of `game-added` an octave lower where it hits the ground.
     save("files-dropped", mix(
         (0, 0.6, bend(out, 1.9, 1.3)), (0.13, 1.0, fade(bend(part(land, 0, 0.42), 0.62, 0.5), 3)),
@@ -107,7 +107,7 @@ def main():
         (0, 1.0, fade(bend(notes[:int(0.08 * RATE)], 0.53, 0.5), 5)), (0, 0.35, zap),
         (0.19, 1.0, fade(bend(notes[:int(0.2 * RATE)], 0.45, 0.33), 4)), (0.19, 0.35, zap)), 0.42)
     if len(sys.argv) > 1:
-        order = ["move-to-game-or-button", "move-to-game-or-button", "move-to-game-or-button", "button-click", "back-click", "about-button-click", "eject-click", "files-dropped", "game-added", "sd-card-ready", "problem"]
+        order = ["move-to-game-or-button", "move-to-game-or-button", "move-to-game-or-button", "button-click", "back-click", "settings-button-click", "eject-click", "files-dropped", "game-added", "sd-card-ready", "problem"]
         at, parts = 0.0, []
         for name in order:
             with wave.open(str(FOLDER / f"{name}.wav")) as file:

@@ -23,8 +23,17 @@ fn file() -> Download {
     Download { from: Source::Web("https://example.com/x".into()), sha256: Sha256([0; 32]) }
 }
 
+fn newest() -> Release {
+    Release { image: Some(file()), update: Some((file(), "0.2.0".into())), ..Release::default() }
+}
+
+fn too_new() -> Release {
+    Release { beyond: Some("0.3.0".into()), ..Release::default() }
+}
+
 fn flow() -> Flow {
-    let mut flow = Flow::new(Release { image: Some(file()), update: Some((file(), "0.2.0".into())) }, true);
+    let mut flow = Flow::new(true, true);
+    assert!(news(&mut flow, News::Newest(Ok(newest()))).is_empty());
     flow.login = Some(Some("me".into()));
     flow
 }
@@ -93,7 +102,7 @@ fn nothing_is_erased_without_asking_about_that_very_drive() {
     assert_eq!(flow.scene, Scene::Pick);
     assert!(flow.pick(1).is_empty());
     assert_eq!(flow.scene, Scene::Erase(b.clone()));
-    assert_eq!(flow.erase_it(), [Order::Make(b)]);
+    assert_eq!(flow.erase_it(), [Order::Make(b, file())]);
 }
 
 #[test]
@@ -167,12 +176,12 @@ fn every_failure_can_be_tried_again_or_left() {
         flow.erase_it();
         news(&mut flow, News::Made(Err(problem.clone())));
         if problem == Problem::BadCard {
-            assert_eq!(flow.keep(), [Order::Make(a)]);
+            assert_eq!(flow.keep(), [Order::Make(a, file())]);
             news(&mut flow, News::Made(Err(problem)));
             assert!(flow.again().is_empty());
             assert_eq!(flow.scene, Scene::PutIn, "this one is no use");
         } else {
-            assert_eq!(flow.again(), [Order::Make(a)]);
+            assert_eq!(flow.again(), [Order::Make(a, file())]);
             news(&mut flow, News::Made(Err(problem)));
             flow.keep();
             assert_eq!(flow.scene, Scene::Pick);
@@ -182,7 +191,7 @@ fn every_failure_can_be_tried_again_or_left() {
 
 #[test]
 fn without_a_booty_to_write_nobody_is_asked_to_erase() {
-    let mut flow = Flow::new(Release::default(), true);
+    let mut flow = Flow::new(false, true);
     news(&mut flow, News::Drives(vec![drive("A", 1, false)]));
     flow.pick(0);
     assert!(matches!(flow.scene, Scene::Failed { failure: Failure::NoImage, .. }));
@@ -494,7 +503,7 @@ fn an_older_booty_can_be_updated_and_a_new_one_cannot() {
     let mut flow = on_the_shelf(2);
     assert!(!flow.can_update() && flow.update().is_empty());
     flow.card.as_mut().unwrap().version = Some("0.1.9".into());
-    assert_eq!(flow.update(), [Order::Update]);
+    assert_eq!(flow.update(), [Order::Update(file())]);
     news(&mut flow, News::Updated(Ok(())));
     assert_eq!(flow.scene, Scene::Shelf);
     assert!(!flow.can_update());
@@ -517,9 +526,108 @@ fn closing_waits_for_the_work_to_end() {
 #[test]
 fn starting_over_asks_and_can_be_taken_back() {
     let mut flow = on_the_shelf(2);
-    flow.about();
+    flow.settings();
     assert!(flow.start_over().is_empty());
     assert_eq!((&flow.over, &flow.scene), (&None, &Scene::Erase(drive("A", 1, true))));
     flow.escape();
     assert_eq!(flow.scene, Scene::Shelf);
+}
+
+/// An SD card was picked and ERASE IT pressed before the newest Booty was known.
+fn awaiting() -> (Flow, Drive) {
+    let (mut flow, a) = (Flow::new(true, true), drive("A", 1, false));
+    news(&mut flow, News::Drives(vec![a.clone()]));
+    flow.pick(0);
+    assert!(matches!(flow.scene, Scene::Erase(_)));
+    assert_eq!(flow.erase_it(), [Order::Look]);
+    (flow, a)
+}
+
+#[test]
+fn an_sd_card_waits_until_the_newest_booty_is_known() {
+    let (mut flow, a) = awaiting();
+    assert_eq!(news(&mut flow, News::Newest(Ok(newest()))), [Order::Make(a, file())]);
+    // One that comes while it is being written changes nothing.
+    assert!(news(&mut flow, News::Newest(Ok(too_new()))).is_empty());
+    assert!(matches!(flow.scene, Scene::Making { .. }) && !flow.awaited && flow.release == newest());
+}
+
+#[test]
+fn without_internet_it_says_so_before_anything_is_erased() {
+    let (mut flow, _) = awaiting();
+    assert!(news(&mut flow, News::Newest(Err(Problem::Offline))).is_empty());
+    assert!(matches!(flow.scene, Scene::Failed { failure: Failure::Offline, .. }));
+    assert_eq!(flow.again(), [Order::Look]);
+    // Stopping needs nobody's answer, and the answer that still comes starts nothing.
+    assert!(flow.stop_making().is_empty());
+    assert!(!matches!(flow.scene, Scene::Making { .. }));
+    assert!(news(&mut flow, News::Newest(Ok(newest()))).is_empty());
+    assert!(!matches!(flow.scene, Scene::Making { .. }));
+}
+
+#[test]
+fn the_window_closes_at_once_while_it_waits() {
+    let (mut flow, _) = awaiting();
+    assert_eq!(flow.close(), [Order::Quit]);
+}
+
+#[test]
+fn an_app_that_is_too_old_erases_nothing() {
+    let (mut flow, _) = awaiting();
+    assert!(news(&mut flow, News::Newest(Ok(too_new()))).is_empty());
+    assert!(matches!(flow.scene, Scene::Failed { failure: Failure::OldApp, .. }));
+    flow.again();
+    flow.pick(0);
+    assert!(matches!(flow.scene, Scene::Failed { failure: Failure::OldApp, .. }));
+}
+
+#[test]
+fn an_older_sd_card_says_that_the_app_is_too_old() {
+    let mut flow = on_the_shelf(3);
+    assert!(!flow.needs_new_app());
+    news(&mut flow, News::Newest(Ok(too_new())));
+    assert!(flow.needs_new_app() && !flow.can_update());
+    assert!(flow.update().is_empty());
+    // Without an answer, what was known stays.
+    news(&mut flow, News::Newest(Err(Problem::Offline)));
+    assert!(flow.needs_new_app());
+}
+
+fn with_new_app() -> Release {
+    Release { app: Some(("0.9.0".into(), Some(file()))), ..newest() }
+}
+
+#[test]
+fn the_app_replaces_itself_and_opens_again() {
+    let mut flow = on_the_shelf(3);
+    assert!(flow.update_app().is_empty());
+    news(&mut flow, News::Newest(Ok(with_new_app())));
+    assert_eq!(flow.new_app(), Some("0.9.0"));
+    assert_eq!(flow.update_app(), [Order::FetchApp(file())]);
+    assert!(flow.update_app().is_empty(), "once is enough");
+    news(&mut flow, News::FetchingApp(0.5));
+    assert_eq!(flow.renewal, Renewal::Fetching(0.5));
+    assert_eq!(news(&mut flow, News::AppFetched(Ok("/new".into()))), [Order::ReplaceApp("/new".into())]);
+    assert_eq!(news(&mut flow, News::AppReplaced(Ok(()))), [Order::Reopen, Order::Quit]);
+}
+
+#[test]
+fn a_new_app_waits_until_the_sd_card_is_written() {
+    let (mut flow, a) = awaiting();
+    assert_eq!(news(&mut flow, News::Newest(Ok(with_new_app()))), [Order::Make(a, file())]);
+    assert_eq!(flow.update_app(), [Order::FetchApp(file())]);
+    assert!(news(&mut flow, News::AppFetched(Ok("/new".into()))).is_empty());
+    assert_eq!(flow.renewal, Renewal::Fetched("/new".into()));
+    let orders = news(&mut flow, News::Made(Err(Problem::BadCard)));
+    assert_eq!(orders, [Order::ReplaceApp("/new".into())]);
+}
+
+#[test]
+fn a_new_app_that_does_not_come_can_be_tried_again() {
+    let mut flow = on_the_shelf(3);
+    news(&mut flow, News::Newest(Ok(with_new_app())));
+    flow.update_app();
+    assert!(news(&mut flow, News::AppFetched(Err("offline".into()))).is_empty());
+    assert_eq!(flow.renewal, Renewal::Failed("offline".into()));
+    assert_eq!(flow.update_app(), [Order::FetchApp(file())]);
 }

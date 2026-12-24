@@ -1,6 +1,7 @@
 import { Theme, Ink, Face, Fit } from "@booty/theme.slint";
 import { Touch } from "@booty/block.slint";
 import { Keyboard, Hear, Cue } from "parts/key.slint";
+import { Room } from "parts/lead.slint";
 import { Frame, WindowFrame } from "parts/frame.slint";
 import { Slot, SlotView, SlotScene } from "screens/slot.slint";
 import { Pick, PickView, DriveFace } from "screens/pick.slint";
@@ -10,14 +11,14 @@ import { Shelf, ShelfView, SpineFace, SpinePlace, ClipFace, Band, Notice } from 
 import { ZoneLook } from "parts/drop.slint";
 import { LeftOut, LeftOutView, LeftFile } from "screens/left_out.slint";
 import { SignIn, SignInView } from "screens/sign_in.slint";
-import { About, AboutView } from "screens/about.slint";
+import { Settings, SettingsView, AppStage } from "screens/settings.slint";
 
 export {
     Ink, Face, Fit, Touch, Keyboard, Hear, Cue, Frame, SlotView, SlotScene, PickView, DriveFace, AskView, Question, MakingView, Doing, ShelfView,
-    SpineFace, SpinePlace, ClipFace, ZoneLook, Band, Notice, LeftOutView, LeftFile, SignInView, AboutView,
+    SpineFace, SpinePlace, ClipFace, ZoneLook, Band, Notice, LeftOutView, LeftFile, SignInView, SettingsView, AppStage, Room,
 }
 
-export enum Kind { slot, pick, ask, making, shelf, left-out, sign-in, about }
+export enum Kind { slot, pick, ask, making, shelf, left-out, sign-in, settings }
 
 // Calls back once for every frame drawn while something moves, and not at all when nothing does.
 export global Motion {
@@ -59,7 +60,7 @@ export component Companion inherits Window {
 
     // What reads well on the top right corner of the screen that is there.
     property <color> corner: root.now == Kind.slot ? SlotView.on : root.now == Kind.pick ? PickView.corner : root.now == Kind.ask ? AskView.on
-        : root.now == Kind.making ? MakingView.corner : root.now == Kind.shelf ? ShelfView.corner : root.now == Kind.about ? Theme.white : Theme.ink;
+        : root.now == Kind.making ? MakingView.corner : root.now == Kind.shelf ? ShelfView.corner : root.now == Kind.settings ? Theme.white : Theme.ink;
     changed corner => { Frame.on = root.corner; }
     init => { Frame.on = root.corner; }
 
@@ -95,7 +96,7 @@ export component Companion inherits Window {
         if root.shows(Kind.shelf): Shelf { x: root.place(Kind.shelf); width: root.width; height: root.height; init => { self.take(); } }
         if root.shows(Kind.left-out): LeftOut { x: root.place(Kind.left-out); width: root.width; height: root.height; init => { self.take(); } }
         if root.shows(Kind.sign-in): SignIn { x: root.place(Kind.sign-in); width: root.width; height: root.height; init => { self.take(); } }
-        if root.shows(Kind.about): About { x: root.place(Kind.about); width: root.width; height: root.height; init => { self.take(); } }
+        if root.shows(Kind.settings): Settings { x: root.place(Kind.settings); width: root.width; height: root.height; init => { self.take(); } }
     }
 
     if Frame.own: WindowFrame {

@@ -31,6 +31,14 @@ Name: "{autoprograms}\Booty"; Filename: "{app}\Booty.exe"
 
 [Run]
 Filename: "{app}\Booty.exe"; Description: "Open Booty"; Flags: nowait postinstall skipifsilent
+; The app updating itself, see src/renew.rs. winget installs just as quietly, and then nothing should open.
+Filename: "{app}\Booty.exe"; Flags: nowait; Check: Reopens
+
+[Code]
+function Reopens: Boolean;
+begin
+  Result := ExpandConstant('{param:REOPEN|0}') = '1';
+end;
 
 ; Downloads that the app can get again: see src/places.rs.
 [UninstallDelete]

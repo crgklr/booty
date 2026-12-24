@@ -3,7 +3,7 @@
 use crate::{
     clip::{Clip, Wanted},
     desk::{Desk, World},
-    flow::{Failure, Flow, News, Notice, Order, Over, Scene, Work},
+    flow::{Failure, Flow, News, Notice, Order, Over, Renewal, Scene, Work},
     opening,
     pace::minutes_and_seconds,
     places,
@@ -102,6 +102,8 @@ pub struct App {
     frame: Instant,
     hovering: usize,
     dropped: Vec<PathBuf>,
+    /// This app can replace itself with a newer one.
+    renews: bool,
     sounds: Sounds,
     /// What there was to hear about, to know when it is something new.
     heard: (Scene, Option<Notice>),
@@ -164,7 +166,8 @@ impl App {
             let lines = sentence(&known, &text, width, size).into_iter().map(SharedString::from);
             ModelRc::new(lines.collect::<VecModel<_>>())
         });
-        let flow = Flow::new(world.release.clone(), world.site.can_download());
+        let flow = Flow::new(world.newest.is_some(), world.site.can_download());
+        let world_renews = world.renew.is_some();
         let desk = Desk::new(world, |round, news| {
             // The loop is gone only when the app is closing.
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.news(round, news)));
@@ -198,6 +201,7 @@ impl App {
             frame: now,
             hovering: 0,
             dropped: Vec::new(),
+            renews: world_renews,
             sounds: Sounds::new(places::kept().join("sounds off")),
             heard: (Scene::PutIn, None),
             window,
@@ -208,7 +212,7 @@ impl App {
         shelf.set_clips(app.clips.clone().into());
         app.window.global::<PickView>().set_drives(app.drives.clone().into());
         app.window.global::<LeftOutView>().set_files(app.left_out.clone().into());
-        app.window.global::<AboutView>().set_version(env!("CARGO_PKG_VERSION").into());
+        app.window.global::<SettingsView>().set_version(env!("CARGO_PKG_VERSION").into());
         Ok(app)
     }
 
@@ -252,7 +256,7 @@ impl App {
         self.turn_to(match (&self.flow.over, &self.flow.scene) {
             (Some(Over::LeftOut), _) => Kind::LeftOut,
             (Some(Over::SignIn { .. }), _) => Kind::SignIn,
-            (Some(Over::About), _) => Kind::About,
+            (Some(Over::Settings), _) => Kind::Settings,
             // The last step of making it: that screen stays.
             (None, Scene::Making { .. } | Scene::Opening { made: true, .. }) => Kind::Making,
             (None, Scene::PutIn | Scene::Opening { .. } | Scene::Pulled | Scene::Ejecting | Scene::SendOff { .. }) => {
@@ -267,6 +271,7 @@ impl App {
         self.show_ask();
         self.show_making();
         self.show_shelf();
+        self.window.global::<Room>().set_news(self.flow.new_app().is_some());
         self.show_over();
         self.follow_clip();
         self.tell_the_ear();
@@ -313,7 +318,7 @@ impl App {
             Kind::Ask => 2,
             Kind::Making => 3,
             Kind::Shelf => 4,
-            Kind::LeftOut | Kind::SignIn | Kind::About => 5,
+            Kind::LeftOut | Kind::SignIn | Kind::Settings => 5,
         };
         // Back to the slot after the send-off is not a step back: something else begins.
         self.window.set_back(depth(kind) < depth(now) && kind != Kind::Slot);
@@ -385,6 +390,7 @@ impl App {
                     Failure::Offline => Question::Offline,
                     Failure::Permission => Question::Permission,
                     Failure::NoImage => Question::NoImage,
+                    Failure::OldApp => Question::OldApp,
                     Failure::NotBooty => Question::NotBooty,
                     Failure::Other => Question::Other,
                 };
@@ -441,7 +447,7 @@ impl App {
         let beside = arcade(&mut self.pictures, Crop { right: 0.395, ..WHOLE }, 960, 1520);
         self.window.global::<SignInView>().set_arcade(beside);
         let above = arcade(&mut self.pictures, Crop { top: 0.1875, bottom: 0.6225, ..WHOLE }, 2208, 600);
-        self.window.global::<AboutView>().set_arcade(above);
+        self.window.global::<SettingsView>().set_arcade(above);
         match &self.flow.over {
             Some(Over::LeftOut) => {
                 let files = self.flow.card.iter().flat_map(|c| &c.refused);
@@ -454,14 +460,36 @@ impl App {
                 view.set_trouble(trouble.as_str().into());
                 view.set_asking(*asking);
             }
-            Some(Over::About) => {
-                let view = self.window.global::<AboutView>();
+            Some(Over::Settings) => {
+                let view = self.window.global::<SettingsView>();
                 view.set_signed_in(matches!(self.flow.login, Some(Some(_))));
                 view.set_has_card(self.flow.can_start_over());
                 view.set_sounds(self.sounds.on());
+                self.show_updates(&view);
             }
             None => {}
         }
+    }
+
+    /// What is newer than what is here, and how far replacing it is.
+    fn show_updates(&self, view: &SettingsView) {
+        let card = self.flow.card.as_ref();
+        let version = card.map_or(self.flow.new_booty(), |card| card.version.as_deref());
+        view.set_booty_version(version.unwrap_or_default().into());
+        view.set_card_in(card.is_some());
+        view.set_new_app(self.flow.new_app().unwrap_or_default().into());
+        view.set_in_place(self.renews && self.flow.can_fetch_app());
+        let (stage, share, why) = match &self.flow.renewal {
+            Renewal::Resting => (AppStage::Resting, 0.0, ""),
+            Renewal::Fetching(share) => (AppStage::Fetching, *share, ""),
+            Renewal::Fetched(_) | Renewal::Replacing | Renewal::Replaced => (AppStage::Waiting, 1.0, ""),
+            Renewal::Failed(why) => (AppStage::Failed, 0.0, why.as_str()),
+        };
+        view.set_app_stage(stage);
+        view.set_app_share(share);
+        view.set_app_trouble(why.into());
+        let booty = self.flow.new_booty().filter(|_| self.flow.can_update() && self.flow.can_start_over());
+        view.set_new_booty(booty.unwrap_or_default().into());
     }
 
     // ---- the shelf
@@ -478,6 +506,7 @@ impl App {
             view.set_used(used(space.free, card.drive.id.size));
         }
         view.set_newer(self.flow.can_update());
+        view.set_old_app(self.flow.needs_new_app());
         if self.flow.can_update() {
             ready_paintings(&mut self.pictures);
         }
@@ -826,11 +855,11 @@ fn connect(window: &Companion) {
     window.global::<Motion>().on_frame(|| with_app(App::tick));
 
     let slot = window.global::<SlotView>();
-    slot.on_about(|| tell(Flow::about));
+    slot.on_settings(|| tell(Flow::settings));
     slot.on_leave_out(|| act(Flow::leave_out));
     slot.on_another(|| act(Flow::another));
     let pick = window.global::<PickView>();
-    pick.on_about(|| tell(Flow::about));
+    pick.on_settings(|| tell(Flow::settings));
     pick.on_pick(|n| act(move |flow| flow.pick(n as usize)));
     let ask = window.global::<AskView>();
     ask.on_keep(|| act(Flow::keep));
@@ -838,7 +867,7 @@ fn connect(window: &Companion) {
     window.global::<MakingView>().on_stop(|| act(Flow::stop_making));
 
     let shelf = window.global::<ShelfView>();
-    shelf.on_about(|| tell(Flow::about));
+    shelf.on_settings(|| tell(Flow::settings));
     shelf.on_add(choose_files);
     shelf.on_eject(|| act(Flow::eject));
     shelf.on_stop(|| act(Flow::stop));
@@ -861,15 +890,17 @@ fn connect(window: &Companion) {
     let sign_in = window.global::<SignInView>();
     sign_in.on_close(|| tell(Flow::close_over));
     sign_in.on_sign_in(|name, password| with_app(move |app| app.sign_in(name.into(), password.into())));
-    let about = window.global::<AboutView>();
-    about.on_close(|| tell(Flow::close_over));
-    about.on_sign_out(|| act(Flow::sign_out));
-    about.on_start_over(|| act(Flow::start_over));
-    about.on_switch_sounds(|| {
+    let settings = window.global::<SettingsView>();
+    settings.on_close(|| tell(Flow::close_over));
+    settings.on_sign_out(|| act(Flow::sign_out));
+    settings.on_start_over(|| act(Flow::start_over));
+    settings.on_update_app(|| act(Flow::update_app));
+    settings.on_update_booty(|| act(Flow::update));
+    settings.on_switch_sounds(|| {
         with_app(|app| {
             app.sounds.switch();
             // Turned on, it says so itself.
-            app.sounds.play(Sound::AboutClick);
+            app.sounds.play(Sound::SettingsClick);
             app.show();
         })
     });
@@ -878,7 +909,7 @@ fn connect(window: &Companion) {
     hear.on_moved(|| with_app(|app| app.sounds.play(Sound::Move)));
     hear.on_near(|cue| {
         let sound = match cue {
-            Cue::Set => Sound::AboutHover,
+            Cue::Set => Sound::SettingsHover,
             Cue::Eject => Sound::EjectHover,
             Cue::Choose | Cue::Back => Sound::Move,
         };
@@ -888,7 +919,7 @@ fn connect(window: &Companion) {
         let sound = match cue {
             Cue::Choose => Sound::Choose,
             Cue::Back => Sound::Back,
-            Cue::Set => Sound::AboutClick,
+            Cue::Set => Sound::SettingsClick,
             Cue::Eject => Sound::EjectClick,
         };
         with_app(move |app| app.sounds.play(sound));

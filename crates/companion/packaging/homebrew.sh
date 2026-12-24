@@ -30,6 +30,8 @@ cask "booty" do
     strategy :github_latest
   end
 
+  auto_updates true
+
   app "Booty.app"
 
   zap trash: "~/Library/Caches/booty"

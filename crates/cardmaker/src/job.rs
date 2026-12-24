@@ -116,6 +116,10 @@ pub(crate) struct Reporter {
 }
 
 impl Reporter {
+    pub fn telling(on_event: impl FnMut(Event) + Send + 'static) -> Self {
+        Self { on_event: Box::new(on_event), canceled: Arc::default(), last: None }
+    }
+
     /// Tells how far it is, and whether to stop.
     pub fn at(&mut self, stage: Stage, done: u64, total: u64) -> Result<(), Problem> {
         let now = Progress { stage, done, total };

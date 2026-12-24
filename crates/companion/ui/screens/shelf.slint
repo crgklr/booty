@@ -86,6 +86,8 @@ export global ShelfView {
     in property <int> of;
     in property <bool> stopping;
     in property <bool> newer;
+    // There is a newer Booty, and it needs a newer app.
+    in property <bool> old-app;
 
     in property <Notice> notice;
     in property <int> notice-count;
@@ -94,7 +96,7 @@ export global ShelfView {
     // Games that were dropped and not copied.
     in property <int> left-out;
 
-    callback about;
+    callback settings;
     callback add;
     callback eject;
     callback stop;
@@ -307,7 +309,7 @@ export component Shelf inherits Rectangle {
     property <length> key: Room.last(root.width);
     property <bool> copying: ShelfView.band == Band.copying;
     property <bool> free-hands: ShelfView.band == Band.resting || ShelfView.band == Band.art;
-    property <bool> newer: ShelfView.newer && ShelfView.band == Band.resting;
+    property <bool> newer: (ShelfView.newer || ShelfView.old-app) && ShelfView.band == Band.resting;
     // While the yellow notice asks about them, that is enough.
     property <bool> some-left: ShelfView.left-out > 0 && ShelfView.notice != Notice.full;
     property <int> keys: root.copying ? 1 : !root.free-hands ? 0 : 1 + (root.newer ? 1 : 0) + (root.some-left ? 1 : 0);
@@ -397,7 +399,7 @@ export component Shelf inherits Rectangle {
         y: 0px;
         height: root.full;
         text: ShelfView.games == 0 && ShelfView.band == Band.looking ? "" : ShelfView.games == 0 ? @tr("NO GAMES") : @tr("{n} GAME" | "{n} GAMES" % ShelfView.games);
-        go => { ShelfView.about(); }
+        go => { ShelfView.settings(); }
     }
 
     if root.notice > 1px: trouble := Rectangle {
@@ -483,11 +485,11 @@ export component Shelf inherits Rectangle {
         y: root.full;
         width: root.key;
         height: root.band;
-        text: @tr("Update Booty");
+        text: ShelfView.old-app ? @tr("Get the new app") : @tr("Update Booty");
         size: 30px;
         fill: Theme.peach;
         text-color: Theme.ink;
-        go => { ShelfView.update(); }
+        go => { if (ShelfView.old-app) { ShelfView.settings(); } else { ShelfView.update(); } }
     }
     if root.free-hands: eject := Key {
         // Pointed at, it shows what it does: the SD card comes up out of the edge, and the word makes room.

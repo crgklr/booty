@@ -22,7 +22,7 @@ export global PickView {
     in property <[DriveFace]> drives;
     out property <color> corner: mod(root.drives.length, 2) == 1 ? Theme.ink : Theme.white;
     callback pick(int);
-    callback about;
+    callback settings;
 }
 
 component Choice inherits Rectangle {
@@ -137,6 +137,6 @@ export component Pick inherits Rectangle {
         y: 0px;
         height: 100%;
         text: @tr("WHICH SD CARD?");
-        go => { PickView.about(); }
+        go => { PickView.settings(); }
     }
 }

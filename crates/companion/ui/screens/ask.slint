@@ -4,7 +4,7 @@ import { Key, Cue } from "../parts/key.slint";
 import { SdCard } from "../parts/sd.slint";
 import { Room } from "../parts/lead.slint";
 
-export enum Question { erase, bad-card, stopped, offline, permission, no-image, not-booty, other }
+export enum Question { erase, bad-card, stopped, offline, permission, no-image, old-app, not-booty, other }
 
 export global AskView {
     in property <Question> question;
@@ -28,7 +28,7 @@ export component Ask inherits Rectangle {
     property <bool> erase: root.question == Question.erase;
     property <color> on: AskView.on;
     property <length> band: Room.band(root.height);
-    property <bool> has-card: root.question != Question.offline && root.question != Question.permission && root.question != Question.no-image;
+    property <bool> has-card: root.question != Question.offline && root.question != Question.permission && root.question != Question.no-image && root.question != Question.old-app;
     property <length> card-width: min(root.width * 0.275, (root.height - root.band) * 0.55);
     property <length> room: root.has-card ? root.width - root.card-width - 96px - 96px : root.width - 200px;
     background: root.erase ? Theme.red : Theme.yellow;
@@ -60,6 +60,7 @@ export component Ask inherits Rectangle {
             : root.question == Question.offline ? [@tr("NO INTERNET")]
             : root.question == Question.permission ? [@tr("IT NEEDS"), @tr("YOUR OK")]
             : root.question == Question.no-image ? [@tr("NOTHING"), @tr("TO WRITE")]
+            : root.question == Question.old-app ? [@tr("GET THE"), @tr("NEW APP")]
             : root.question == Question.not-booty ? [@tr("NOT BOOTY’S")]
             : [@tr("THAT DID"), @tr("NOT WORK")];
     }
@@ -77,6 +78,7 @@ export component Ask inherits Rectangle {
                         : @tr("Its games and your favorites go too, and nothing brings them back."))
             : root.question == Question.stopped ? @tr("This SD card is empty now. It has to be made again before the Pi can use it.")
             : root.question == Question.no-image ? @tr("This copy of the app does not know where to get Booty.")
+            : root.question == Question.old-app ? @tr("The new Booty needs the newest version of this app.")
             : AskView.why;
     }
     keep := Key {
@@ -105,6 +107,7 @@ export component Ask inherits Rectangle {
             : root.question == Question.stopped || root.question == Question.not-booty ? @tr("MAKE IT AGAIN")
             : root.question == Question.permission ? @tr("ASK AGAIN")
             : root.question == Question.no-image ? @tr("OK")
+            : root.question == Question.old-app ? @tr("GET IT")
             : @tr("TRY AGAIN");
         fill: root.erase ? Theme.yellow : root.question == Question.bad-card ? Theme.red : Theme.pink;
         text-color: root.erase ? Theme.ink : Theme.white;

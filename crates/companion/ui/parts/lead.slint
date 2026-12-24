@@ -7,12 +7,16 @@ import { Frame } from "frame.slint";
 // The measures every screen shares. The window can be any size, so they follow its height.
 export global Room {
     out property <length> lead: 96px;
+    // There is a newer version of this app.
+    in property <bool> news;
+    // Where the newest app is.
+    out property <string> site: "https://crgklr.github.io/booty/#get";
     pure public function band(height: length) -> length { round(clamp(height * 0.21, 120px, 210px) / 1px) * 1px }
     // The last column: the drop zone at its narrowest, and every key at the right. Its left edge is on a whole pixel.
     pure public function last(width: length) -> length { width - round((width - clamp(width * 0.18, 160px, 260px)) / 1px) * 1px }
 }
 
-// The black spine at the left: what this is, with the logo at its foot. It opens About, and dragged it
+// The black spine at the left: what this is, with the logo at its foot. It opens Settings, and dragged it
 // takes the window along.
 export component Lead inherits Rectangle {
     in property <string> text;
@@ -26,7 +30,7 @@ export component Lead inherits Rectangle {
     clip: true;
     property <length> size: min(48px, (root.height - 2 * Theme.margin - 110px) / max(0.1, Ink.width(root.text, Face.poster)));
     accessible-role: button;
-    accessible-label: @tr("About Booty");
+    accessible-label: @tr("Settings");
     accessible-action-default => { root.act(); }
     scope := FocusScope {
         property <bool> down;
@@ -65,6 +69,15 @@ export component Lead inherits Rectangle {
         width: 72px;
         height: 67.9px;
         source: @image-url("@booty/../assets/booty.png");
+    }
+    // Something new is waiting in Settings.
+    if root.logo && root.opens && Room.news: Rectangle {
+        x: 70px;
+        y: root.height - 67.9px - 16px - self.height / 2;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.yellow;
     }
     Rectangle {
         x: 0px;

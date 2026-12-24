@@ -25,9 +25,9 @@ pub enum Sound {
     Move,
     Choose,
     Back,
-    /// The cursor is on a key in About, and then that is pressed.
-    AboutHover,
-    AboutClick,
+    /// The cursor is on a key in Settings, and then that is pressed.
+    SettingsHover,
+    SettingsClick,
     /// The SD card looks out of the eject key, and then it comes out.
     EjectHover,
     EjectClick,
@@ -47,8 +47,8 @@ const ALL: [Sound; 13] = [
     Sound::Move,
     Sound::Choose,
     Sound::Back,
-    Sound::AboutHover,
-    Sound::AboutClick,
+    Sound::SettingsHover,
+    Sound::SettingsClick,
     Sound::EjectHover,
     Sound::EjectClick,
     Sound::FilesDropped,
@@ -73,8 +73,8 @@ fn file(sound: Sound) -> &'static [u8] {
         Sound::Move => include_bytes!("../sounds/move-to-game-or-button.wav"),
         Sound::Choose => include_bytes!("../sounds/button-click.wav"),
         Sound::Back => include_bytes!("../sounds/back-click.wav"),
-        Sound::AboutHover => include_bytes!("../sounds/about-button-hover.wav"),
-        Sound::AboutClick => include_bytes!("../sounds/about-button-click.wav"),
+        Sound::SettingsHover => include_bytes!("../sounds/settings-button-hover.wav"),
+        Sound::SettingsClick => include_bytes!("../sounds/settings-button-click.wav"),
         Sound::EjectHover => include_bytes!("../sounds/eject-hover.wav"),
         Sound::EjectClick => include_bytes!("../sounds/eject-click.wav"),
         Sound::FilesDropped => include_bytes!("../sounds/files-dropped.wav"),
@@ -122,7 +122,7 @@ impl Sounds {
     }
 
     pub fn play(&mut self, sound: Sound) {
-        if !matches!(sound, Sound::Move | Sound::AboutHover | Sound::EjectHover) {
+        if !matches!(sound, Sound::Move | Sound::SettingsHover | Sound::EjectHover) {
             self.chosen = Some(Instant::now());
             self.music = sound.lasts().map(|time| Instant::now() + time);
         } else if self.chosen.is_some_and(|then| then.elapsed() < AFTER)

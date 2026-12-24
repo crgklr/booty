@@ -11,6 +11,7 @@ mod opening;
 mod pace;
 mod places;
 mod release;
+mod renew;
 mod row;
 mod sound;
 mod window;
@@ -47,7 +48,8 @@ fn world() -> desk::World {
             let setup = Setup { catalog, cache: places::kept().join("SD cards") };
             Ok(Arc::new(Card::open(folder, &setup)?) as Arc<dyn Outfit>)
         }),
-        release: release::Release::built_in(),
+        newest: release::address().map(|address| Arc::new(move || release::look(address)) as _),
+        renew: renew::Installed::find(places::kept().join("downloads")).map(|app| Arc::new(app) as _),
         keychain: true,
     }
 }

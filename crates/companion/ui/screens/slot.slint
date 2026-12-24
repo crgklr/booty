@@ -16,7 +16,7 @@ export global SlotView {
     out property <bool> pink: root.scene == SlotScene.ejecting || root.scene == SlotScene.done;
     // What is drawn on the screen's color.
     out property <color> on: root.pink ? Theme.white : Theme.ink;
-    callback about;
+    callback settings;
     callback leave-out;
     callback another;
 }
@@ -87,7 +87,7 @@ export component Slot inherits Rectangle {
         height: self.small ? 80px : 90px;
         visible: root.scene != SlotScene.ejecting;
         enabled: self.visible;
-        text: root.scene == SlotScene.put-in ? @tr("About")
+        text: root.scene == SlotScene.put-in ? @tr("Settings")
             : root.scene == SlotScene.put-back
                 ? (SlotView.waiting > 0 ? @tr("Leave that one out" | "Leave those {n} out" % SlotView.waiting) : @tr("Use another SD card"))
             : @tr("Make another SD card");
@@ -95,7 +95,7 @@ export component Slot inherits Rectangle {
         fill: SlotView.pink ? #000000.mix(Theme.pink, 0.22) : #000000.mix(Theme.yellow, 0.12);
         text-color: root.on;
         go => {
-            if (root.scene == SlotScene.put-in) { SlotView.about(); }
+            if (root.scene == SlotScene.put-in) { SlotView.settings(); }
             else if (root.scene == SlotScene.put-back) { SlotView.leave-out(); }
             else { SlotView.another(); }
         }

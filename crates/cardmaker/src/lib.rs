@@ -64,6 +64,23 @@ pub use problem::{Problem, Refusal};
 use job::Reporter;
 use std::{path::PathBuf, sync::Arc};
 
+/// Gets a file that is not for an SD card, and compares it with its checksum. `downloads` is as in [`CardMaker::new`].
+/// This takes as long as it takes, so not on the drawing thread.
+pub fn fetch(
+    file: &Download,
+    downloads: &std::path::Path,
+    mut at: impl FnMut(Progress) + Send + 'static,
+) -> Result<PathBuf, Problem> {
+    let mut report = job::Reporter::telling(move |event| {
+        if let Event::Progress(progress) = event {
+            at(progress);
+        }
+    });
+    let path = file::get(file, downloads, &mut report)?;
+    file::check(&path, file.sha256, &mut report).inspect_err(|problem| file::drop_damaged(file, &path, problem))?;
+    Ok(path)
+}
+
 /// Does the work on one kind of computer, or pretends to.
 trait System: Send + Sync {
     fn drives(&self) -> Result<Vec<Drive>, Problem>;

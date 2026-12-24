@@ -1,0 +1,167 @@
+import { Theme, Ink, Face } from "@booty/theme.slint";
+import { Words, Fitted, Side } from "@booty/words.slint";
+import { Key, Cue } from "../parts/key.slint";
+import { Lead, Room } from "../parts/lead.slint";
+
+// How far replacing this app with a newer one is. Waiting: it is here, and goes in as soon as nothing else is going on.
+export enum AppStage { resting, fetching, waiting, failed }
+
+export global SettingsView {
+    // Newer versions, or nothing: of this app, and of what is on the SD card that is in.
+    in property <string> new-app;
+    in property <string> new-booty;
+    // This app can replace itself. Otherwise the site has the new one.
+    in property <bool> in-place;
+    in property <AppStage> app-stage;
+    in property <float> app-share;
+    in property <string> app-trouble;
+    callback update-app;
+    callback update-booty;
+    in property <image> arcade;
+    in property <string> version;
+    // The Booty on the SD card that is in, or without one, what goes on the next. Nothing if that is not known.
+    in property <string> booty-version;
+    in property <bool> card-in;
+    in property <bool> signed-in;
+    // A Booty SD card is in, so it can be made again from nothing.
+    in property <bool> has-card;
+    in property <bool> sounds;
+    callback close;
+    callback sign-out;
+    callback start-over;
+    callback switch-sounds;
+}
+
+export component Settings inherits Rectangle {
+    property <length> band: Room.band(root.height);
+    property <length> wide: root.width - Room.lead;
+    property <length> picture: (root.height - root.band) / 2;
+    property <bool> for-app: SettingsView.new-app != "";
+    property <bool> for-booty: SettingsView.new-booty != "";
+    property <length> prompt: root.for-app && root.for-booty ? round(root.wide / 2px) * 1px : root.wide;
+    // A slim line along the foot of the painting.
+    property <length> prompt-tall: round(clamp(root.picture * 0.2, 44px, 60px) / 1px) * 1px;
+    property <string> app-line: !SettingsView.in-place ? @tr("Get version {} of the app", SettingsView.new-app)
+        : SettingsView.app-stage == AppStage.fetching ? @tr("Getting version {}: {}%", SettingsView.new-app, floor(SettingsView.app-share * 100))
+        : SettingsView.app-stage == AppStage.waiting ? @tr("Booty reopens when it is done here")
+        : SettingsView.app-stage == AppStage.failed ? @tr("Try again. {}", SettingsView.app-trouble)
+        : @tr("Update the app to {}", SettingsView.new-app);
+    property <string> booty-line: @tr("Update this SD card to Booty {}", SettingsView.new-booty);
+    // Side by side, both have one size.
+    property <length> prompt-letters: min(24px, (root.prompt - 2 * Theme.margin)
+        / max(0.1, max(Ink.width(root.app-line, Face.label), root.for-booty ? Ink.width(root.booty-line, Face.label) : 0)));
+    property <[string]> thanks: [
+        @tr("Cabinet tools by DragonMinded."),
+        @tr("Game facts and pictures from IGDB."),
+        @tr("Art and video from ScreenScraper, shared under CC BY-NC-SA 4.0."),
+    ];
+    // The app and the Booty on an SD card each have their own. The longest line of thanks is below both.
+    property <[string]> versions: [
+        @tr("App {}", SettingsView.version),
+        SettingsView.booty-version == "" ? "" : SettingsView.card-in ? @tr("Booty on this SD card {}", SettingsView.booty-version)
+            : @tr("Booty {}", SettingsView.booty-version),
+    ];
+    property <length> size: min(26px, (root.wide - 2 * Theme.margin) / max(0.1, Ink.width(root.thanks[2], Face.body)));
+    property <int> choices: 1 + (SettingsView.signed-in ? 1 : 0) + (SettingsView.has-card ? 1 : 0);
+    property <length> key: round((root.choices > 2 ? (root.wide - Room.last(root.width)) / root.choices : root.wide * 0.364) / 1px) * 1px;
+    // The words on all of them have one size.
+    property <length> letters: min(32px, (root.key - 2 * Theme.margin) / max(0.1, Ink.width(@tr("Sign out of ScreenScraper"), Face.label)));
+    background: Theme.char(0.12);
+    clip: true;
+    public function take() { back.take(); }
+    Lead { x: 0px; y: 0px; height: 100%; text: @tr("SETTINGS"); opens: false; }
+    Image { x: Room.lead; y: 0px; width: root.wide; height: root.picture; source: SettingsView.arcade; image-fit: cover; }
+    if root.for-app: Key {
+        x: Room.lead;
+        y: root.picture - self.height;
+        width: root.prompt;
+        height: root.prompt-tall;
+        text: root.app-line;
+        size: root.prompt-letters;
+        cue: Cue.set;
+        fill: Theme.yellow;
+        text-color: Theme.ink;
+        enabled: !SettingsView.in-place || SettingsView.app-stage == AppStage.resting || SettingsView.app-stage == AppStage.failed;
+        go => { if (SettingsView.in-place) { SettingsView.update-app(); } else { Platform.open-url(Room.site); } }
+    }
+    if root.for-booty: Key {
+        x: root.width - root.prompt;
+        y: root.picture - self.height;
+        width: root.prompt;
+        height: root.prompt-tall;
+        text: root.booty-line;
+        size: root.prompt-letters;
+        cue: Cue.set;
+        fill: root.for-app ? Theme.peach : Theme.yellow;
+        text-color: Theme.ink;
+        go => { SettingsView.update-booty(); }
+    }
+    made := Fitted {
+        x: Room.lead + Theme.margin;
+        y: root.picture * 1.12;
+        text: @tr("SOFTWARE BY CRAIG KELLER");
+        room: root.wide - 2 * Theme.margin;
+        largest: root.picture * 0.21;
+        color: Theme.peach;
+    }
+    for line[n] in root.thanks: Words {
+        x: Room.lead + Theme.margin;
+        y: made.y + made.tall + root.picture * (0.13 + n * 0.135);
+        text: line;
+        size: root.size;
+        color: Theme.white;
+    }
+    for line[n] in root.versions: Words {
+        x: root.width - Theme.margin;
+        y: made.y + made.tall + root.picture * (0.13 + n * 0.135);
+        text: line;
+        size: root.size;
+        side: Side.right;
+        color: Theme.white;
+    }
+    Key {
+        x: Room.lead;
+        y: root.height - root.band;
+        width: root.key;
+        height: root.band;
+        text: SettingsView.sounds ? @tr("Turn sounds off") : @tr("Turn sounds on");
+        size: root.letters;
+        cue: Cue.set;
+        fill: Theme.char(0.18);
+        go => { SettingsView.switch-sounds(); }
+    }
+    if SettingsView.signed-in: Key {
+        x: Room.lead + root.key;
+        y: root.height - root.band;
+        width: root.key;
+        height: root.band;
+        text: @tr("Sign out of ScreenScraper");
+        size: root.letters;
+        cue: Cue.set;
+        fill: Theme.char(0.24);
+        go => { SettingsView.sign-out(); }
+    }
+    if SettingsView.has-card: Key {
+        x: Room.lead + root.key * (SettingsView.signed-in ? 2 : 1);
+        y: root.height - root.band;
+        width: root.key;
+        height: root.band;
+        text: @tr("Start this SD card over");
+        size: root.letters;
+        cue: Cue.set;
+        fill: Theme.char(0.30);
+        go => { SettingsView.start-over(); }
+    }
+    back := Key {
+        x: Room.lead + root.key * root.choices;
+        y: root.height - root.band;
+        width: root.width - self.x;
+        height: root.band;
+        text: @tr("Back");
+        cue: Cue.back;
+        near: Cue.set;
+        size: 40px;
+        fill: Theme.pink;
+        go => { SettingsView.close(); }
+    }
+}

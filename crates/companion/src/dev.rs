@@ -8,10 +8,10 @@
 //! | `pull` | takes out the one that was put in last |
 //! | `fail STAGE SHARE PROBLEM` | the next work stops there: `fail Writing 0.4 BadCard` |
 //! | `version V` | which Booty is on the one that was put in last |
-//! | `pick N`, `go`, `keep`, `stop`, `eject`, `update`, `over` | the keys on the screens |
+//! | `pick N`, `go`, `keep`, `stop`, `eject`, `update`, `over`, `renew` | the keys on the screens |
 //! | `drop FILE FILE`, `hover N` | files let go over the window, or held there |
 //! | `known NAME` | a login that was kept from last time |
-//! | `login NAME`, `about`, `left`, `notice`, `close` | ScreenScraper, About, the files left out, the yellow key, back |
+//! | `login NAME`, `settings`, `left`, `notice`, `close` | ScreenScraper, Settings, the files left out, the yellow key, back |
 //! | `point X`, `step N`, `turn N` | the mouse, the arrows and the wheel on the shelf |
 //! | `wait MS`, `shot FILE`, `size W H`, `quit` | |
 //!
@@ -25,10 +25,11 @@ use crate::{
     desk::World,
     flow::{Flow, Order},
     release::Release,
+    renew::Renew,
     window::{App, with_app},
 };
 use anyhow::{Context, bail};
-use booty_cardmaker::{Download, DriveId, Problem, Sha256, Source, Stage, pretend::Pretend};
+use booty_cardmaker::{Download, DriveId, Problem, Progress, Sha256, Source, Stage, pretend::Pretend};
 use booty_library::{Art, Filter, GameKey, Inside, Library, Places, ReadInside, ReadProblem};
 use booty_outfit::{
     AddReport, AddStep, ArtReport, ArtStep, Cancel, Card, CardGame, CardProblem, GameArt, Login, OpenProblem, Outfit,
@@ -46,6 +47,32 @@ use std::{
     },
     time::Duration,
 };
+
+/// A new version of this app that takes four seconds to come, and changes nothing.
+struct PretendApp;
+
+impl Renew for PretendApp {
+    fn fetch(&self, _: &Download, mut at: Box<dyn FnMut(Progress) + Send>) -> Result<PathBuf, Problem> {
+        for done in 0..100 {
+            at(Progress { stage: Stage::Downloading, done, total: 100 });
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        Ok(PathBuf::from("/new"))
+    }
+
+    fn replace(&self, _: &Path) -> std::io::Result<()> {
+        if env::var_os("BOOTY_DEV_APP_FAILS").is_some() {
+            Err(std::io::Error::other("The disk is full."))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn reopen(&self) -> std::io::Result<()> {
+        log::info!("the new version opens now");
+        Ok(())
+    }
+}
 
 /// Another outfit on an SD card of a size that makes sense, or with a library too large to have at hand.
 struct Staged {
@@ -200,11 +227,15 @@ pub fn world() -> anyhow::Result<Option<World>> {
     let big = there("BOOTY_DEV_BIG");
     let file =
         |name: &str| Download { from: Source::Web(format!("https://example.com/{name}")), sha256: Sha256([0; 32]) };
-    let release = if there("BOOTY_DEV_NO_IMAGE") {
-        Release::default()
+    let release = if there("BOOTY_DEV_OLD_APP") {
+        Release { beyond: Some("0.3.0".into()), ..Release::default() }
     } else {
-        Release { image: Some(file("booty.img.xz")), update: Some((file("Booty-0.2.0.booty"), "0.2.0".into())) }
+        let update = Some((file("Booty-0.2.0.booty"), "0.2.0".into()));
+        Release { image: Some(file("booty.img.xz")), update, ..Release::default() }
     };
+    let app = env::var("BOOTY_DEV_NEW_APP").ok().map(|version| (version, Some(file("app"))));
+    let release = Release { app, ..release };
+    let known = if there("BOOTY_DEV_OFFLINE") { Err(Problem::Offline) } else { Ok(release) };
     let world = World {
         maker: pretend.maker(),
         site,
@@ -217,7 +248,8 @@ pub fn world() -> anyhow::Result<Option<World>> {
                 None => Arc::new(pretend::Card::new(folder, count.load(Ordering::Relaxed), pace)),
             })
         }),
-        release,
+        newest: (!there("BOOTY_DEV_NO_IMAGE")).then(|| Arc::new(move || known.clone()) as _),
+        renew: (!there("BOOTY_DEV_NO_RENEW")).then(|| Arc::new(PretendApp) as _),
         keychain: false,
     };
     STAGE.set(Some(Actors { pretend, last: None, games }));
@@ -292,13 +324,14 @@ fn perform(step: &str) -> anyhow::Result<()> {
         "keep" => flow(Flow::keep),
         "eject" => flow(Flow::eject),
         "update" => flow(Flow::update),
+        "renew" => flow(Flow::update_app),
         "over" => flow(Flow::start_over),
         "notice" => flow(Flow::notice_key),
         "stop" => {
             flow(|f| if matches!(f.scene, crate::flow::Scene::Making { .. }) { f.stop_making() } else { f.stop() })
         }
-        "about" => flow(|f| {
-            f.about();
+        "settings" => flow(|f| {
+            f.settings();
             Vec::new()
         }),
         "left" => flow(|f| {

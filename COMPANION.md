@@ -34,7 +34,9 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 
 ## Building it
 
-A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOTY_IMAGE_SHA256`, `BOOTY_UPDATE_URL`, `BOOTY_UPDATE_SHA256`, `BOOTY_VERSION`, and ScreenScraper's two above. Without the first two it says that there is nothing to write. To try a release where it was made, `BOOTY_IMAGE_URL` may be `file:///` and a path on this computer; the checksum is as needed as ever. The catalog is inside the program.
+A release is told these when it is built, from outside: `BOOTY_NEWEST_URL` and ScreenScraper's two above. The first is the address of a small signed file that names the newest Booty for SD cards, the newest version of this app, their addresses and their checksums (`src/release.rs`). The app reads it when it opens and each time an SD card is opened. Without the address it says that there is nothing to write. To try a release where it was made, that address and those in the file may be `file:///` and a path on this computer. The catalog is inside the program.
+
+The app replaces itself with a newer one when the person asks for it in Settings (`src/renew.rs`): the AppImage, the app on a Mac, or through the installer on Windows. It waits until no SD card is being worked on. Where it cannot, it opens the site.
 
 `./dev.sh crates/companion/tools/look.sh` makes a picture of every screen on pretend SD cards (`SIZE=900x600` for the smallest window). The pretend world is behind the `dev` feature, which refuses to be in a release build.
 
@@ -42,12 +44,15 @@ A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOT
 
 A version tag builds them, and nothing else does: `.github/workflows/release.yml`. A push to `main` only runs the tests, on Linux. The steps are in `crates/companion/packaging`, whose `make_icons.py` makes the icons.
 
-A new version:
+The app and the Booty for SD cards have versions of their own. A new version of the app:
 
-1. Set `version` in `Cargo.toml`. If the Booty for the SD card is new too, put it in a draft release of its version, and its address and checksum at the top of `release.yml`.
-2. Push that, and then the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+1. Set `version` in `crates/companion/Cargo.toml` and push that.
+2. Push the tag: `git tag v0.3.0 && git push origin v0.3.0`.
+3. Name it in the signed file. Until then nobody's app offers it.
 
-The run tests, packs and starts the app on every system, adds the packages to the release, publishes it, and updates [the Homebrew tap](https://github.com/crgklr/homebrew-booty) with the key in the secret `HOMEBREW_TAP_KEY`. With a token in the secret `WINGET_TOKEN` it also asks [winget](https://github.com/microsoft/winget-pkgs) to take the version; Microsoft checks each one before people get it. It stops before that if the tag is not the version in `Cargo.toml`, or the Booty for the SD card is not there.
+A new Booty for SD cards needs none of that. It is built on Craig's computer and published in a release named `sd-0.3.0`, and the signed file names it and the oldest version of the app that can use it. The app offers it the next time it opens.
+
+The run tests, packs and starts the app on every system, adds the packages to the release, publishes it, and updates [the Homebrew tap](https://github.com/crgklr/homebrew-booty) with the key in the secret `HOMEBREW_TAP_KEY`. With a token in the secret `WINGET_TOKEN` it also asks [winget](https://github.com/microsoft/winget-pkgs) to take the version; Microsoft checks each one before people get it. It stops before that if the tag is not that version.
 
 | System | Package | Runs on |
 |---|---|---|
@@ -55,7 +60,7 @@ The run tests, packs and starts the app on every system, adds the packages to th
 | Windows | `Booty-Setup.exe`, which installs `Booty.exe` and the `booty-sd-writer.exe` it needs, for one person | 64-bit Windows, started on Server 2025 |
 | Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
 
-Only a version has the ScreenScraper login, from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and a Booty to put on SD cards. A run started by hand makes packages for tests, which stay with the run: they have neither, say so when asked for either, and are never handed to anyone. Whoever has a package with the login in it can dig it out, as with any app.
+Only a version has the ScreenScraper login, from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and knows where the newest Booty is. A run started by hand makes packages for tests, which stay with the run: they have neither, say so when asked for either, and are never handed to anyone. Whoever has a package with the login in it can dig it out, as with any app.
 
 ### Opening one, for testers
 
@@ -96,5 +101,5 @@ If nothing happens, start it in a terminal and read what it says. It needs `fuse
 ## Sounds
 
 `crates/companion/src/sound.rs` plays the files in `crates/companion/sounds`: one channel, 16 bits, 44100 Hz, each named after when it
-plays. A computer without speakers has no sounds and no trouble. About has the switch. Craig chose them, except the three that
-`tools/make_sounds.py` makes: `about-button-click`, `files-dropped` and `problem`.
+plays. A computer without speakers has no sounds and no trouble. Settings has the switch. Craig chose them, except the three that
+`tools/make_sounds.py` makes: `settings-button-click`, `files-dropped` and `problem`.

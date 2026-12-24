@@ -4,8 +4,9 @@ use crate::{
     flow::{CannotOpen, News, Opened, Order},
     keychain,
     release::Release,
+    renew::Renew,
 };
-use booty_cardmaker::{CardMaker, Drive, Event, Job, Problem, Watch};
+use booty_cardmaker::{CardMaker, Download, Drive, Event, Job, Problem, Watch};
 use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site, Stopped};
 use std::{
     path::{Path, PathBuf},
@@ -15,6 +16,8 @@ use std::{
 
 type Open = dyn Fn(&Path) -> Result<Arc<dyn Outfit>, OpenProblem> + Send + Sync;
 
+type Look = dyn Fn() -> Result<Release, Problem> + Send + Sync;
+
 /// What the app is made on: the real things, or in development pretend ones.
 #[derive(Clone)]
 pub struct World {
@@ -22,7 +25,10 @@ pub struct World {
     pub site: Arc<dyn Site>,
     /// Opens the games drive that is at this folder.
     pub open: Arc<Open>,
-    pub release: Release,
+    /// Asks what the newest Booty is. Without it, this app has nothing to write.
+    pub newest: Option<Arc<Look>>,
+    /// Without it, this app cannot replace itself.
+    pub renew: Option<Arc<dyn Renew>>,
     /// The login is kept in the system's keychain.
     pub keychain: bool,
 }
@@ -75,7 +81,7 @@ impl Desk {
             }
             tell(ALWAYS, News::Known(name));
         });
-        Self {
+        let desk = Self {
             world,
             send,
             round: 1,
@@ -85,7 +91,9 @@ impl Desk {
             adding: Cancel::new(),
             leaving: Vec::new(),
             _watch: watch,
-        }
+        };
+        desk.look();
+        desk
     }
 
     /// Whether news of this round is about the SD card that is open now.
@@ -101,8 +109,16 @@ impl Desk {
     /// Every order but `Quit`, which is the window's.
     pub fn take(&mut self, order: Order) {
         match order {
-            Order::Make(drive) => self.make(&drive),
-            Order::Update => self.update(),
+            Order::Look => self.look(),
+            Order::FetchApp(file) => self.fetch_app(file),
+            Order::ReplaceApp(file) => self.replace_app(file),
+            Order::Reopen => {
+                if let Some(Err(why)) = self.world.renew.as_ref().map(|app| app.reopen()) {
+                    log::error!("the new version does not open: {why}");
+                }
+            }
+            Order::Make(drive, image) => self.make(&drive, image),
+            Order::Update(update) => self.update(update),
             Order::Open(drive) => self.open(drive),
             Order::Add(files) => self.add(files),
             Order::Art => self.art(),
@@ -167,23 +183,41 @@ impl Desk {
         move |news| send(round, news)
     }
 
-    fn make(&mut self, drive: &Drive) {
+    fn look(&self) {
+        let (Some(look), tell) = (self.world.newest.clone(), self.send.clone()) else { return };
+        thread::spawn(move || tell(ALWAYS, News::Newest(look())));
+    }
+
+    fn fetch_app(&self, file: Download) {
+        let (Some(app), tell) = (self.world.renew.clone(), self.send.clone()) else { return };
+        thread::spawn(move || {
+            let at = tell.clone();
+            let end = app.fetch(&file, Box::new(move |progress| at(ALWAYS, News::FetchingApp(progress.share()))));
+            tell(ALWAYS, News::AppFetched(end.map_err(|problem| problem.to_string())));
+        });
+    }
+
+    fn replace_app(&self, file: PathBuf) {
+        let (Some(app), tell) = (self.world.renew.clone(), self.send.clone()) else { return };
+        thread::spawn(move || {
+            let end = app.replace(&file).inspect_err(|why| log::error!("cannot put the new version in place: {why}"));
+            tell(ALWAYS, News::AppReplaced(end.map_err(|why| why.to_string())));
+        });
+    }
+
+    fn make(&mut self, drive: &Drive, image: Download) {
         *held(&self.shared.card) = None;
         let tell = self.teller();
-        let Some(image) = self.world.release.image.clone() else {
-            // The flow never asks for this without one.
-            return tell(News::Made(Err(Problem::PartMissing("Booty".into()))));
-        };
         self.job = Some(self.world.maker.make(drive, image, move |event| match event {
             Event::Progress(progress) => tell(News::Making(progress)),
             Event::Finished(end) => tell(News::Made(end.map(|card| card.drive().clone()))),
         }));
     }
 
-    fn update(&mut self) {
+    fn update(&mut self, update: Download) {
         let tell = self.teller();
         let card = held(&self.shared.card).as_ref().map(|(card, _)| card.clone());
-        let Some((card, (update, _))) = card.zip(self.world.release.update.clone()) else {
+        let Some(card) = card else {
             return tell(News::Updated(Err(Problem::CardGone)));
         };
         self.job = Some(self.world.maker.update(&card, update, move |event| match event {
@@ -195,6 +229,8 @@ impl Desk {
     fn open(&mut self, drive: Drive) {
         self.round += 1;
         self.cancel = Cancel::new();
+        // The app may have been open for days.
+        self.look();
         let (world, shared, cancel, tell) =
             (self.world.clone(), self.shared.clone(), self.cancel.clone(), self.teller());
         thread::spawn(move || {

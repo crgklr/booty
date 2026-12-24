@@ -4,7 +4,7 @@ use crate::{
     pace::Pace,
     release::{Release, newer},
 };
-use booty_cardmaker::{Drive, DriveId, Problem, Progress, Stage};
+use booty_cardmaker::{Download, Drive, DriveId, Problem, Progress, Stage};
 use booty_outfit::{
     AddReport, AddStep, ArtReport, ArtStep, CardProblem, Dropped, GameKey, LoginProblem, OpenProblem, Refused,
     ScanStep, Shelf, Space, Stopped,
@@ -17,6 +17,12 @@ pub enum News {
     Drives(Vec<Drive>),
     /// The login kept from last time, once the keychain has answered.
     Known(Option<String>),
+    /// What there is to put on SD cards.
+    Newest(Result<Release, Problem>),
+    /// How much of the new version of this app is here, 0 to 1.
+    FetchingApp(f32),
+    AppFetched(Result<PathBuf, String>),
+    AppReplaced(Result<(), String>),
     Making(Progress),
     /// The SD card is made, and this is what the computer calls it now.
     Made(Result<DriveId, Problem>),
@@ -50,8 +56,14 @@ pub enum CannotOpen {
 /// What to have done. Each long one ends with its own news.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Order {
-    Make(Drive),
-    Update,
+    /// Asks again what the newest Booty is.
+    Look,
+    FetchApp(Download),
+    ReplaceApp(PathBuf),
+    /// Opens the new version. `Quit` comes next.
+    Reopen,
+    Make(Drive, Download),
+    Update(Download),
     Open(Drive),
     Add(Vec<PathBuf>),
     Art,
@@ -106,6 +118,8 @@ pub enum Failure {
     Offline,
     Permission,
     NoImage,
+    /// There is a newer Booty, and it needs a newer app.
+    OldApp,
     NotBooty,
     Other,
 }
@@ -119,12 +133,24 @@ pub enum Again {
     Eject,
 }
 
+/// Replacing this app with a newer one. It never closes in the middle of work.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum Renewal {
+    #[default]
+    Resting,
+    Fetching(f32),
+    Fetched(PathBuf),
+    Replacing,
+    Replaced,
+    Failed(String),
+}
+
 /// On top of the scene, which goes on underneath.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Over {
     LeftOut,
     SignIn { trouble: String, asking: bool },
-    About,
+    Settings,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -194,6 +220,11 @@ pub struct Flow {
     /// Who is signed in to ScreenScraper. The outer `None`: the keychain has not answered yet.
     pub login: Option<Option<String>>,
     release: Release,
+    pub renewal: Renewal,
+    /// This app can ask what the newest Booty is.
+    can_look: bool,
+    /// An SD card is to be made as soon as that is known.
+    awaited: bool,
     can_download: bool,
     /// Left alone until it is taken out: it was ejected, or the person wants another.
     passed: Option<DriveId>,
@@ -210,14 +241,17 @@ pub struct Flow {
 type Orders = Vec<Order>;
 
 impl Flow {
-    pub fn new(release: Release, can_download: bool) -> Self {
+    pub fn new(can_look: bool, can_download: bool) -> Self {
         Self {
             scene: Scene::PutIn,
             over: None,
             drives: Vec::new(),
             card: None,
             login: None,
-            release,
+            release: Release::default(),
+            renewal: Renewal::Resting,
+            can_look,
+            awaited: false,
             can_download,
             passed: None,
             held: Vec::new(),
@@ -237,6 +271,57 @@ impl Flow {
     pub fn can_update(&self) -> bool {
         let there = self.card.as_ref().and_then(|c| c.version.as_deref());
         self.release.update.as_ref().is_some_and(|(_, version)| newer(version, there))
+    }
+
+    /// The open SD card could have a newer Booty, but not from this app.
+    pub fn needs_new_app(&self) -> bool {
+        let there = self.card.as_ref().map(|c| c.version.as_deref());
+        there.zip(self.release.beyond.as_deref()).is_some_and(|(there, version)| newer(version, there))
+    }
+
+    /// The newer version of this app, if there is one.
+    pub fn new_app(&self) -> Option<&str> {
+        self.release.app.as_ref().map(|(version, _)| version.as_str())
+    }
+
+    /// There is a file of it for this kind of computer.
+    pub fn can_fetch_app(&self) -> bool {
+        self.release.app.as_ref().is_some_and(|(_, file)| file.is_some())
+    }
+
+    /// The newer Booty for SD cards.
+    pub fn new_booty(&self) -> Option<&str> {
+        self.release.update.as_ref().map(|(_, version)| version.as_str())
+    }
+
+    pub fn update_app(&mut self) -> Orders {
+        let Some((_, Some(file))) = &self.release.app else { return Vec::new() };
+        if !matches!(self.renewal, Renewal::Resting | Renewal::Failed(_)) {
+            return Vec::new();
+        }
+        self.renewal = Renewal::Fetching(0.0);
+        vec![Order::FetchApp(file.clone())]
+    }
+
+    /// Goes on with it when nothing else is going on.
+    fn renew(&mut self) -> Orders {
+        if self.closing || !self.at_rest() {
+            return Vec::new();
+        }
+        match std::mem::take(&mut self.renewal) {
+            Renewal::Fetched(file) => {
+                self.renewal = Renewal::Replacing;
+                vec![Order::ReplaceApp(file)]
+            }
+            Renewal::Replaced => {
+                self.closing = true;
+                vec![Order::Reopen, Order::Quit]
+            }
+            other => {
+                self.renewal = other;
+                Vec::new()
+            }
+        }
     }
 
     /// How many games went no further when the SD card came out.
@@ -262,6 +347,7 @@ impl Flow {
         if self.closing && self.at_rest() {
             orders = vec![Order::Quit];
         }
+        orders.extend(self.renew());
         orders
     }
 
@@ -272,6 +358,10 @@ impl Flow {
                 self.login = Some(name);
                 return self.carry_on();
             }
+            News::Newest(end) => return self.newest(end),
+            News::FetchingApp(share) => self.renewal = Renewal::Fetching(share),
+            News::AppFetched(end) => self.renewal = end.map_or_else(Renewal::Failed, Renewal::Fetched),
+            News::AppReplaced(end) => self.renewal = end.map_or_else(Renewal::Failed, |()| Renewal::Replaced),
             News::Making(at) => {
                 let time = self.pace.left(now, at.done, at.total);
                 if let Scene::Making { progress, left, .. } = &mut self.scene {
@@ -395,11 +485,14 @@ impl Flow {
 
     /// Asks. There is no need to frighten anyone when there is nothing to write.
     fn erase(&mut self, drive: Drive) -> Orders {
-        self.scene = if self.release.image.is_some() {
-            Scene::Erase(drive)
-        } else {
-            Scene::Failed { drive, failure: Failure::NoImage, why: String::new(), again: Again::Make }
-        };
+        if self.release.beyond.is_some() {
+            return self.fail(drive, Failure::OldApp, String::new(), Again::Make);
+        }
+        // It may not be known yet, or not without internet. That is seen before anything is erased.
+        if self.release.image.is_none() && !self.can_look {
+            return self.fail(drive, Failure::NoImage, String::new(), Again::Make);
+        }
+        self.scene = Scene::Erase(drive);
         Vec::new()
     }
 
@@ -413,7 +506,34 @@ impl Flow {
     fn make(&mut self, drive: Drive) -> Orders {
         self.card = None;
         self.start_making(drive.clone(), false);
-        vec![Order::Make(drive)]
+        self.awaited = self.release.image.is_none();
+        vec![self.release.image.clone().map_or(Order::Look, |image| Order::Make(drive, image))]
+    }
+
+    fn newest(&mut self, end: Result<Release, Problem>) -> Orders {
+        let awaited = std::mem::take(&mut self.awaited);
+        let making = match &self.scene {
+            Scene::Making { drive, .. } => Some(drive.clone()),
+            _ => None,
+        };
+        match (end, making) {
+            // What is being written stays what it is.
+            (_, Some(_)) if !awaited => {}
+            (Ok(release), None) => self.release = release,
+            (Ok(release), Some(drive)) => {
+                self.release = release;
+                if self.release.image.is_some() {
+                    return self.make(drive);
+                }
+                return self.fail(drive, Failure::OldApp, String::new(), Again::Make);
+            }
+            (Err(_), None) => {}
+            (Err(problem), Some(drive)) => {
+                let failure = if problem == Problem::Offline { Failure::Offline } else { Failure::Other };
+                return self.fail(drive, failure, problem.to_string(), Again::Make);
+            }
+        }
+        Vec::new()
     }
 
     fn start_making(&mut self, drive: Drive, update: bool) {
@@ -451,6 +571,10 @@ impl Flow {
                 self.choose()
             }
             (Failure::NoImage, _) => self.keep(),
+            (Failure::OldApp, _) => {
+                self.over = Some(Over::Settings);
+                self.keep()
+            }
             (Failure::NotBooty, _) => self.erase(drive),
             (_, Again::Make) => self.make(drive),
             (_, Again::Open) => self.open(drive),
@@ -490,6 +614,10 @@ impl Flow {
     }
 
     pub fn stop_making(&mut self) -> Orders {
+        // Nothing has begun.
+        if std::mem::take(&mut self.awaited) {
+            return self.choose();
+        }
         let Scene::Making { stopping, .. } = &mut self.scene else { return Vec::new() };
         *stopping = true;
         vec![Order::Stop]
@@ -608,9 +736,10 @@ impl Flow {
                 return vec![Order::Eject(card.drive.id.clone())];
             }
             Then::Update => {
+                let Some((update, _)) = self.release.update.clone() else { return Vec::new() };
                 let drive = card.drive.clone();
                 self.start_making(drive, true);
-                return vec![Order::Update];
+                return vec![Order::Update(update)];
             }
             Then::Erase => {
                 let drive = card.drive.clone();
@@ -881,6 +1010,7 @@ impl Flow {
         if !self.can_update() {
             return Vec::new();
         }
+        self.over = None;
         self.scene = Scene::Shelf;
         self.first(Then::Update)
     }
@@ -947,8 +1077,8 @@ impl Flow {
         vec![Order::SignOut]
     }
 
-    pub fn about(&mut self) {
-        self.over = Some(Over::About);
+    pub fn settings(&mut self) {
+        self.over = Some(Over::Settings);
     }
 
     pub fn see_left_out(&mut self) {
@@ -989,7 +1119,7 @@ impl Flow {
     }
 
     fn at_rest(&self) -> bool {
-        !matches!(self.scene, Scene::Making { .. } | Scene::Ejecting)
+        (self.awaited || !matches!(self.scene, Scene::Making { .. } | Scene::Ejecting))
             && self.card.as_ref().is_none_or(|c| c.work == Work::Resting)
     }
 }

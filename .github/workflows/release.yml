@@ -1,5 +1,5 @@
-# A new version. Push a tag like v0.2.0: it tests the companion app on Mac, Windows and Linux, packs it for each, starts what it
-# packed, puts all of it in the GitHub release of that name, publishes that, and points Homebrew at it.
+# A new version of the companion app. Push a tag like v0.3.0: it tests the app on Mac, Windows and Linux, packs it for each, starts
+# what it packed, puts all of it in the GitHub release of that name, publishes that, and points Homebrew at it.
 #
 # Run by hand, it makes the same packages for a test. They stay with the run, have no login, and nothing is published.
 name: Release
@@ -18,33 +18,23 @@ env:
   TESTED: -p booty-companion -p booty-outfit -p booty-library -p booty-rom -p booty-ui --features booty-companion/dev
   # Only a new version has the login. No other build is told it, and each says that it cannot get art.
   RELEASE: ${{ github.event_name == 'push' }}
-  # The Booty that a new version puts on SD cards. It is built on Craig's computer and put in the release BOOTY_VERSION, as a
-  # draft, before the tag is pushed. Without the checksum, as in every other build, there is none.
-  BOOTY_VERSION: 0.2.0
-  BOOTY_IMAGE_URL: https://github.com/crgklr/booty/releases/download/v0.2.0/booty-0.2.0.img.xz
-  BOOTY_IMAGE_SHA256: ${{ github.event_name == 'push' && '85d9f90e2b663d6ebe123ce5572f91281aa5d60675fef4609be0f204207af082' || '' }}
+  # Where a new version of the app learns what the newest Booty for SD cards is. No other build can make an SD card.
+  BOOTY_NEWEST_URL: ${{ github.event_name == 'push' && 'https://crgklr.github.io/booty/newest.txt' || '' }}
 
 jobs:
   # Before anything takes long.
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: write # a draft can only be seen by who may change it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The tag, and the Booty for the SD card
+      - name: The tag is the version
         if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, and Cargo.toml says $version"; exit 1; }
-          there=$(gh release view "v$BOOTY_VERSION" --json assets --jq ".assets[] | select(.name == \"${BOOTY_IMAGE_URL##*/}\") | .digest")
-          [ "$there" = "sha256:$BOOTY_IMAGE_SHA256" ] || { echo "::error::The release v$BOOTY_VERSION does not have ${BOOTY_IMAGE_URL##*/} with the checksum in this file"; exit 1; }
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/companion/Cargo.toml)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, and crates/companion/Cargo.toml says $version"; exit 1; }
 
   mac:
     needs: check
@@ -81,6 +71,14 @@ jobs:
           pgrep -x booty-companion
           sips -s format bmp "pictures/macos-15.png" --out screen.bmp
           python3 crates/companion/packaging/drawn.py screen.bmp
+      - name: Replace itself
+        run: |
+          cp packed/Booty.dmg "$RUNNER_TEMP/new"
+          BOOTY_TEST_APP=/Applications/Booty.app BOOTY_TEST_NEW="$RUNNER_TEMP/new" cargo test --locked -p booty-companion --lib an_installed_app -- --ignored --nocapture
+          codesign --verify --strict /Applications/Booty.app
+          sleep 15
+          [ "$(pgrep -x booty-companion | wc -l)" -eq 2 ] # the one from before, and the new one
+          killall booty-companion
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -173,6 +171,12 @@ jobs:
           if ($app.HasExited) { throw "It ended by itself: $($app.ExitCode)" }
           python crates\companion\packaging\drawn.py screen.bmp
           if ($LASTEXITCODE) { throw 'Its first screen is not there' }
+          # As the app updates itself: over the one that is open, and then it opens again.
+          Start-Process packed\Booty-Setup.exe '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FORCECLOSEAPPLICATIONS', '/REOPEN=1' -Wait
+          Start-Sleep 10
+          if (-not $app.HasExited) { throw 'The old one is still open' }
+          $app = Get-Process Booty -ErrorAction SilentlyContinue
+          if (@($app).Count -ne 1) { throw "It is open $(@($app).Count) times after it updated itself" }
           Stop-Process $app
           $app.WaitForExit()
           Start-Process $entry.UninstallString.Trim('"') $quiet -Wait
