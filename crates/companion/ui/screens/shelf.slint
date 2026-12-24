@@ -487,8 +487,8 @@ export component Shelf inherits Rectangle {
         height: root.band;
         text: ShelfView.old-app ? @tr("Get the new app") : @tr("Update Booty");
         size: 30px;
-        fill: Theme.peach;
-        text-color: Theme.ink;
+        fill: Theme.green;
+        text-color: Theme.white;
         go => { if (ShelfView.old-app) { ShelfView.settings(); } else { ShelfView.update(); } }
     }
     if root.free-hands: eject := Key {

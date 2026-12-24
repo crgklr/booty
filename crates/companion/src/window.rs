@@ -446,7 +446,7 @@ impl App {
         };
         let beside = arcade(&mut self.pictures, Crop { right: 0.395, ..WHOLE }, 960, 1520);
         self.window.global::<SignInView>().set_arcade(beside);
-        let above = arcade(&mut self.pictures, Crop { top: 0.1875, bottom: 0.6225, ..WHOLE }, 2208, 600);
+        let above = arcade(&mut self.pictures, Crop { top: 0.09, bottom: 0.79, ..WHOLE }, 2208, 966);
         self.window.global::<SettingsView>().set_arcade(above);
         match &self.flow.over {
             Some(Over::LeftOut) => {

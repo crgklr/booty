@@ -1,5 +1,5 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
-import { Words, Fitted, Side } from "@booty/words.slint";
+import { Words, Side } from "@booty/words.slint";
 import { Key, Cue } from "../parts/key.slint";
 import { Lead, Room } from "../parts/lead.slint";
 
@@ -35,12 +35,16 @@ export global SettingsView {
 export component Settings inherits Rectangle {
     property <length> band: Room.band(root.height);
     property <length> wide: root.width - Room.lead;
-    property <length> picture: (root.height - root.band) / 2;
+    // The credits and the versions are small print, and the painting has all the room they leave.
+    property <length> size: 18px;
+    property <length> line: 27px;
+    property <length> small-print: 2 * 24px + 4 * root.line - (root.line - root.size);
+    property <length> picture: root.height - root.band - root.small-print;
     property <bool> for-app: SettingsView.new-app != "";
     property <bool> for-booty: SettingsView.new-booty != "";
     property <length> prompt: root.for-app && root.for-booty ? round(root.wide / 2px) * 1px : root.wide;
     // A slim line along the foot of the painting.
-    property <length> prompt-tall: round(clamp(root.picture * 0.2, 44px, 60px) / 1px) * 1px;
+    property <length> prompt-tall: round(clamp(root.height * 0.075, 44px, 60px) / 1px) * 1px;
     property <string> app-line: !SettingsView.in-place ? @tr("Get version {} of the app", SettingsView.new-app)
         : SettingsView.app-stage == AppStage.fetching ? @tr("Getting version {}: {}%", SettingsView.new-app, floor(SettingsView.app-share * 100))
         : SettingsView.app-stage == AppStage.waiting ? @tr("Booty reopens when it is done here")
@@ -50,18 +54,18 @@ export component Settings inherits Rectangle {
     // Side by side, both have one size.
     property <length> prompt-letters: min(24px, (root.prompt - 2 * Theme.margin)
         / max(0.1, max(Ink.width(root.app-line, Face.label), root.for-booty ? Ink.width(root.booty-line, Face.label) : 0)));
-    property <[string]> thanks: [
-        @tr("Cabinet tools by DragonMinded."),
-        @tr("Game facts and pictures from IGDB."),
-        @tr("Art and video from ScreenScraper, shared under CC BY-NC-SA 4.0."),
+    property <[string]> credits: [
+        @tr("Software by Craig Keller"),
+        @tr("Cabinet tools by DragonMinded"),
+        @tr("Game facts and pictures from IGDB"),
+        @tr("Art and video from ScreenScraper, shared under CC BY-NC-SA 4.0"),
     ];
-    // The app and the Booty on an SD card each have their own. The longest line of thanks is below both.
+    // The app and the Booty on an SD card each have their own.
     property <[string]> versions: [
         @tr("App {}", SettingsView.version),
         SettingsView.booty-version == "" ? "" : SettingsView.card-in ? @tr("Booty on this SD card {}", SettingsView.booty-version)
             : @tr("Booty {}", SettingsView.booty-version),
     ];
-    property <length> size: min(26px, (root.wide - 2 * Theme.margin) / max(0.1, Ink.width(root.thanks[2], Face.body)));
     property <int> choices: 1 + (SettingsView.signed-in ? 1 : 0) + (SettingsView.has-card ? 1 : 0);
     property <length> key: round((root.choices > 2 ? (root.wide - Room.last(root.width)) / root.choices : root.wide * 0.364) / 1px) * 1px;
     // The words on all of them have one size.
@@ -92,32 +96,24 @@ export component Settings inherits Rectangle {
         text: root.booty-line;
         size: root.prompt-letters;
         cue: Cue.set;
-        fill: root.for-app ? Theme.peach : Theme.yellow;
-        text-color: Theme.ink;
+        fill: Theme.green;
+        text-color: Theme.white;
         go => { SettingsView.update-booty(); }
     }
-    made := Fitted {
+    for line[n] in root.credits: Words {
         x: Room.lead + Theme.margin;
-        y: root.picture * 1.12;
-        text: @tr("SOFTWARE BY CRAIG KELLER");
-        room: root.wide - 2 * Theme.margin;
-        largest: root.picture * 0.21;
-        color: Theme.peach;
-    }
-    for line[n] in root.thanks: Words {
-        x: Room.lead + Theme.margin;
-        y: made.y + made.tall + root.picture * (0.13 + n * 0.135);
+        y: root.picture + 24px + n * root.line;
         text: line;
         size: root.size;
-        color: Theme.white;
+        color: n == 0 ? Theme.white : Theme.char(0.72);
     }
     for line[n] in root.versions: Words {
         x: root.width - Theme.margin;
-        y: made.y + made.tall + root.picture * (0.13 + n * 0.135);
+        y: root.picture + 24px + n * root.line;
         text: line;
         size: root.size;
         side: Side.right;
-        color: Theme.white;
+        color: n == 0 ? Theme.white : Theme.char(0.72);
     }
     Key {
         x: Room.lead;
