@@ -178,8 +178,8 @@ impl Row {
     }
 
     /// The window has another size. Nothing swings: it is the person's hand that moves it. `tall` is the height that a
-    /// notice leaves, and if only that is new, it slides.
-    pub fn size(&mut self, width: f32, height: f32, tall: f32) {
+    /// notice leaves, and if only that is new, it slides. `zone` is the width of the keys below the drop zone.
+    pub fn size(&mut self, width: f32, height: f32, tall: f32, zone: f32) {
         let first = self.width == 0.0;
         self.tall = tall;
         if (self.width, self.height) == (width, height) {
@@ -189,7 +189,7 @@ impl Row {
         if !first {
             self.outline.hold();
         }
-        self.zone = (width * 0.18).clamp(156.0, 220.0);
+        self.zone = zone;
         self.aim();
         self.rest();
         if first {
@@ -263,10 +263,15 @@ impl Row {
             self.full = if seen { Spring { target: open, ..self.full } } else { Spring::resting(open) };
         }
         let closed = standing - usize::from(self.open.is_some());
-        let calm = (self.width - self.zone) / standing.max(1) as f32;
-        let calm = calm.max(if calm >= CLOSE { CLOSE } else { NARROWEST }).min(WIDEST);
+        let whole = (self.width - self.zone) / standing.max(1) as f32;
+        // A shelf that almost reaches the last column goes all the way, so that no edge just misses the one below it.
+        let reach = |each: f32, whole: f32, many: usize| {
+            if (whole - each) * many as f32 <= self.zone * 0.5 { each.max(whole) } else { each }
+        };
+        let calm = whole.max(if whole >= CLOSE { CLOSE } else { NARROWEST }).min(WIDEST);
+        let calm = reach(calm, whole, standing);
         let pressed = (space - open) / closed.max(1) as f32;
-        let each = if pressed >= PRESSED { pressed.min(calm) } else { calm };
+        let each = if pressed >= PRESSED { reach(pressed.min(calm), pressed, closed) } else { calm };
         for (n, item) in self.items.iter_mut().enumerate() {
             let is_open = self.open == Some(n);
             item.width.target = if is_open { open } else { each };
@@ -391,7 +396,7 @@ mod tests {
 
     fn row(n: i64) -> Row {
         let mut row = Row::default();
-        row.size(1104.0, 600.0, 600.0);
+        row.size(1104.0, 600.0, 600.0, 216.0);
         row.set(&keys(n).iter().collect::<Vec<_>>(), false);
         row
     }
@@ -429,6 +434,19 @@ mod tests {
             run(&mut row);
             end(&row);
             assert!(row.places().2.width >= 375.0);
+        }
+    }
+
+    #[test]
+    fn the_drop_zone_stands_right_over_the_key_or_is_plainly_wider() {
+        for n in 1..=150 {
+            let mut row = row(n);
+            let width = row.places().2.width;
+            assert!(width == 216.0 || width > 1.5 * 216.0, "{n} games: {width}");
+            row.point(1.0);
+            run(&mut row);
+            let width = row.places().2.width;
+            assert!(width == 216.0 || width > 1.5 * 216.0, "{n} games, one open: {width}");
         }
     }
 

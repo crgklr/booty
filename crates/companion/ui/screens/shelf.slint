@@ -101,7 +101,7 @@ export global ShelfView {
     callback left;
     callback turned(length);
     callback step(int);
-    callback sized(length, length, length);
+    callback sized(length, length, length, length);
 }
 
 component Spine inherits Rectangle {
@@ -283,7 +283,8 @@ export component Shelf inherits Rectangle {
     property <length> notice-to: ShelfView.notice == Notice.none ? 0px : max(118px, root.height * 0.19);
     property <length> tall-to: root.height - root.band - root.notice-to;
     property <length> tall: root.height - root.band - root.notice;
-    property <length> key: round(max(150px, root.width * 0.158) / 1px) * 1px;
+    // The last column: the drop zone at its narrowest, and every key under it. Its left edge is on a whole pixel.
+    property <length> key: root.width - round((root.width - clamp(root.width * 0.18, 160px, 260px)) / 1px) * 1px;
     property <bool> copying: ShelfView.band == Band.copying;
     property <bool> free-hands: ShelfView.band == Band.resting || ShelfView.band == Band.art;
     property <bool> newer: ShelfView.newer && ShelfView.band == Band.resting;
@@ -297,10 +298,10 @@ export component Shelf inherits Rectangle {
     property <length> row-width: root.width - Room.lead;
     // The open game's shape follows the window, not the notice that slides in for a while.
     property <length> full: root.height - root.band;
-    changed row-width => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
-    changed full => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
-    changed tall-to => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
-    init => { ShelfView.sized(root.row-width, root.full, root.tall-to); }
+    changed row-width => { ShelfView.sized(root.row-width, root.full, root.tall-to, root.key); }
+    changed full => { ShelfView.sized(root.row-width, root.full, root.tall-to, root.key); }
+    changed tall-to => { ShelfView.sized(root.row-width, root.full, root.tall-to, root.key); }
+    init => { ShelfView.sized(root.row-width, root.full, root.tall-to, root.key); }
 
     row := FocusScope {
         x: Room.lead;

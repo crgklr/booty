@@ -752,9 +752,9 @@ fn connect(window: &Companion) {
     shelf.on_left(|| with_app(|app| app.on_row(Row::leave)));
     shelf.on_turned(|by| with_app(move |app| app.on_row(|row| row.turn(by))));
     shelf.on_step(|by| with_app(move |app| app.on_row(|row| row.step(by as isize))));
-    shelf.on_sized(|width, height, tall| {
+    shelf.on_sized(|width, height, tall, zone| {
         with_app(move |app| {
-            app.row.size(width, height, tall);
+            app.row.size(width, height, tall, zone);
             app.place();
             app.move_on();
         });
