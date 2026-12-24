@@ -7,6 +7,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use sha1::{Digest, Sha1};
 
 use crate::header::{Date, Header, Region, Version};
+use crate::region;
 use crate::text;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,6 +19,8 @@ pub struct Identity {
     /// The label an Atomiswave game keeps from before it was converted. It is
     /// the better one: a conversion's NAOMI title is often only "AWNAOMI".
     pub atomiswave: Option<AtomiswaveLabel>,
+    /// How to make it run as another region, for the games where that is known.
+    pub(crate) region: Option<&'static region::Known>,
 }
 
 /// Fields that hold something unreadable are left out.
@@ -56,7 +59,12 @@ pub fn identify(file: &mut (impl Read + Seek)) -> io::Result<Identity> {
     let size = file.seek(SeekFrom::End(0))?;
     let start = read_at(file, 0, Header::LENGTH)?;
     let old = read_at(file, ATOMISWAVE_AT, ATOMISWAVE_LENGTH)?;
-    Ok(Identity { size, naomi: naomi(&Header::new(&start)), atomiswave: atomiswave(&old) })
+    let naomi = naomi(&Header::new(&start));
+    let region = match naomi.as_ref().and_then(|label| region::known(label.serial, size)) {
+        Some(game) if game.fits(file)? => Some(game),
+        _ => None,
+    };
+    Ok(Identity { size, naomi, atomiswave: atomiswave(&old), region })
 }
 
 /// The SHA-1 of the whole file, for telling apart versions that share a title.

@@ -58,9 +58,9 @@ library.scan_in_background(reader, on_step, on_done)?;
 - `Game::damaged` means every file of that game is damaged. `GamePage::files[0]` is the file to send.
 - `page()` wants the region the cabinet is set to, from the service's `Cabinet`.
 - `GamePage::takes` says which options the file to send can be given: `unlock`, `free_play`, `mute_attract`, and `settings`. Offer no others: the service refuses to send a game with one of the first three that it cannot be given. `crates/rom` tries each on the file itself during the scan, and `options()` never has anything the file cannot be given.
-- `takes.settings` are the game's own settings, from the definition files of the original tools: `name`, `choices` in order, `default` and `current`. A choice goes into `Options::settings` as name and choice, and `set_options` keeps it. One choice can open or close another (an event has no continues), so call `own_settings()` with the changed options, or `page()` again. A saved choice that is not possible counts as the default and never keeps a game from being sent. Writing any of them, or Marvel vs. Capcom 2's unlock, writes all of them at every boot: what the owner changed in the game's own menu is lost.
+- `takes.settings` are the game's own settings, from the definition files of the original tools: `name`, `choices` in order, `default` and `current`. `Region` comes first for the few games that can run as any region (`crates/rom/src/region.rs`): Marvel vs. Capcom 2 starts as USA and Capcom vs. SNK 2 as Japan, whatever the cabinet is. A choice goes into `Options::settings` as name and choice, and `set_options` keeps it. One choice can open or close another (an event has no continues), so call `own_settings()` with the changed options, or `page()` again. A saved choice that is not possible counts as the default and never keeps a game from being sent. Writing any of them, or Marvel vs. Capcom 2's unlock, writes all of them at every boot: what the owner changed in the game's own menu is lost.
 - A play left at `Sending` was cut off, or is still going.
-- Settings in use now: `theme`, `language`, `auto_unlock` (`1` or `0`).
+- Settings in use now: `theme`, `language`, `auto_unlock` and `free_play` (`1` or `0`): what every game does until its owner says otherwise on its page.
 
 ## Files
 

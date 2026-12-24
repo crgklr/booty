@@ -89,6 +89,12 @@ impl Prepare for GameFiles {
                 },
             }
         })?;
+        log::info!(
+            "{:?}: asked for {options:?}, cabinet region {:?}; attached settings: {:?}",
+            game.title,
+            cabinet.region,
+            plan.request.eeprom
+        );
         for (patch, outcome) in image.patches() {
             log::info!("{:?}: {patch}: {outcome:?}", game.title);
         }

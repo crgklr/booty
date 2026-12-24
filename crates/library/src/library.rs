@@ -486,19 +486,25 @@ impl Library {
     /// here and when the game is sent, and comes back into force when it is possible again.
     pub fn own_settings(&self, key: &GameKey, options: &Options, region: Region) -> Vec<OwnSetting> {
         let shelf = self.shelf();
-        let file = shelf.iter().find(|i| i.game.key == *key).map(|i| &i.files[0]).filter(|file| file.takes.settings);
-        let serial = file.and_then(|file| file.serial.as_ref()?.as_bytes().try_into().ok());
+        let file = shelf.iter().find(|i| i.game.key == *key).map(|i| &i.files[0]);
+        let Some(file) = file else { return Vec::new() };
+        let Some(serial) = file.serial.as_ref().and_then(|s| s.as_bytes().try_into().ok()) else { return Vec::new() };
         // Both crates list the regions as the cabinet numbers them.
         let region = booty_rom::header::Region::ALL[region as usize];
-        serial.map(|serial| booty_rom::own_settings(serial, region, &options.settings)).unwrap_or_default()
+        let mut settings = booty_rom::own_settings(serial, file.size, region, &options.settings);
+        if !file.takes.settings {
+            settings.retain(|setting| setting.name == booty_rom::REGION);
+        }
+        settings
     }
 
-    /// The game's options. Until the owner changes it, unlock is on, or whatever the setting `auto_unlock` says.
+    /// The game's options. Until the owner changes them, unlock is on, or whatever the setting `auto_unlock` says, and
+    /// so is free play, or whatever [`FREE_PLAY`] says.
     /// Nothing is on that the file cannot be given: the service would refuse to send it.
     pub fn options(&self, key: &GameKey) -> Result<Options, OwnerError> {
         let takes = self.takes(key);
         let owned = self.owner();
-        let mut options = Options { unlock: owned.unlocks()?, ..Options::default() };
+        let mut options = Options { unlock: owned.unlocks()?, free_play: owned.free_play()?, ..Options::default() };
         for (name, value) in owned.data.options(key)? {
             match name.as_str() {
                 "unlock" => options.unlock = value == ON,
@@ -515,7 +521,8 @@ impl Library {
         options.free_play &= takes.free_play;
         options.mute_attract &= takes.mute_attract;
         if !takes.settings {
-            options.settings.clear();
+            // The region is not one of those written to the cabinet.
+            options.settings.retain(|name, _| name == booty_rom::REGION);
         }
         Ok(options)
     }
@@ -527,7 +534,7 @@ impl Library {
             options.settings.iter().map(|(name, value)| (format!("{SETTING}{name}"), value.clone())).collect();
         let switches = [
             ("unlock", takes.unlock, options.unlock, owned.unlocks()?),
-            ("free_play", takes.free_play, options.free_play, false),
+            ("free_play", takes.free_play, options.free_play, owned.free_play()?),
             ("mute_attract", takes.mute_attract, options.mute_attract, false),
         ];
         for (name, can, value, usual) in switches {
@@ -628,6 +635,8 @@ impl Library {
 
 const SETTING: &str = "setting.";
 const ON: &str = "1";
+/// The setting for free play in every game that is not set otherwise.
+pub const FREE_PLAY: &str = "free_play";
 const OFF: &str = "0";
 
 impl Owned {
@@ -637,6 +646,10 @@ impl Owned {
 
     fn unlocks(&self) -> Result<bool, OwnerError> {
         Ok(self.data.setting("auto_unlock")?.is_none_or(|value| value == ON))
+    }
+
+    fn free_play(&self) -> Result<bool, OwnerError> {
+        Ok(self.data.setting(FREE_PLAY)?.is_none_or(|value| value == ON))
     }
 
     /// Saved first, then shown: what is on screen is never ahead of what is kept.

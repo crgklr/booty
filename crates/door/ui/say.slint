@@ -130,6 +130,7 @@ export global Say {
     pure public function step(n: int, of: int) -> string { @tr("{} of {}", n, of) }
     // A game's own settings, in plain words where the game's are not. Any other name stands as it is.
     pure public function own-setting(name: string) -> string {
+        if (name == "Region") { return @tr("Region"); }
         if (name == "Difficulty") { return @tr("Difficulty"); }
         if (name == "Damage Level") { return @tr("Damage"); }
         if (name == "Timer Speed") { return @tr("Timer speed"); }

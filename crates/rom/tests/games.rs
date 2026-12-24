@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use booty_rom::header::Region;
 use booty_rom::settings::naomi::SettingsManager;
-use booty_rom::{Choice, EepromPlan, Half, Request, identify, prepare};
+use booty_rom::{Choice, EepromPlan, Extras, Half, Outcome, Request, identify, plan, prepare, takes};
 
 fn games() -> Option<Vec<PathBuf>> {
     let Some(folder) = std::env::var_os("BOOTY_TEST_ROMS") else {
@@ -64,4 +64,70 @@ fn marvel_vs_capcom_2_is_unlocked_and_free() {
         assert_eq!(value(&settings.game, "Character Unlock Level"), 4);
     }
     assert!(found || std::env::var_os("BOOTY_TEST_ROMS").is_none());
+}
+
+#[test]
+fn the_real_files_take_their_region_and_unlock() {
+    for path in games().into_iter().flatten() {
+        let mut file = File::open(&path).unwrap();
+        let identity = identify(&mut file).unwrap();
+        let expected = match &identity.naomi.as_ref().unwrap().serial {
+            b"BBG0" => "runs as USA",
+            b"BDV0" => "runs as Japan",
+            _ => continue,
+        };
+        let can = takes(&mut file).unwrap();
+        assert!(can.unlock && can.free_play && can.mute, "{}", path.display());
+        let plan = plan(&identity, &Extras { unlock: true, ..Extras::default() }).unwrap();
+        let image = prepare(file, &plan.request).unwrap();
+        let patches = image.patches();
+        assert!(patches.contains(&(expected.to_owned(), Outcome::Applied)), "{patches:?}");
+        eprintln!("{}: {patches:?}", path.display());
+    }
+}
+
+/// What goes to the cabinet when nobody has changed an option, compared with the file byte by byte.
+#[test]
+fn what_is_sent_differs_from_the_file() {
+    for path in games().into_iter().flatten() {
+        let mut file = File::open(&path).unwrap();
+        let identity = identify(&mut file).unwrap();
+        let can = takes(&mut file).unwrap();
+        let wanted = Extras { unlock: can.unlock, free_play: can.free_play, ..Extras::default() };
+        let plan = plan(&identity, &wanted).unwrap();
+        let mut image = prepare(File::open(&path).unwrap(), &plan.request).unwrap();
+        let mut original = File::open(&path).unwrap();
+        original.rewind().unwrap();
+        image.rewind().unwrap();
+        let (mut a, mut b, mut at, mut changed) = (vec![0; 1 << 20], vec![0; 1 << 20], 0, Vec::new());
+        loop {
+            let got = original.read(&mut a).unwrap();
+            if got == 0 {
+                break;
+            }
+            image.read_exact(&mut b[..got]).unwrap();
+            if a[..got] != b[..got] {
+                changed.extend((0..got).filter(|&n| a[n] != b[n]).map(|n| (at + n, a[n], b[n])));
+            }
+            at += got;
+        }
+        let mut more = Vec::new();
+        image.read_to_end(&mut more).unwrap();
+        let generic = Request { force_free_play: true, ..Request::default() };
+        let generic = prepare(File::open(&path).unwrap(), &generic).is_ok();
+        eprintln!(
+            "{}: unlock {} free play {}; {:?}; {} bytes changed, {} added; code can be told free play: {generic}",
+            path.file_name().unwrap().display(),
+            can.unlock,
+            can.free_play,
+            image.patches(),
+            changed.len(),
+            more.len()
+        );
+        let shown: Vec<String> = changed.iter().take(40).map(|(n, a, b)| format!("{n:X}:{a:02X}>{b:02X}")).collect();
+        eprintln!("    {}", shown.join(" "));
+        // Free play is in the code itself, so nothing the board has saved can undo it.
+        let is_told = changed.windows(2).any(|w| w[0].0 + 1 == w[1].0 && (w[0].2, w[1].2) == (0x1A, 0xE0));
+        assert_eq!(can.free_play, is_told, "{}", path.display());
+    }
 }

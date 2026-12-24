@@ -38,7 +38,8 @@ pub struct Stock {
 const SPLASH: usize = 24;
 
 /// The settings the door keeps with the owner's data.
-pub const SETTINGS: [&str; 6] = ["brightness", "idle_after", "dim_after", "off_after", "monitor", "set_up"];
+pub const SETTINGS: [&str; 7] =
+    ["brightness", "idle_after", "dim_after", "off_after", "monitor", "set_up", booty_library::FREE_PLAY];
 
 impl Stock {
     fn read(library: &Library, region: Region) -> Result<Self, OwnerError> {
@@ -225,13 +226,23 @@ impl Store {
     pub fn set_region(&self, region: Region) {
         let old = std::mem::replace(&mut *self.region.lock().unwrap_or_else(PoisonError::into_inner), region);
         if old != region {
-            let (told, tell) = (self.told.clone(), self.tell.clone());
-            self.job(move |library| {
-                if told.load(Ordering::Relaxed) {
-                    tell(library);
-                }
-            });
+            self.read_again();
         }
+    }
+
+    fn read_again(&self) {
+        let (told, tell) = (self.told.clone(), self.tell.clone());
+        self.job(move |library| {
+            if told.load(Ordering::Relaxed) {
+                tell(library);
+            }
+        });
+    }
+
+    /// As [`Store::change`], for a change that games on the shelf show.
+    pub fn change_games(&self, change: impl FnOnce(&Library) -> Result<(), OwnerError> + Send + 'static) {
+        self.change(change);
+        self.read_again();
     }
 
     /// Makes one change to the owner's data. The screens have already shown it, so only a failure is news.

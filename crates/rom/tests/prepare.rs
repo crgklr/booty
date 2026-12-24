@@ -214,7 +214,7 @@ fn a_wish_that_cannot_be_met_is_named() {
     assert_eq!(unmet(b"ABC0", Extras { mute: true, ..Extras::default() }), Some(Wish::Mute));
     // Crazy Taxi's protection cannot be taken out of this file, so nothing can be attached.
     assert_eq!(unmet(b"BAC0", Extras { free_play: true, ..Extras::default() }), Some(Wish::FreePlay));
-    let OwnSetting { name, default, .. } = own_settings(*b"BAC0", Region::Japan, &chosen(&[])).remove(0);
+    let OwnSetting { name, default, .. } = own_settings(*b"BAC0", 0x2000, Region::Japan, &chosen(&[])).remove(0);
     let one = Extras { settings: chosen(&[(&name, &default)]), ..Extras::default() };
     assert_eq!(unmet(b"BAC0", one), Some(Wish::Setting(name)));
 }
@@ -262,7 +262,7 @@ fn a_choice_that_is_not_possible_counts_as_the_default() {
 fn every_choice_offered_is_accepted_and_changes_the_image() {
     for region in Region::ALL {
         let plain = made(b"BBG0", region, &[]).0;
-        for setting in own_settings(*b"BBG0", region, &chosen(&[])) {
+        for setting in own_settings(*b"BBG0", 0x2000, region, &chosen(&[])) {
             assert_eq!(setting.current, setting.default);
             for choice in &setting.choices {
                 let (image, ignored) = made(b"BBG0", region, &[(&setting.name, choice)]);
@@ -271,4 +271,73 @@ fn every_choice_offered_is_accepted_and_changes_the_image() {
             }
         }
     }
+}
+
+const MVC2: (u64, [u64; 2]) = (143_242_752, [0x1D8390, 0x3CC020]);
+const CVS2: (u64, [u64; 2]) = (159_383_552, [0x116450, 0x20BAD0]);
+
+/// As large as the real one, and empty but for the function that tells the region.
+fn regional(serial: &[u8; 4], (size, at): (u64, [u64; 2])) -> Cursor<Vec<u8>> {
+    let mut file = game(serial, size as usize);
+    for at in at {
+        file.get_mut()[at as usize..][..10].copy_from_slice(&[0x11, 0xD0, 0x0B, 0, 9, 0, 9, 0, 9, 0]);
+    }
+    file
+}
+
+/// What the function in both places says, or `None` if it was left alone.
+fn runs_as(file: &Cursor<Vec<u8>>, (_, at): (u64, [u64; 2]), extras: Extras) -> [Option<u8>; 2] {
+    let mut file = file.clone();
+    let request = wanted(&mut file, extras).unwrap();
+    let mut out = Vec::new();
+    prepare(file, &request).unwrap().read_to_end(&mut out).unwrap();
+    at.map(|at| match out[at as usize..][..10] {
+        [0x11, 0xD0, region, 0xE1, 0x12, 0x20, 0x0B, 0, 9, 0] => Some(region),
+        _ => None,
+    })
+}
+
+#[test]
+fn two_games_run_as_a_region_of_their_own() {
+    let as_usa = Extras { region: Region::Usa, ..Extras::default() };
+    let (mvc2, cvs2) = (regional(b"BBG0", MVC2), regional(b"BDV0", CVS2));
+    for cabinet in [Extras::default(), as_usa] {
+        assert_eq!(runs_as(&mvc2, MVC2, cabinet.clone()), [Some(1); 2]);
+        assert_eq!(runs_as(&cvs2, CVS2, cabinet.clone()), [Some(0); 2]);
+        let korea = Extras { settings: chosen(&[("Region", "Korea")]), ..cabinet };
+        assert_eq!(runs_as(&mvc2, MVC2, korea.clone()), [Some(3); 2]);
+        assert_eq!(runs_as(&cvs2, CVS2, korea), [Some(3); 2]);
+    }
+    // Another version keeps the function elsewhere: it is sent as it is.
+    let mut other = mvc2;
+    other.get_mut()[MVC2.1[1] as usize] = 0;
+    assert_eq!(runs_as(&other, MVC2, Extras::default()), [None; 2]);
+}
+
+#[test]
+fn settings_name_the_region_the_game_runs_in() {
+    let region = |settings| {
+        let extras = Extras { free_play: true, settings, ..Extras::default() };
+        let request = wanted(&mut regional(b"BBG0", MVC2), extras).unwrap();
+        let Some(EepromPlan::Choices { region, choices }) = request.eeprom else { panic!("no settings") };
+        (region, choices[0].clone())
+    };
+    assert_eq!(region(chosen(&[])), (Region::Usa, Choice::new(Half::Game, "Region", "USA")));
+    let japan = chosen(&[("Region", "Japan"), ("VM-Kit Type", "SEGA")]);
+    assert_eq!(region(japan), (Region::Japan, Choice::new(Half::Game, "Region", "Japan")));
+}
+
+#[test]
+fn the_region_is_offered_where_it_can_be_chosen() {
+    let offered = |serial, size, settings: &[_]| own_settings(serial, size, Region::Japan, &chosen(settings));
+    let mvc2 = offered(*b"BBG0", MVC2.0, &[]);
+    assert_eq!((mvc2[0].name.as_str(), mvc2[0].default.as_str(), mvc2[0].current.as_str()), ("Region", "USA", "USA"));
+    assert_eq!(mvc2[0].choices.len(), 5);
+    assert!(!mvc2.iter().any(|setting| setting.name == "VM Write"), "only in Japan");
+    let japan = offered(*b"BBG0", MVC2.0, &[("Region", "Japan")]);
+    assert_eq!(japan[0].current, "Japan");
+    assert!(japan.iter().any(|setting| setting.name == "VM Write"));
+    let cvs2 = offered(*b"BDV0", CVS2.0, &[]);
+    assert_eq!((cvs2.len(), cvs2[0].default.as_str()), (1, "Japan"), "its other settings are not known");
+    assert!(offered(*b"BDV0", 0x2000, &[]).is_empty());
 }

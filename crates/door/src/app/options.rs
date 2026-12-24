@@ -11,7 +11,8 @@ const SIDE_BY_SIDE: usize = 3;
 
 /// The game's own settings come in this order, those not named here before the last two. "Event" closes "Continue",
 /// so that one is last of all: nothing else moves when it goes.
-const FIRST: [&str; 9] = [
+const FIRST: [&str; 10] = [
+    "Region",
     "Damage Level",
     "Timer Speed",
     "Game Speed",

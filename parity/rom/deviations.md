@@ -99,6 +99,11 @@ a suitable spot for the patch!". Its two callers catch both and nobody sees them
 `plan`, `takes` and `own_settings` are Booty's too. `plan` leaves out a saved choice that the game does not have or does not
 let be changed as things are, so that it counts as the default; `parity/rom/images` compares such an image with the source's.
 
+`plan` also asks for more than the source does, for three games, so that nothing the board has saved can undo a choice:
+Marvel vs. Capcom 2's unlock and free play and Capcom vs. SNK Pro's free play are put into the code as well
+(`assets/patches/*_always_*`), and Marvel vs. Capcom 2 and Capcom vs. SNK 2 run as a region of their own
+(`src/region.rs`). `crates/cabinetd/tests/service/real_games.rs` takes those bytes back out and compares the rest.
+
 `identify` and `prepare` are not in the source. `prepare` is compared with the source's own way of sending a game
 (`netboot/hostutils.py`, `_handle_patches`; groups `send` and `real`) and differs from it on purpose in two ways:
 

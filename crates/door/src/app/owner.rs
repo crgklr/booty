@@ -6,7 +6,7 @@ use crate::{
     keys::{Address, Name},
     light,
 };
-use booty_library::{Credit, Gave};
+use booty_library::{Credit, FREE_PLAY, Gave};
 use booty_proto::{Cabinet, Now, PowerOn, Region, Request};
 use std::process::Command;
 
@@ -45,6 +45,7 @@ pub fn connect(door: &Door) {
         with_app(|app| app.set("monitor", if on { "vertical" } else { "horizontal" }.into()));
     });
     view.on_set_key_chip(|on| with_app(|app| app.save_cabinet(|c| c.key_chip = on)));
+    view.on_set_free_play(|on| with_app(|app| app.set_free_play(on)));
     view.on_set_region(|n| {
         with_app(|app| {
             if let Some(&region) = REGIONS.get(n as usize) {
@@ -141,6 +142,15 @@ impl App {
         self.show_settings();
     }
 
+    fn set_free_play(&mut self, on: bool) {
+        let value = if on { "1" } else { "0" };
+        self.stock.set(FREE_PLAY, value.into());
+        if let Some(store) = &self.store {
+            store.change_games(move |library| library.set_setting(FREE_PLAY, value));
+        }
+        self.show_settings();
+    }
+
     pub(super) fn brightness(&self) -> u8 {
         self.stock.setting("brightness").and_then(|v| v.parse().ok()).unwrap_or(light::LEVELS)
     }
@@ -208,6 +218,7 @@ impl App {
         view.set_address(cabinet.as_ref().map(|c| c.address.as_str()).unwrap_or_default().into());
         view.set_system(cabinet.as_ref().map(|c| system_name(c.system)).unwrap_or_default().into());
         view.set_key_chip(cabinet.as_ref().is_some_and(|c| c.key_chip));
+        view.set_free_play(self.stock.setting(FREE_PLAY) != Some("0"));
         let region = cabinet.as_ref().map(|c| c.region).unwrap_or_default();
         view.set_systems(system_names());
         view.set_system_place(cabinet.as_ref().map_or(-1, |c| system_place(c.system)));

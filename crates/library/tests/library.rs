@@ -408,11 +408,11 @@ fn options_start_unlocked_and_are_kept() {
     const PRO: GameKey = GameKey::Catalog(3);
     let booty = Booty::new(&[("x.bin", TWO), ("a.bin", "ALPHA")]);
     let (library, _) = booty.scanned();
-    assert_eq!(library.options(&PRO).unwrap(), Options { unlock: true, ..Default::default() });
+    assert_eq!(library.options(&PRO).unwrap(), Options { unlock: true, free_play: true, ..Default::default() });
     let mine = Options {
         unlock: false,
-        free_play: true,
-        mute_attract: false,
+        free_play: false,
+        mute_attract: true,
         settings: [("Damage".to_string(), "3".to_string())].into(),
     };
     library.set_options(&PRO, &mine).unwrap();
@@ -429,6 +429,21 @@ fn options_start_unlocked_and_are_kept() {
     library.set_setting("auto_unlock", "0").unwrap();
     assert!(!library.options(&PRO).unwrap().unlock);
     assert_eq!(library.setting("theme").unwrap(), None);
+}
+
+#[test]
+fn free_play_is_on_until_the_owner_turns_it_off() {
+    const PRO: GameKey = GameKey::Catalog(3);
+    let booty = Booty::new(&[("x.bin", TWO), ("a.bin", "ALPHA")]);
+    let (library, _) = booty.scanned();
+    assert!(library.options(&PRO).unwrap().free_play);
+    assert!(!library.options(&ALPHA).unwrap().free_play, "its file cannot be given it");
+    // One game can still want coins.
+    library.set_options(&PRO, &Options { unlock: true, ..Options::default() }).unwrap();
+    assert!(!library.options(&PRO).unwrap().free_play);
+    library.set_options(&PRO, &Options { unlock: true, free_play: true, ..Options::default() }).unwrap();
+    library.set_setting(booty_library::FREE_PLAY, "0").unwrap();
+    assert!(!library.options(&PRO).unwrap().free_play, "that was the usual, not a choice of its own");
 }
 
 #[test]

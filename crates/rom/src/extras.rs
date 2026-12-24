@@ -12,6 +12,7 @@ use crate::error::Error;
 use crate::header::Region;
 use crate::identify::{Identity, identify};
 use crate::prepare::{Choice, EepromPlan, Half, Patch, PrepareError, Request, prepare};
+use crate::region;
 use crate::settings::json::Int;
 use crate::settings::model::Setting;
 use crate::settings::naomi::{SettingsManager, has_definition};
@@ -22,7 +23,8 @@ pub struct Extras {
     pub unlock: bool,
     pub free_play: bool,
     pub mute: bool,
-    /// What the cabinet is set to. Settings start from what the game has for it.
+    /// What the cabinet is set to. Settings start from what the game has for it. Some games run as a region of their
+    /// own instead: the setting called "Region", or else what is usual for the game.
     pub region: Region,
     /// The game's own settings: names and labels of values, as in its definition file.
     pub settings: BTreeMap<String, String>,
@@ -105,13 +107,18 @@ const PATCHES: &[Known] = &[
     patch!("CAPCOM VS SNK 2  JAPAN", Unlock, "Capcom_vs_SNK_2_Millionaire_Fighting_2001_unlocked.binpatch"),
     patch!("CAPCOM VS SNK 2  JAPAN", FreePlay, "CapcomVsSNK2_Millionaire_fighting_freeplay.binpatch"),
     patch!("CAPCOM VS SNK 2  JAPAN", Mute, "CapcomVsSNK2_Millionaire_fighting_no_attract.binpatch"),
+    // Only what the game starts from when the cabinet has nothing saved, so the second one makes sure.
     patch!("CAPCOM VS SNK PRO  JAPAN", FreePlay, "Capcom_vs_SNK_Millenium_Fight_2000_Pro_freeplay.binpatch"),
+    patch!("CAPCOM VS SNK PRO  JAPAN", FreePlay, "Capcom_vs_SNK_Millenium_Fight_2000_Pro_always_freeplay.binpatch"),
     patch!("CAPCOM VS SNK PRO  JAPAN", Mute, "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"),
     patch!("DEAD OR ALIVE 2", FreePlay, "Dead_or_Alive_2_Millennium_freeplay.binpatch"),
     patch!("DEAD OR ALIVE 2", Mute, "Dead_or_Alive_2_no_attract.binpatch"),
     patch!("GUILTY GEAR XX ACCENT CORE", FreePlay, "Guilty_Gear_XX_Accent_Core_freeplay.binpatch"),
     patch!("GUILTY GEAR XX ACCENT CORE", Mute, "Guilty_Gear_XX_Accent_Core_no_attract.binpatch"),
     patch!("MARVEL VS CAPCOM2  JAPAN", Unlock, "MarvelVsCapcom2_unlocked.binpatch"),
+    // The one above is only what the game starts from when the cabinet has nothing saved.
+    patch!("MARVEL VS CAPCOM2  JAPAN", Unlock, "MarvelVsCapcom2_always_unlocked.binpatch"),
+    patch!("MARVEL VS CAPCOM2  JAPAN", FreePlay, "MarvelVsCapcom2_always_freeplay.binpatch"),
     patch!("MARVEL VS CAPCOM2  JAPAN", Mute, "MarvelVsCapcom2_no_attract.binpatch"),
     patch!("MELTY BLOOD ACT CADENZA VER B", FreePlay, "Melty_Blood_Act_Cadenza_ver_a_freeplay.binpatch"),
     patch!("MELTY BLOOD ACT CADENZA VER B", Mute, "Melty_Blood_Act_Cadenza_ver_a_no_attract.binpatch"),
@@ -130,18 +137,30 @@ const PATCHES: &[Known] = &[
 /// hold "locked" from before, and settings are written again at every boot.
 const UNLOCK_SETTINGS: [(&[u8; 4], &str, &str); 1] = [(b"BBG0", "Character Unlock Level", "Full Unlock")];
 
-/// What the games that have one call the setting for the cabinet's region.
-const REGION: &str = "Region";
+/// What the games that have one call the setting for the region they run in, and what the owner's choice is called.
+pub const REGION: &str = "Region";
 
 /// Works out what to ask of [`crate::prepare`]. An unlock that is wanted and not known is an error.
 /// So is every other wish that cannot be met, but that only shows when preparing.
 pub fn plan(file: &Identity, wanted: &Extras) -> Result<Plan, NoUnlock> {
     let serial = file.naomi.as_ref().map(|label| label.serial);
     let mut request = Request::default();
-    let known = serial.and_then(|serial| settle(serial, wanted.region, &wanted.settings));
-    let own = known.as_ref().and_then(|(all, _)| own_region(all, wanted.region));
+    let mut wishes = wanted.settings.clone();
+    let mut ignored = Vec::new();
+    let mut region = wanted.region;
+    let asked = wishes.remove(REGION);
+    if let Some(game) = file.region {
+        region = game.region(asked.as_ref());
+        request.patches.push(game.patch(region));
+    }
+    // The settings must name the region the game runs in, or it throws them away.
+    if asked.is_some_and(|asked| file.region.is_none() || asked != region::name(region)) {
+        ignored.push(REGION.to_owned());
+    }
+    let known = serial.and_then(|serial| settle(serial, region, &wishes));
+    let own = known.as_ref().and_then(|(all, _)| own_region(all, region));
     let chosen = known.map(|(_, chosen)| chosen).unwrap_or_default();
-    let ignored = wanted.settings.keys().filter(|name| !chosen.contains_key(*name)).cloned().collect();
+    ignored.extend(wishes.keys().filter(|name| !chosen.contains_key(*name)).cloned());
     let mut choices: Vec<Choice> = chosen.iter().map(|(name, value)| Choice::new(Half::Game, name, value)).collect();
     let mut settings: Vec<_> = chosen.keys().map(|name| (name.clone(), Wish::Setting(name.clone()))).collect();
     let mut names = Vec::new();
@@ -164,15 +183,15 @@ pub fn plan(file: &Identity, wanted: &Extras) -> Result<Plan, NoUnlock> {
         }
     }
     if wanted.free_play {
+        let found = patches(file, Kind::FreePlay);
         if serial.is_some_and(has_definition) {
             let choice = Choice::free_play();
             settings.push((choice.setting.clone(), Wish::FreePlay));
             choices.push(choice);
         } else {
-            let found = patches(file, Kind::FreePlay);
             request.force_free_play = found.is_empty();
-            add(&mut request, found, Wish::FreePlay);
         }
+        add(&mut request, found, Wish::FreePlay);
     }
     if wanted.mute {
         let found = patches(file, Kind::Mute);
@@ -182,7 +201,7 @@ pub fn plan(file: &Identity, wanted: &Extras) -> Result<Plan, NoUnlock> {
     if !choices.is_empty() {
         // The owner's own choice comes later and wins.
         choices.splice(0..0, own);
-        request.eeprom = Some(EepromPlan::Choices { region: wanted.region, choices });
+        request.eeprom = Some(EepromPlan::Choices { region, choices });
     }
     Ok(Plan { request, ignored, patches: names, settings })
 }
@@ -196,16 +215,31 @@ pub struct OwnSetting {
     pub current: String,
 }
 
-/// The settings to offer for a game with this serial, after the choices made so far: one choice can open or close
-/// another. The region and the unlock are not among them. Empty when Booty does not know the game's settings.
-pub fn own_settings(serial: [u8; 4], region: Region, chosen: &BTreeMap<String, String>) -> Vec<OwnSetting> {
-    let Some((all, _)) = settle(serial, region, chosen) else { return Vec::new() };
+/// The settings to offer for a game with this serial and size, after the choices made so far: one choice can open or
+/// close another. The unlock is not among them. [`REGION`] is, first of all, for the games that can run as any.
+/// `region` is the cabinet's.
+pub fn own_settings(serial: [u8; 4], size: u64, region: Region, chosen: &BTreeMap<String, String>) -> Vec<OwnSetting> {
+    let mut chosen = chosen.clone();
+    let asked = chosen.remove(REGION);
+    let game = region::known(serial, size);
+    let region = game.map_or(region, |game| game.region(asked.as_ref()));
+    let first = game.map(|game| OwnSetting {
+        name: REGION.to_owned(),
+        choices: region::NAMES.map(|(_, name)| name.to_owned()).into(),
+        default: region::name(game.usual()).to_owned(),
+        current: region::name(region).to_owned(),
+    });
+    let known = settle(serial, region, &chosen).map(|(all, _)| offered(serial, &all));
+    first.into_iter().chain(known.unwrap_or_default()).collect()
+}
+
+fn offered(serial: [u8; 4], all: &[Setting]) -> Vec<OwnSetting> {
     let is_ours =
         |name: &str| name == REGION || UNLOCK_SETTINGS.iter().any(|(game, own, _)| **game == serial && *own == name);
-    let open = all.iter().filter(|setting| !is_ours(&setting.name) && matches!(setting.is_read_only(&all), Ok(false)));
+    let open = all.iter().filter(|setting| !is_ours(&setting.name) && matches!(setting.is_read_only(all), Ok(false)));
     open.filter_map(|setting| {
         let label = |value: Option<Int>| setting.values.get(value?.value).map(str::to_owned);
-        let default = label(setting.default_value(&all).ok()?)?;
+        let default = label(setting.default_value(all).ok()?)?;
         Some(OwnSetting {
             name: setting.name.clone(),
             choices: setting.values.iter().map(|(_, label)| label.to_owned()).collect(),
@@ -258,13 +292,7 @@ fn choose(all: &mut [Setting], name: &str, label: &str) -> bool {
 /// Some games keep the cabinet's region among their own settings. When a game makes them itself it writes the region
 /// it runs in, and so must whoever writes them for it.
 fn own_region(settings: &[Setting], region: Region) -> Option<Choice> {
-    let label = match region {
-        Region::Japan => "Japan",
-        Region::Usa => "USA",
-        Region::Export => "Export",
-        Region::Korea => "Korea",
-        Region::Australia => "Australia",
-    };
+    let label = region::name(region);
     let own = settings.iter().find(|setting| setting.name == REGION)?;
     own.values.iter().any(|(_, value)| value == label).then(|| Choice::new(Half::Game, REGION, label))
 }

@@ -21,7 +21,7 @@ pub use booty_rom::OwnSetting;
 pub use catalog::CatalogError;
 pub use folder::{ScanError, ScanReport, ScanStep, title_of};
 pub use letters::{LetterGroup, letter_groups};
-pub use library::{Library, Places, Recognized};
+pub use library::{FREE_PLAY, Library, Places, Recognized};
 pub use matching::MatchedBy;
 pub use model::{
     Clip, Color, Colors, Credit, Crop, Filter, Game, GameFile, GameKey, GamePage, Gave, Highlight, Image, Need, Needs,
