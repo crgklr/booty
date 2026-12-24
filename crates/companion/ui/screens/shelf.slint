@@ -1,8 +1,9 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Down, Fitted, Side } from "@booty/words.slint";
 import { Touch } from "@booty/block.slint";
-import { Key, Keyboard } from "../parts/key.slint";
+import { Key, Keyboard, Cue } from "../parts/key.slint";
 import { DropZone, ZoneLook } from "../parts/drop.slint";
+import { SdCard } from "../parts/sd.slint";
 import { Lead, Room } from "../parts/lead.slint";
 
 export struct SpineFace {
@@ -441,7 +442,7 @@ export component Shelf inherits Rectangle {
         width: root.key;
         height: root.band;
         text: @tr("Stop");
-        back: true;
+        cue: Cue.back;
         enabled: !ShelfView.stopping;
         fill: Theme.char(0.12);
         text-color: self.enabled ? Theme.white : Theme.char(0.5);
@@ -468,7 +469,10 @@ export component Shelf inherits Rectangle {
         text-color: Theme.ink;
         go => { ShelfView.update(); }
     }
-    if root.free-hands: Key {
+    if root.free-hands: eject := Key {
+        // Pointed at, it shows what it does: the SD card comes up out of the edge, and the word makes room.
+        property <float> out: self.here ? 1 : 0;
+        animate out { duration: 260ms; easing: ease-out-back; }
         x: root.width - root.key;
         y: root.full;
         width: root.key;
@@ -479,6 +483,14 @@ export component Shelf inherits Rectangle {
         fill: Theme.yellow;
         text-color: Theme.ink;
         enabled: !ShelfView.stopping;
+        cue: Cue.eject;
+        raise: self.out * self.height * 0.17;
         go => { ShelfView.eject(); }
+        SdCard {
+            x: (parent.width - self.width) / 2;
+            y: parent.height * (1.02 - 0.40 * eject.out);
+            width: parent.height * 0.5;
+            visible: eject.out > 0;
+        }
     }
 }

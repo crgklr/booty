@@ -1,4 +1,4 @@
-//! The menu sounds. Craig chose five of them, and `tools/make_sounds.py` makes drop and trouble.
+//! The menu sounds. Craig chose five of them, and `tools/make_sounds.py` makes the others.
 //!
 //! A thread of its own holds the way to the speakers, because opening one takes a moment. It is let go of when nothing
 //! has been heard for a while, so that an app nobody touches costs nothing, and the next sound finds the speakers that
@@ -25,6 +25,9 @@ pub enum Sound {
     Move,
     Choose,
     Back,
+    /// A key that is about the app itself.
+    Set,
+    Eject,
     /// Files were let go over the window.
     Drop,
     /// A copied game is in its place.
@@ -33,8 +36,17 @@ pub enum Sound {
     Trouble,
 }
 
-const ALL: [Sound; 7] =
-    [Sound::Move, Sound::Choose, Sound::Back, Sound::Drop, Sound::Land, Sound::Ready, Sound::Trouble];
+const ALL: [Sound; 9] = [
+    Sound::Move,
+    Sound::Choose,
+    Sound::Back,
+    Sound::Set,
+    Sound::Eject,
+    Sound::Drop,
+    Sound::Land,
+    Sound::Ready,
+    Sound::Trouble,
+];
 /// Of the files.
 const RATE: f32 = 44100.0;
 const QUIET: Duration = Duration::from_secs(20);
@@ -50,6 +62,8 @@ fn file(sound: Sound) -> &'static [u8] {
         Sound::Move => include_bytes!("../sounds/move.wav"),
         Sound::Choose => include_bytes!("../sounds/choose.wav"),
         Sound::Back => include_bytes!("../sounds/back.wav"),
+        Sound::Set => include_bytes!("../sounds/set.wav"),
+        Sound::Eject => include_bytes!("../sounds/eject.wav"),
         Sound::Drop => include_bytes!("../sounds/drop.wav"),
         Sound::Land => include_bytes!("../sounds/land.wav"),
         Sound::Ready => include_bytes!("../sounds/ready.wav"),

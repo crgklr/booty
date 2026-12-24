@@ -1,6 +1,6 @@
 import { Theme } from "@booty/theme.slint";
 import { Poster, Paragraph } from "@booty/words.slint";
-import { Key } from "../parts/key.slint";
+import { Key, Cue } from "../parts/key.slint";
 import { SdCard } from "../parts/sd.slint";
 import { Room } from "../parts/lead.slint";
 
@@ -80,7 +80,7 @@ export component Ask inherits Rectangle {
             : AskView.why;
     }
     keep := Key {
-        back: root.question != Question.bad-card;
+        cue: root.question == Question.bad-card ? Cue.choose : Cue.back;
         x: 0px;
         y: root.height - root.band;
         // Nothing to decide: one key is enough.

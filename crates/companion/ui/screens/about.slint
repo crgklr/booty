@@ -1,6 +1,6 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Fitted, Side } from "@booty/words.slint";
-import { Key } from "../parts/key.slint";
+import { Key, Cue } from "../parts/key.slint";
 import { Lead, Room } from "../parts/lead.slint";
 
 export global AboutView {
@@ -65,6 +65,7 @@ export component About inherits Rectangle {
         height: root.band;
         text: AboutView.sounds ? @tr("Turn sounds off") : @tr("Turn sounds on");
         size: root.letters;
+        cue: Cue.set;
         fill: Theme.char(0.18);
         go => { AboutView.switch-sounds(); }
     }
@@ -75,6 +76,7 @@ export component About inherits Rectangle {
         height: root.band;
         text: @tr("Sign out of ScreenScraper");
         size: root.letters;
+        cue: Cue.set;
         fill: Theme.char(0.24);
         go => { AboutView.sign-out(); }
     }
@@ -85,6 +87,7 @@ export component About inherits Rectangle {
         height: root.band;
         text: @tr("Start this SD card over");
         size: root.letters;
+        cue: Cue.set;
         fill: Theme.char(0.30);
         go => { AboutView.start-over(); }
     }
@@ -94,7 +97,7 @@ export component About inherits Rectangle {
         width: root.width - self.x;
         height: root.band;
         text: @tr("Back");
-        back: true;
+        cue: Cue.back;
         size: 40px;
         fill: Theme.pink;
         go => { AboutView.close(); }

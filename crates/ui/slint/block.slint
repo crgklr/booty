@@ -90,11 +90,12 @@ export component BigButton inherits Block {
     in property <Face> face: Face.poster;
     in property <length> most: 92px;
     in property <length> gap: 24px;
+    in property <length> raise;
     property <length> size: min(root.most / Theme.cap, (root.width - 2 * Theme.margin) / max(0.1, Ink.width(root.text, root.face)));
     property <length> tall: root.size * Theme.cap + (root.more == "" ? 0px : root.gap + Theme.body-size * Theme.cap);
     Words {
         x: root.more == "" ? root.width / 2 : Theme.margin;
-        y: (root.height - root.tall) / 2;
+        y: (root.height - root.tall) / 2 - root.raise;
         text: root.text;
         face: root.face;
         size: root.size;

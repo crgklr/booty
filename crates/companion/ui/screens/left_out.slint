@@ -1,6 +1,6 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words } from "@booty/words.slint";
-import { Key } from "../parts/key.slint";
+import { Key, Cue } from "../parts/key.slint";
 import { Lead, Room } from "../parts/lead.slint";
 
 export struct LeftFile { name: string, why: string }
@@ -61,7 +61,7 @@ export component LeftOut inherits Rectangle {
         face: Face.wide;
         most: root.band * 0.44;
         text: @tr("OK");
-        back: true;
+        cue: Cue.back;
         fill: Theme.ink;
         go => { LeftOutView.close(); }
     }

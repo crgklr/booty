@@ -1,13 +1,14 @@
-"""Makes two of the companion app's menu sounds in crates/companion/sounds: drop and trouble.
+"""Makes four of the companion app's menu sounds in crates/companion/sounds: set, eject, drop and trouble.
 
-Craig chose the others there. So that all of them sound like one machine, these two are made out of three of
+Craig chose the others there. So that all of them sound like one machine, these four are made out of four of
 those: the same tones, bent, turned around, and laid over each other, at the same 22 kHz and 8 bits.
 
   ready  swoops up from very low and stays on two notes, 886 and 1060 Hz
   land   is a fan of sweeps that spreads from one low hit
-  choose has a zap in it, from 0.62 s on
+  move   is a short rough tick
+  choose starts with a bell at 6800 Hz, and has a zap in it, from 0.62 s on
 
-Run again when one of those three changes:  python3 make_sounds.py [file with all seven, to listen to]
+Run again when one of those four changes:  python3 make_sounds.py [file with all of them, to listen to]
 Needs numpy.
 """
 import sys
@@ -84,9 +85,18 @@ def write(path, sound):
 
 
 def main():
-    choose, land, ready = (load(name) for name in ("choose", "land", "ready"))
+    move, choose, land, ready = (load(name) for name in ("move", "choose", "land", "ready"))
     # The way in, turned around: from the two notes down into the deep.
     out = part(ready, 0.0, 0.26)[::-1]
+    # A switch: the bell of `choose`, two octaves down and short, on the tick of `move`.
+    bell = part(choose, 0.0, 0.055)
+    save("set", mix((0, 0.8, fade(part(move, 0.0, 0.12), 22)), (0, 1.0, fade(bend(bell, 0.25), 16)),
+                    (0.07, 0.7, fade(bend(bell, 0.375), 20))), 0.36)
+    # A latch lets go, and the SD card shoots up and out: the swoop of `ready`, faster and higher all the way.
+    latch = fade(bend(part(land, 0.0, 0.09), 1.6), 30)
+    save("eject", mix(
+        (0, 1.0, latch), (0.045, 0.7, fade(bend(part(move, 0.0, 0.1), 1.5), 30)),
+        (0.05, 1.0, fade(bend(part(ready, 0.02, 0.5), 1.1, 2.6), 6)), (0.16, 0.35, fade(bend(part(choose, 0.0, 0.2), 0.8, 1.2), 14))), 0.42)
     # A fall, and the fan of `land` an octave lower where it hits the ground.
     save("drop", mix(
         (0, 0.6, bend(out, 1.9, 1.3)), (0.13, 1.0, fade(bend(part(land, 0, 0.42), 0.62, 0.5), 3)),
@@ -97,7 +107,7 @@ def main():
         (0, 1.0, fade(bend(notes[:int(0.08 * RATE)], 0.53, 0.5), 5)), (0, 0.35, zap),
         (0.19, 1.0, fade(bend(notes[:int(0.2 * RATE)], 0.45, 0.33), 4)), (0.19, 0.35, zap)), 0.42)
     if len(sys.argv) > 1:
-        order = ["move", "move", "move", "choose", "back", "drop", "land", "ready", "trouble"]
+        order = ["move", "move", "move", "choose", "back", "set", "eject", "drop", "land", "ready", "trouble"]
         at, parts = 0.0, []
         for name in order:
             with wave.open(str(FOLDER / f"{name}.wav")) as file:

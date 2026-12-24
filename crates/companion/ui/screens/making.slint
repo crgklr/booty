@@ -1,6 +1,6 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Paragraph } from "@booty/words.slint";
-import { Key } from "../parts/key.slint";
+import { Key, Cue } from "../parts/key.slint";
 import { Room } from "../parts/lead.slint";
 
 export enum Doing { getting, checking-file, asking, writing, checking, opening, updating }
@@ -168,7 +168,7 @@ export component Making inherits Rectangle {
         width: round(root.width / 6 / 1px) * 1px;
         height: root.band;
         text: @tr("Stop");
-        back: true;
+        cue: Cue.back;
         enabled: !MakingView.stopping;
         fill: Theme.char(0.12);
         text-color: self.enabled ? Theme.white : Theme.char(0.5);

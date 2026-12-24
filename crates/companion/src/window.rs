@@ -814,15 +814,22 @@ fn connect(window: &Companion) {
         with_app(|app| {
             app.sounds.switch();
             // Turned on, it says so itself.
-            app.sounds.play(Sound::Choose);
+            app.sounds.play(Sound::Set);
             app.show();
         })
     });
 
     let hear = window.global::<Hear>();
     hear.on_moved(|| with_app(|app| app.sounds.play(Sound::Move)));
-    hear.on_chosen(|| with_app(|app| app.sounds.play(Sound::Choose)));
-    hear.on_went_back(|| with_app(|app| app.sounds.play(Sound::Back)));
+    hear.on_pressed(|cue| {
+        let sound = match cue {
+            Cue::Choose => Sound::Choose,
+            Cue::Back => Sound::Back,
+            Cue::Set => Sound::Set,
+            Cue::Eject => Sound::Eject,
+        };
+        with_app(move |app| app.sounds.play(sound));
+    });
 
     let frame = window.global::<Frame>();
     frame.on_close(|| act(Flow::close));

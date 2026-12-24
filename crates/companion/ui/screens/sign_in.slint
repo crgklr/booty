@@ -1,6 +1,6 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Fitted, Paragraph } from "@booty/words.slint";
-import { Key } from "../parts/key.slint";
+import { Key, Cue } from "../parts/key.slint";
 import { Room } from "../parts/lead.slint";
 
 export global SignInView {
@@ -115,7 +115,7 @@ export component SignIn inherits Rectangle {
         width: root.wide * 0.236;
         height: root.band;
         text: @tr("Not now");
-        back: true;
+        cue: Cue.back;
         size: 30px;
         fill: Theme.char(0.12);
         go => { password.text = ""; SignInView.close(); }

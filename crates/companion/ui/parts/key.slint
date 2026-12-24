@@ -6,12 +6,14 @@ export global Keyboard {
     in-out property <bool> used;
 }
 
+// How a key sounds: a choice, a step back or a stop, something about the app itself, the SD card coming out.
+export enum Cue { choose, back, set, eject }
+
 // What the person does, for the ear.
 export global Hear {
     // The cursor is on something else now.
     callback moved;
-    callback chosen;
-    callback went-back;
+    callback pressed(Cue);
 }
 
 // A block to click, or to reach with Tab and press with Enter or Space.
@@ -25,11 +27,12 @@ export component Key inherits Rectangle {
     in property <Face> face: Face.poster;
     in property <length> most: 84px;
     in property <bool> enabled: true;
-    // It leads back, or stops something.
-    in property <bool> back;
+    in property <Cue> cue: Cue.choose;
+    // Big lettering goes up by this much, to make room for what is in the key.
+    in property <length> raise;
     callback go;
     function act() {
-        if (root.back) { Hear.went-back(); } else { Hear.chosen(); }
+        Hear.pressed(root.cue);
         root.go();
     }
 
@@ -37,6 +40,8 @@ export component Key inherits Rectangle {
 
     // Under the mouse a block moves one step from its color.
     property <bool> pointed;
+    // The mouse or the keyboard is on it.
+    out property <bool> here: root.enabled && (root.pointed || (scope.has-focus && Keyboard.used));
     property <color> now-fill: root.pointed ? Theme.tone(root.fill, root.text-color, 0.12) : root.fill;
     animate now-fill { duration: 80ms; }
 
@@ -92,6 +97,7 @@ export component Key inherits Rectangle {
         text: root.text;
         face: root.face;
         most: root.most;
+        raise: root.raise;
         fill: root.now-fill;
         text-color: root.text-color;
         held: scope.down;
@@ -102,6 +108,7 @@ export component Key inherits Rectangle {
             if (self.pointed && root.enabled) { Hear.moved(); }
         }
     }
+    @children
     // Where the keyboard is.
     Rectangle {
         x: 0px;
