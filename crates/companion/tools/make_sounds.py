@@ -1,11 +1,11 @@
-"""Makes three of the companion app's menu sounds in crates/companion/sounds: set, drop and trouble.
+"""Makes three of the companion app's menu sounds in crates/companion/sounds: about-button-click, files-dropped and problem.
 
-Craig chose the others there. So that all of them sound like one machine, drop and trouble are made out of three
+Craig chose the others there. So that all of them sound like one machine, files-dropped and problem are made out of three
 of those: the same tones, bent, turned around, and laid over each other. All are at the same 22 kHz and 8 bits.
 
-  ready  swoops up from very low and stays on two notes, 886 and 1060 Hz
-  land   is a fan of sweeps that spreads from one low hit
-  choose has a zap in it, from 0.62 s on
+  sd-card-ready  swoops up from very low and stays on two notes, 886 and 1060 Hz
+  game-added     is a fan of sweeps that spreads from one low hit
+  button-click   has a zap in it, from 0.62 s on
 
 Run again when one of those three changes:  python3 make_sounds.py [file with all of them, to listen to]
 Needs numpy.
@@ -49,7 +49,7 @@ def fade(sound, speed):
 
 
 def thump(seconds, start, end, speed, decay):
-    """The same swoop as at the beginning of `ready`, the other way: down into the deep."""
+    """The same swoop as at the beginning of `sd-card-ready`, the other way: down into the deep."""
     t = np.arange(int(seconds * RATE)) / RATE
     return np.sin(2 * np.pi * np.cumsum(end + (start - end) * np.exp(-t * speed)) / RATE) * np.exp(-t * decay)
 
@@ -91,29 +91,29 @@ def write(path, sound):
 
 
 def main():
-    choose, land, ready = (load(name) for name in ("choose", "land", "ready"))
+    choose, land, ready = (load(name) for name in ("button-click", "game-added", "sd-card-ready"))
     # The way in, turned around: from the two notes down into the deep.
     out = part(ready, 0.0, 0.26)[::-1]
     # A switch: two hard metal clicks, the second a fourth higher. Nothing of the others is in it.
     click = lambda note: tone(0.12, note, 1.5, 4.5, 55, 34) + 0.6 * tone(0.12, note * 1.189, 2.76, 3, 70, 42)
-    save("set", mix((0, 0.9, click(330)), (0.062, 1.0, click(440))), 0.36)
-    # A fall, and the fan of `land` an octave lower where it hits the ground.
-    save("drop", mix(
+    save("about-button-click", mix((0, 0.9, click(330)), (0.062, 1.0, click(440))), 0.36)
+    # A fall, and the fan of `game-added` an octave lower where it hits the ground.
+    save("files-dropped", mix(
         (0, 0.6, bend(out, 1.9, 1.3)), (0.13, 1.0, fade(bend(part(land, 0, 0.42), 0.62, 0.5), 3)),
         (0.13, 0.8, thump(0.35, 190, 48, 28, 9))), 0.42)
-    # The two notes of `ready`, low and sinking, twice, with the zap of `choose` as their edge.
+    # The two notes of `sd-card-ready`, low and sinking, twice, with the zap of `button-click` as their edge.
     notes, zap = part(ready, 0.14, 0.46), fade(bend(part(choose, 0.62, 0.8), 0.6), 14)
-    save("trouble", mix(
+    save("problem", mix(
         (0, 1.0, fade(bend(notes[:int(0.08 * RATE)], 0.53, 0.5), 5)), (0, 0.35, zap),
         (0.19, 1.0, fade(bend(notes[:int(0.2 * RATE)], 0.45, 0.33), 4)), (0.19, 0.35, zap)), 0.42)
     if len(sys.argv) > 1:
-        order = ["move", "move", "move", "choose", "back", "set", "eject", "drop", "land", "ready", "trouble"]
+        order = ["move-to-game-or-button", "move-to-game-or-button", "move-to-game-or-button", "button-click", "back-click", "about-button-click", "eject-click", "files-dropped", "game-added", "sd-card-ready", "problem"]
         at, parts = 0.0, []
         for name in order:
             with wave.open(str(FOLDER / f"{name}.wav")) as file:
                 sound = np.frombuffer(file.readframes(file.getnframes()), "<i2") / 32768
             parts.append((at, 1.0, sound))
-            at += 0.16 if name == "move" and len(parts) < 3 else len(sound) / RATE + 0.5
+            at += 0.16 if name == "move-to-game-or-button" and len(parts) < 3 else len(sound) / RATE + 0.5
         write(sys.argv[1], np.clip(mix(*parts), -1, 1))
 
 

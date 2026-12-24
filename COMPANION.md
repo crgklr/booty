@@ -89,6 +89,6 @@ If nothing happens, start it in a terminal and read what it says. It needs `fuse
 
 ## Sounds
 
-`crates/companion/src/sound.rs` plays the files in `crates/companion/sounds` (one channel, 16 bits, 44100 Hz). Craig chose `move`,
-`choose`, `back`, `browse`, `peek`, `eject`, `land` and `ready`; `tools/make_sounds.py` makes `set`, `drop` and `trouble`. A computer without speakers has no sounds
-and no trouble. About has the switch.
+`crates/companion/src/sound.rs` plays the files in `crates/companion/sounds`: one channel, 16 bits, 44100 Hz, each named after when it
+plays. A computer without speakers has no sounds and no trouble. About has the switch. Craig chose them, except the three that
+`tools/make_sounds.py` makes: `about-button-click`, `files-dropped` and `problem`.

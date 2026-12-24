@@ -676,7 +676,7 @@ impl App {
             self.away.step(dt, SLIDE);
         }
         if self.row.landed() {
-            self.sounds.play(Sound::Land);
+            self.sounds.play(Sound::GameAdded);
         }
         let away = self.away.settle(0.001);
         if away {
@@ -736,7 +736,7 @@ impl App {
     }
 
     pub fn drop_files(&mut self, files: Vec<PathBuf>) {
-        self.sounds.play(Sound::Drop);
+        self.sounds.play(Sound::FilesDropped);
         self.hover(0);
         let orders = self.flow.drop_files(files);
         self.follow(orders);
@@ -814,7 +814,7 @@ fn connect(window: &Companion) {
         with_app(|app| {
             app.sounds.switch();
             // Turned on, it says so itself.
-            app.sounds.play(Sound::Set);
+            app.sounds.play(Sound::AboutClick);
             app.show();
         })
     });
@@ -823,8 +823,8 @@ fn connect(window: &Companion) {
     hear.on_moved(|| with_app(|app| app.sounds.play(Sound::Move)));
     hear.on_near(|cue| {
         let sound = match cue {
-            Cue::Set => Sound::Browse,
-            Cue::Eject => Sound::Peek,
+            Cue::Set => Sound::AboutHover,
+            Cue::Eject => Sound::EjectHover,
             Cue::Choose | Cue::Back => Sound::Move,
         };
         with_app(move |app| app.sounds.play(sound));
@@ -833,8 +833,8 @@ fn connect(window: &Companion) {
         let sound = match cue {
             Cue::Choose => Sound::Choose,
             Cue::Back => Sound::Back,
-            Cue::Set => Sound::Set,
-            Cue::Eject => Sound::Eject,
+            Cue::Set => Sound::AboutClick,
+            Cue::Eject => Sound::EjectClick,
         };
         with_app(move |app| app.sounds.play(sound));
     });

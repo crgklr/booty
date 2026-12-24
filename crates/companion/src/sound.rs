@@ -26,15 +26,15 @@ pub enum Sound {
     Choose,
     Back,
     /// The cursor is on a key in About, and then that is pressed.
-    Browse,
-    Set,
+    AboutHover,
+    AboutClick,
     /// The SD card looks out of the eject key, and then it comes out.
-    Peek,
-    Eject,
+    EjectHover,
+    EjectClick,
     /// Files were let go over the window.
-    Drop,
+    FilesDropped,
     /// A copied game is in its place.
-    Land,
+    GameAdded,
     Ready,
     Trouble,
 }
@@ -43,12 +43,12 @@ const ALL: [Sound; 11] = [
     Sound::Move,
     Sound::Choose,
     Sound::Back,
-    Sound::Browse,
-    Sound::Set,
-    Sound::Peek,
-    Sound::Eject,
-    Sound::Drop,
-    Sound::Land,
+    Sound::AboutHover,
+    Sound::AboutClick,
+    Sound::EjectHover,
+    Sound::EjectClick,
+    Sound::FilesDropped,
+    Sound::GameAdded,
     Sound::Ready,
     Sound::Trouble,
 ];
@@ -64,17 +64,17 @@ const FADE: f32 = 0.985;
 
 fn file(sound: Sound) -> &'static [u8] {
     match sound {
-        Sound::Move => include_bytes!("../sounds/move.wav"),
-        Sound::Choose => include_bytes!("../sounds/choose.wav"),
-        Sound::Back => include_bytes!("../sounds/back.wav"),
-        Sound::Browse => include_bytes!("../sounds/browse.wav"),
-        Sound::Set => include_bytes!("../sounds/set.wav"),
-        Sound::Peek => include_bytes!("../sounds/peek.wav"),
-        Sound::Eject => include_bytes!("../sounds/eject.wav"),
-        Sound::Drop => include_bytes!("../sounds/drop.wav"),
-        Sound::Land => include_bytes!("../sounds/land.wav"),
-        Sound::Ready => include_bytes!("../sounds/ready.wav"),
-        Sound::Trouble => include_bytes!("../sounds/trouble.wav"),
+        Sound::Move => include_bytes!("../sounds/move-to-game-or-button.wav"),
+        Sound::Choose => include_bytes!("../sounds/button-click.wav"),
+        Sound::Back => include_bytes!("../sounds/back-click.wav"),
+        Sound::AboutHover => include_bytes!("../sounds/about-button-hover.wav"),
+        Sound::AboutClick => include_bytes!("../sounds/about-button-click.wav"),
+        Sound::EjectHover => include_bytes!("../sounds/eject-hover.wav"),
+        Sound::EjectClick => include_bytes!("../sounds/eject-click.wav"),
+        Sound::FilesDropped => include_bytes!("../sounds/files-dropped.wav"),
+        Sound::GameAdded => include_bytes!("../sounds/game-added.wav"),
+        Sound::Ready => include_bytes!("../sounds/sd-card-ready.wav"),
+        Sound::Trouble => include_bytes!("../sounds/problem.wav"),
     }
 }
 
@@ -101,7 +101,7 @@ impl Sounds {
     }
 
     pub fn play(&mut self, sound: Sound) {
-        if !matches!(sound, Sound::Move | Sound::Browse | Sound::Peek) {
+        if !matches!(sound, Sound::Move | Sound::AboutHover | Sound::EjectHover) {
             self.chosen = Some(Instant::now());
         } else if self.chosen.is_some_and(|then| then.elapsed() < AFTER) {
             return;
