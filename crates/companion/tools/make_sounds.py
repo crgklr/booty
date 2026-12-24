@@ -1,14 +1,13 @@
-"""Makes four of the companion app's menu sounds in crates/companion/sounds: set, eject, drop and trouble.
+"""Makes three of the companion app's menu sounds in crates/companion/sounds: set, drop and trouble.
 
-Craig chose the others there. So that all of them sound like one machine, these four are made out of four of
-those: the same tones, bent, turned around, and laid over each other, at the same 22 kHz and 8 bits.
+Craig chose the others there. So that all of them sound like one machine, drop and trouble are made out of three
+of those: the same tones, bent, turned around, and laid over each other. All are at the same 22 kHz and 8 bits.
 
   ready  swoops up from very low and stays on two notes, 886 and 1060 Hz
   land   is a fan of sweeps that spreads from one low hit
-  move   is a short rough tick
-  choose starts with a bell at 6800 Hz, and has a zap in it, from 0.62 s on
+  choose has a zap in it, from 0.62 s on
 
-Run again when one of those four changes:  python3 make_sounds.py [file with all of them, to listen to]
+Run again when one of those three changes:  python3 make_sounds.py [file with all of them, to listen to]
 Needs numpy.
 """
 import sys
@@ -55,6 +54,13 @@ def thump(seconds, start, end, speed, decay):
     return np.sin(2 * np.pi * np.cumsum(end + (start - end) * np.exp(-t * speed)) / RATE) * np.exp(-t * decay)
 
 
+def tone(seconds, note, ratio, harsh, bright, decay):
+    """One FM voice: `harsh` is how much metal it starts with, `bright` how fast that goes."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    phase = 2 * np.pi * note * t
+    return np.sin(phase + harsh * np.exp(-t * bright) * np.sin(phase * ratio)) * np.exp(-t * decay)
+
+
 def mix(*parts):
     """(start in seconds, loudness, sound) ..."""
     out = np.zeros(max(int(at * RATE) + len(sound) for at, _, sound in parts))
@@ -85,18 +91,12 @@ def write(path, sound):
 
 
 def main():
-    move, choose, land, ready = (load(name) for name in ("move", "choose", "land", "ready"))
+    choose, land, ready = (load(name) for name in ("choose", "land", "ready"))
     # The way in, turned around: from the two notes down into the deep.
     out = part(ready, 0.0, 0.26)[::-1]
-    # A switch: the bell of `choose`, two octaves down and short, on the tick of `move`.
-    bell = part(choose, 0.0, 0.055)
-    save("set", mix((0, 0.8, fade(part(move, 0.0, 0.12), 22)), (0, 1.0, fade(bend(bell, 0.25), 16)),
-                    (0.07, 0.7, fade(bend(bell, 0.375), 20))), 0.36)
-    # A latch lets go, and the SD card shoots up and out: the swoop of `ready`, faster and higher all the way.
-    latch = fade(bend(part(land, 0.0, 0.09), 1.6), 30)
-    save("eject", mix(
-        (0, 1.0, latch), (0.045, 0.7, fade(bend(part(move, 0.0, 0.1), 1.5), 30)),
-        (0.05, 1.0, fade(bend(part(ready, 0.02, 0.5), 1.1, 2.6), 6)), (0.16, 0.35, fade(bend(part(choose, 0.0, 0.2), 0.8, 1.2), 14))), 0.42)
+    # A switch: two hard metal clicks, the second a fourth higher. Nothing of the others is in it.
+    click = lambda note: tone(0.12, note, 1.5, 4.5, 55, 34) + 0.6 * tone(0.12, note * 1.189, 2.76, 3, 70, 42)
+    save("set", mix((0, 0.9, click(330)), (0.062, 1.0, click(440))), 0.36)
     # A fall, and the fan of `land` an octave lower where it hits the ground.
     save("drop", mix(
         (0, 0.6, bend(out, 1.9, 1.3)), (0.13, 1.0, fade(bend(part(land, 0, 0.42), 0.62, 0.5), 3)),

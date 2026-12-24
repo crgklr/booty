@@ -98,6 +98,7 @@ export component About inherits Rectangle {
         height: root.band;
         text: @tr("Back");
         cue: Cue.back;
+        near: Cue.set;
         size: 40px;
         fill: Theme.pink;
         go => { AboutView.close(); }

@@ -13,6 +13,8 @@ export enum Cue { choose, back, set, eject }
 export global Hear {
     // The cursor is on something else now.
     callback moved;
+    // The same on a key that has a sound of its own for it.
+    callback near(Cue);
     callback pressed(Cue);
 }
 
@@ -28,12 +30,18 @@ export component Key inherits Rectangle {
     in property <length> most: 84px;
     in property <bool> enabled: true;
     in property <Cue> cue: Cue.choose;
+    // How it sounds to come to it.
+    in property <Cue> near: root.cue;
     // Big lettering goes up by this much, to make room for what is in the key.
     in property <length> raise;
     callback go;
     function act() {
         Hear.pressed(root.cue);
         root.go();
+    }
+
+    function arrive() {
+        Hear.near(root.near);
     }
 
     public function take() { scope.focus(); }
@@ -72,7 +80,7 @@ export component Key inherits Rectangle {
             }
             reject
         }
-        focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { Hear.moved(); } }
+        focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { root.arrive(); } }
         focus-lost(reason) => { self.down = false; }
     }
 
@@ -88,7 +96,7 @@ export component Key inherits Rectangle {
         tapped => { root.act(); }
         changed pointed => {
             root.pointed = self.pointed;
-            if (self.pointed && root.enabled) { Hear.moved(); }
+            if (self.pointed && root.enabled) { root.arrive(); }
         }
     }
     if root.big: BigButton {
@@ -105,7 +113,7 @@ export component Key inherits Rectangle {
         tapped => { root.act(); }
         changed pointed => {
             root.pointed = self.pointed;
-            if (self.pointed && root.enabled) { Hear.moved(); }
+            if (self.pointed && root.enabled) { root.arrive(); }
         }
     }
     @children

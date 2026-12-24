@@ -1,4 +1,4 @@
-//! The menu sounds. Craig chose five of them, and `tools/make_sounds.py` makes the others.
+//! The menu sounds. Craig chose most of them, and `tools/make_sounds.py` makes the others.
 //!
 //! A thread of its own holds the way to the speakers, because opening one takes a moment. It is let go of when nothing
 //! has been heard for a while, so that an app nobody touches costs nothing, and the next sound finds the speakers that
@@ -25,8 +25,11 @@ pub enum Sound {
     Move,
     Choose,
     Back,
-    /// A key that is about the app itself.
+    /// The cursor is on a key in About, and then that is pressed.
+    Browse,
     Set,
+    /// The SD card looks out of the eject key, and then it comes out.
+    Peek,
     Eject,
     /// Files were let go over the window.
     Drop,
@@ -36,11 +39,13 @@ pub enum Sound {
     Trouble,
 }
 
-const ALL: [Sound; 9] = [
+const ALL: [Sound; 11] = [
     Sound::Move,
     Sound::Choose,
     Sound::Back,
+    Sound::Browse,
     Sound::Set,
+    Sound::Peek,
     Sound::Eject,
     Sound::Drop,
     Sound::Land,
@@ -62,7 +67,9 @@ fn file(sound: Sound) -> &'static [u8] {
         Sound::Move => include_bytes!("../sounds/move.wav"),
         Sound::Choose => include_bytes!("../sounds/choose.wav"),
         Sound::Back => include_bytes!("../sounds/back.wav"),
+        Sound::Browse => include_bytes!("../sounds/browse.wav"),
         Sound::Set => include_bytes!("../sounds/set.wav"),
+        Sound::Peek => include_bytes!("../sounds/peek.wav"),
         Sound::Eject => include_bytes!("../sounds/eject.wav"),
         Sound::Drop => include_bytes!("../sounds/drop.wav"),
         Sound::Land => include_bytes!("../sounds/land.wav"),
@@ -94,7 +101,7 @@ impl Sounds {
     }
 
     pub fn play(&mut self, sound: Sound) {
-        if sound != Sound::Move {
+        if !matches!(sound, Sound::Move | Sound::Browse | Sound::Peek) {
             self.chosen = Some(Instant::now());
         } else if self.chosen.is_some_and(|then| then.elapsed() < AFTER) {
             return;

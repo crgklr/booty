@@ -821,6 +821,14 @@ fn connect(window: &Companion) {
 
     let hear = window.global::<Hear>();
     hear.on_moved(|| with_app(|app| app.sounds.play(Sound::Move)));
+    hear.on_near(|cue| {
+        let sound = match cue {
+            Cue::Set => Sound::Browse,
+            Cue::Eject => Sound::Peek,
+            Cue::Choose | Cue::Back => Sound::Move,
+        };
+        with_app(move |app| app.sounds.play(sound));
+    });
     hear.on_pressed(|cue| {
         let sound = match cue {
             Cue::Choose => Sound::Choose,
