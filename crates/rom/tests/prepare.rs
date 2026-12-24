@@ -276,24 +276,29 @@ fn every_choice_offered_is_accepted_and_changes_the_image() {
 const MVC2: (u64, [u64; 2]) = (143_242_752, [0x1D8390, 0x3CC020]);
 const CVS2: (u64, [u64; 2]) = (159_383_552, [0x116450, 0x20BAD0]);
 
-/// As large as the real one, and empty but for the function that tells the region.
+/// As large as the real one, and empty but for the function that tells the region and the two places that fill it in.
 fn regional(serial: &[u8; 4], (size, at): (u64, [u64; 2])) -> Cursor<Vec<u8>> {
     let mut file = game(serial, size as usize);
     for at in at {
         file.get_mut()[at as usize..][..10].copy_from_slice(&[0x11, 0xD0, 0x0B, 0, 9, 0, 9, 0, 9, 0]);
+        file.get_mut()[at as usize + 0x3D4..][..2].copy_from_slice(&[0xC3, 0x66]);
+        file.get_mut()[at as usize + 0x564..][..2].copy_from_slice(&[0xB3, 0x66]);
     }
     file
 }
 
-/// What the function in both places says, or `None` if it was left alone.
+/// The region in both copies, the same in all three places of each, or `None` if they were left alone.
 fn runs_as(file: &Cursor<Vec<u8>>, (_, at): (u64, [u64; 2]), extras: Extras) -> [Option<u8>; 2] {
     let mut file = file.clone();
     let request = wanted(&mut file, extras).unwrap();
     let mut out = Vec::new();
     prepare(file, &request).unwrap().read_to_end(&mut out).unwrap();
-    at.map(|at| match out[at as usize..][..10] {
-        [0x11, 0xD0, region, 0xE1, 0x12, 0x20, 0x0B, 0, 9, 0] => Some(region),
-        _ => None,
+    at.map(|at| match (&out[at as usize..][..10], &out[at as usize + 0x3D4..][..2], &out[at as usize + 0x564..][..2]) {
+        ([0x11, 0xD0, region, 0xE1, 0x12, 0x20, 0x0B, 0, 9, 0], [a, 0xE6], [b, 0xE6]) if a == region && b == region => {
+            Some(*region)
+        }
+        (_, [0xC3, 0x66], [0xB3, 0x66]) => None,
+        other => panic!("only some of it was changed: {other:02X?}"),
     })
 }
 

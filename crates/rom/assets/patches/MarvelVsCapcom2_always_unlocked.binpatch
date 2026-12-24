@@ -1,3 +1,5 @@
 # Description: All characters unlocked, whatever the cabinet has saved
 # File size: 143242752
-A972: 10 62 -> 04 E2
+# Who is there from the start: 28 characters, one bit each. The other 28 join as the cabinet earns points; now all do.
+AA30: FF FA FC C0 -> FF FF FF F8
+AA34: 00 33 80 01 -> FF FF FF 07

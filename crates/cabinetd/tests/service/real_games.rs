@@ -60,9 +60,28 @@ const MVC2: &str = "Marvel vs. Capcom 2";
 /// itself, and a region of the game's own.
 fn ours(title: &str) -> &'static [(u64, &'static [u8])] {
     const REGION: &[u8] = &[0x11, 0xD0, 0x0B, 0, 9, 0, 9, 0, 9, 0];
+    const FIRST: &[u8] = &[0xC3, 0x66];
+    const SECOND: &[u8] = &[0xB3, 0x66];
     match title {
-        MVC2 => &[(0xA972, &[0x10, 0x62]), (0x1D8138, &[0x42, 0x84]), (0x1D8390, REGION), (0x3CC020, REGION)],
-        CVS2 => &[(0x221A, &[0xDC, 0x02]), (0x116450, REGION), (0x20BAD0, REGION)],
+        MVC2 => &[
+            (0xAA30, &[0xFF, 0xFA, 0xFC, 0xC0, 0x00, 0x33, 0x80, 0x01]),
+            (0x1D8138, &[0x42, 0x84]),
+            (0x1D8390, REGION),
+            (0x1D8764, FIRST),
+            (0x1D88F4, SECOND),
+            (0x3CC020, REGION),
+            (0x3CC3F4, FIRST),
+            (0x3CC584, SECOND),
+        ],
+        CVS2 => &[
+            (0x221A, &[0xDC, 0x02]),
+            (0x116450, REGION),
+            (0x116824, FIRST),
+            (0x1169B4, SECOND),
+            (0x20BAD0, REGION),
+            (0x20BEA4, FIRST),
+            (0x20C034, SECOND),
+        ],
         CVS => &[(0x240E, &[0xDC, 0x03])],
         PRO => &[(0xFEF18, &[0x42, 0x84])],
         _ => &[],

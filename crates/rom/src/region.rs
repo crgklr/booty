@@ -1,8 +1,9 @@
 //! Games that can run as another region than the cabinet's.
 //!
-//! These games ask the board for its region once, through one small function of Sega's library. It hands out the
-//! address of what the board said, and the region is the first word there. The new function writes the region we want
-//! into that word first. The program and its test menu each have a copy.
+//! Sega's library keeps what the board said about itself, and the region is the first word there. The games look at that
+//! word through one small function that hands out its address, so the new function writes the region we want first. But
+//! the library also asks the board again while the game starts, and fills the word in anew from one of two places. There
+//! it gets the region we want as well. The program and its test menu each have a copy of all three.
 
 use std::io::{self, Read, Seek, SeekFrom};
 
@@ -13,7 +14,7 @@ use crate::prepare::Patch;
 pub(crate) struct Known {
     serial: &'static [u8; 4],
     size: u64,
-    /// Where the function is in the file.
+    /// Where the function is in the file. The other two places are always as far behind it.
     at: [u64; 2],
     /// The one most people want, whatever the cabinet is.
     usual: Region,
@@ -27,11 +28,18 @@ const KNOWN: [Known; 2] = [
 ];
 
 /// mov.l address,r0; rts; nop; and nothing up to the next function.
-const OLD: [u8; 10] = [0x11, 0xD0, 0x0B, 0x00, 0x09, 0x00, 0x09, 0x00, 0x09, 0x00];
+const OLD: &[u8] = &[0x11, 0xD0, 0x0B, 0x00, 0x09, 0x00, 0x09, 0x00, 0x09, 0x00];
 
-/// mov.l address,r0; mov #region,r1; mov.l r1,@r0; rts; nop
-fn new(region: Region) -> [u8; 10] {
-    [0x11, 0xD0, place(region) as u8, 0xE1, 0x12, 0x20, 0x0B, 0x00, 0x09, 0x00]
+/// What is there, how far behind the function, and what takes its place.
+fn changes(region: Region) -> [(u64, &'static [u8], Vec<u8>); 3] {
+    let region = place(region) as u8;
+    [
+        // mov.l address,r0; mov #region,r1; mov.l r1,@r0; rts; nop
+        (0, OLD, vec![0x11, 0xD0, region, 0xE1, 0x12, 0x20, 0x0B, 0x00, 0x09, 0x00]),
+        // The region goes to the function that fills the word in, in r6: mov r12,r6 and mov r11,r6; now mov #region,r6
+        (0x3D4, &[0xC3, 0x66], vec![region, 0xE6]),
+        (0x564, &[0xB3, 0x66], vec![region, 0xE6]),
+    ]
 }
 
 /// As the board numbers them.
@@ -56,13 +64,17 @@ pub(crate) fn known(serial: [u8; 4], size: u64) -> Option<&'static Known> {
 }
 
 impl Known {
+    fn places(&self, region: Region) -> impl Iterator<Item = (u64, &'static [u8], Vec<u8>)> {
+        self.at.into_iter().flat_map(move |at| changes(region).map(|(behind, old, new)| (at + behind, old, new)))
+    }
+
     /// Another version of a game can have the same size and keep its function elsewhere.
     pub(crate) fn fits(&self, file: &mut (impl Read + Seek)) -> io::Result<bool> {
-        for at in self.at {
+        for (at, old, _) in self.places(self.usual) {
             let mut there = Vec::new();
             file.seek(SeekFrom::Start(at))?;
-            file.take(OLD.len() as u64).read_to_end(&mut there)?;
-            if there != OLD {
+            file.take(old.len() as u64).read_to_end(&mut there)?;
+            if there != old {
                 return Ok(false);
             }
         }
@@ -80,8 +92,8 @@ impl Known {
     }
 
     pub(crate) fn patch(&self, region: Region) -> Patch {
-        let hex = |bytes: [u8; 10]| bytes.map(|byte| format!("{byte:02X}")).join(" ");
-        let lines = self.at.map(|at| format!("{at:X}: {} -> {}", hex(OLD), hex(new(region))));
-        Patch::new(format!("runs as {}", name(region)), &lines.join("\n"))
+        let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");
+        let lines = self.places(region).map(|(at, old, new)| format!("{at:X}: {} -> {}", hex(old), hex(&new)));
+        Patch::new(format!("runs as {}", name(region)), &lines.collect::<Vec<_>>().join("\n"))
     }
 }
