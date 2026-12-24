@@ -1,32 +1,21 @@
 <!doctype html><!-- The banner of the README: banner.png is this page at 1280x420, drawn at twice the size. --><meta charset=utf-8><style>
 @font-face{font-family:P;src:url(../crates/ui/assets/fonts/BootyPoster.ttf)}
-*{margin:0;box-sizing:border-box}body{width:1280px;height:420px;display:flex;background:#141014;overflow:hidden}
-.y{width:516px;height:420px;background:#ffc800;color:#141014;position:relative;overflow:hidden}
-.b{position:absolute;left:32px;top:32px;width:206px;height:206px;overflow:hidden}
-.b img{position:absolute;width:256.56px;left:-25.56px;top:-29.56px}
-.n{width:384px;height:420px;position:relative;background:#f26b3a;overflow:hidden}
-.n i{position:absolute;inset:0 0 112px 0;background:url(../crates/ui/assets/paintings/naomi.jpg) 50% 45%/480px}
-.n b{position:absolute;left:24px;bottom:20px;font:104px/.72 P;color:#141014}
-.s{width:95px;height:420px;position:relative;overflow:hidden}
-.s b{position:absolute;left:0;width:95px;top:22px;writing-mode:vertical-rl;font:49px/95px P;white-space:nowrap}
-.s i{position:absolute;left:0;right:0;bottom:0;height:112px}
-</style><div class=y><div class=b><img src=../crates/companion/packaging/booty.png></div></div>
-<div class=n><i></i><b>NAOMI</b></div>
-<div class=s style="background:#4a2fc4;color:#fff"><b>NAOMI 2</b><i style="background:url(../crates/ui/assets/paintings/naomi2.jpg) 0 -34px/292px"></i></div>
-<div class=s style="background:#a9cdd8;color:#141014"><b>ATOMISWAVE</b><i style="background:url(../crates/ui/assets/paintings/atomiswave.jpg) 71% 60%/330px"></i></div>
-<div class=s style="background:#1c66b8;color:#fff"><b>TRIFORCE</b><i style="background:url(../crates/ui/assets/paintings/triforce.jpg) 68% 15%/330px"></i></div>
-<div class=s style="background:#ddb45f;color:#141014"><b>CHIHIRO</b><i style="background:url(../crates/ui/assets/paintings/chihiro.jpg) 45% 60%/300px"></i></div>
-<script>
-const lines=['NETBOOT','LOADER','FOR NAOMI','ARCADE SYSTEMS'];
-document.fonts.ready.then(async()=>{await document.fonts.load('40px P');
-const y=document.querySelector('.y');
-const c=document.createElement('canvas').getContext('2d');
-// three lines, each as wide as its room, beside and below the B
-const put=(text,x,w,base)=>{c.font='100px P';const m=c.measureText(text),k=w/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)*100;const d=document.createElement('div');d.textContent=text;d.style.cssText=`position:absolute;white-space:nowrap;font:${k}px/1 P;left:${x+m.actualBoundingBoxLeft*k/100}px;`;y.append(d);const a=m.actualBoundingBoxAscent*k/100;const r=document.createRange();d.style.top='0px';const f=m.fontBoundingBoxAscent*k/100,g=m.fontBoundingBoxDescent*k/100;d.style.top=(base-(k/2+(f-g)/2))+'px';return a};
-
-const m=[];for(const l of lines){m.push(put(l,261.4,222.6,0));y.lastChild.remove()}
-const gap=(204.4-m.reduce((a,b)=>a+b))/3;
-let b=32;lines.forEach((l,i)=>{b+=m[i];put(l,261.4,222.6,b);b+=gap});
-put('BOOTY',32,452,388);
-document.title='ok'});
-</script>
+*{margin:0;box-sizing:border-box}body{width:1280px;height:420px;display:flex;overflow:hidden}
+.y{width:700px;height:420px;background:#ffc800;color:#141014;position:relative}
+.word{position:absolute;left:36px;top:36px;width:236px}
+.b{position:absolute;right:36px;top:30px;height:360px}
+.t{position:absolute;left:36px;bottom:31px;font:33px/36px P}
+.s{width:116px;height:420px;position:relative;overflow:hidden}
+.s b{position:absolute;left:0;top:26px;writing-mode:vertical-rl;font:52px/116px P;white-space:nowrap}
+.s i{position:absolute;left:0;right:0;bottom:0;height:108px}
+</style>
+<div class=y><svg class=word viewBox="0 0 905 214" fill="#141014"><path fill-rule="evenodd" d="M27.6 210.2C27.6 210.2 102 210.2 102 210.2C150.7 210.2 169 175.5 169 147.6C169 129.9 160 112.9 140.8 107.6C166.8 105.1 186.7 79.4 186.7 52.7C186.7 27.9 168.4 3.4 129 3.4C129 3.4 66 3.4 66 3.4C47.4 3.4 36 12.4 31.9 30.7C31.9 30.7 0 175.8 0 175.8C-4.7 197.2 5.6 210.2 27.6 210.2ZM124.3 64.2C124.3 72.6 119.1 81.5 107.6 81.5C107.6 81.5 79.7 81.5 79.7 81.5C79.7 81.5 86.2 51.2 86.2 51.2C86.2 51.2 111.3 51.2 111.3 51.2C120.3 51.2 124.3 56.7 124.3 64.2ZM110.7 142.6C110.7 153.8 102.6 162.5 91.2 162.5C91.2 162.5 61.7 162.5 61.7 162.5C61.7 162.5 68.8 129.3 68.8 129.3C68.8 129.3 97.7 129.3 97.7 129.3C106.4 129.3 110.7 135.5 110.7 142.6ZM188.2 129.9C188.2 178.6 221.7 213.9 274.7 213.9C345.1 213.9 384.5 142.3 384.5 83.7C384.5 35.3 350.7 0 298.3 0C227.6 0 188.2 71.6 188.2 129.9ZM324.3 85.6C324.3 114.4 305.4 162.2 277.5 162.2C259.2 162.2 248.4 147.9 248.4 128.4C248.4 99.5 267 51.8 294.9 51.8C313.2 51.8 324.3 66 324.3 85.6ZM387.9 129.9C387.9 178.6 421.4 213.9 474.4 213.9C544.8 213.9 584.2 142.3 584.2 83.7C584.2 35.3 550.4 0 498 0C427.3 0 387.9 71.6 387.9 129.9ZM524 85.6C524 114.4 505.1 162.2 477.2 162.2C458.9 162.2 448.1 147.9 448.1 128.4C448.1 99.5 466.7 51.8 494.6 51.8C512.9 51.8 524 66 524 85.6ZM625.7 213.3C639.4 213.3 650.9 203.4 653.7 190.7C653.7 190.7 683.7 54.6 683.7 54.6C683.7 54.6 706.4 54.6 706.4 54.6C720.3 54.6 731.8 43.1 731.8 28.8C731.8 14.6 720.3 3.4 706.4 3.4C706.4 3.4 608.7 3.4 608.7 3.4C594.7 3.4 583 14.6 583 28.8C583 43.1 594.7 54.6 608.7 54.6C608.7 54.6 624.8 54.6 624.8 54.6C624.8 54.6 597.5 178.3 597.5 178.3C593.2 197.2 607.5 213.3 625.7 213.3ZM904.2 26.7C904.2 12.1 892.4 0.3 877.8 0.3C868.5 0.3 860.8 5.6 855.8 12.7C855.8 12.7 809.6 75.3 809.6 75.3C809.6 75.3 793.8 23.3 793.8 23.3C790.1 10.2 779.9 0.3 766.2 0.3C747 0.3 732.4 18.6 739.2 36.9C739.2 36.9 770.6 127.7 770.6 127.7C770.6 127.7 759.4 178.3 759.4 178.3C755.1 197.2 769.3 213.3 787.3 213.3C801.3 213.3 812.7 203.7 815.5 190.7C815.5 190.7 828.8 128.1 828.8 128.1C828.8 128.1 898.9 42.5 898.9 42.5C902.3 38.1 904.2 32.6 904.2 26.7Z"/></svg>
+<svg class=b viewBox="0 -3 610 608"><clipPath id=c><path clip-rule=evenodd d="M0 81.4C0 81.4 0 300.9 0 300.9C0 444.5 102.4 498.4 184.7 498.4C236.9 498.4 287.2 471.9 302.7 415.2C310 492 385.9 550.6 464.6 550.6C537.7 550.6 610 496.6 610 380.4C610 380.4 610 194.8 610 194.8C610 139.9 583.5 106.1 529.5 94.2C529.5 94.2 101.5 0 101.5 0C38.4 -13.7 0 16.5 0 81.4ZM430.8 366.7C406.1 366.7 379.5 351.2 379.5 317.3C379.5 317.3 379.5 235 379.5 235C379.5 235 469.2 254.2 469.2 254.2C469.2 254.2 469.2 328.3 469.2 328.3C469.2 354.8 452.7 366.7 430.8 366.7ZM199.4 326.5C166.4 326.5 140.8 302.7 140.8 268.9C140.8 268.9 140.8 182 140.8 182C140.8 182 238.7 203 238.7 203C238.7 203 238.7 288.1 238.7 288.1C238.7 313.7 220.4 326.5 199.4 326.5Z"/></clipPath>
+<path fill="#141014" fill-rule=evenodd transform="translate(0 53)" d="M0 81.4C0 81.4 0 300.9 0 300.9C0 444.5 102.4 498.4 184.7 498.4C236.9 498.4 287.2 471.9 302.7 415.2C310 492 385.9 550.6 464.6 550.6C537.7 550.6 610 496.6 610 380.4C610 380.4 610 194.8 610 194.8C610 139.9 583.5 106.1 529.5 94.2C529.5 94.2 101.5 0 101.5 0C38.4 -13.7 0 16.5 0 81.4ZM430.8 366.7C406.1 366.7 379.5 351.2 379.5 317.3C379.5 317.3 379.5 235 379.5 235C379.5 235 469.2 254.2 469.2 254.2C469.2 254.2 469.2 328.3 469.2 328.3C469.2 354.8 452.7 366.7 430.8 366.7ZM199.4 326.5C166.4 326.5 140.8 302.7 140.8 268.9C140.8 268.9 140.8 182 140.8 182C140.8 182 238.7 203 238.7 203C238.7 203 238.7 288.1 238.7 288.1C238.7 313.7 220.4 326.5 199.4 326.5Z"/>
+<g clip-path="url(#c)"><image href="../crates/ui/assets/paintings/naomi.jpg" x="-130" y="-6" width="850" height="567"/></g></svg>
+<div class=t>NETBOOT LOADER<br>FOR NAOMI<br>ARCADE SYSTEMS</div></div>
+<div class=s style="background:#f26b3a;color:#141014"><b>NAOMI</b><i style="background:url(../crates/ui/assets/paintings/naomi.jpg) -88px -28px/290px"></i></div>
+<div class=s style="background:#4a2fc4;color:#fff"><b>NAOMI 2</b><i style="background:url(../crates/ui/assets/paintings/naomi2.jpg) 0 -38px/350px"></i></div>
+<div class=s style="background:#1c66b8;color:#fff"><b>TRIFORCE</b><i style="background:url(../crates/ui/assets/paintings/triforce.jpg) 68% 14%/370px"></i></div>
+<div class=s style="background:#ddb45f;color:#141014"><b>CHIHIRO</b><i style="background:url(../crates/ui/assets/paintings/chihiro.jpg) 45% 60%/330px"></i></div>
+<div class=s style="background:#a9cdd8;color:#141014"><b>ATOMISWAVE</b><i style="background:url(../crates/ui/assets/paintings/atomiswave.jpg) 72% 60%/370px"></i></div>
