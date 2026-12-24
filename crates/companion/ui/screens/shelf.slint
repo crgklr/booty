@@ -30,8 +30,13 @@ export struct SpinePlace {
     // The same before it was fitted to whole pixels.
     exact: length,
     open: float,
-    // White, as after a hit: a game that has just landed.
+    // White, as after a hit: a game that has just been copied.
     flash: float,
+    // It is on its way here from where it was copied. Its place is an empty slot until then.
+    flies: bool,
+    flight-x: length,
+    flight-width: length,
+    lift: float,
 }
 
 // The gameplay video of an open game.
@@ -114,7 +119,8 @@ component Spine inherits Rectangle {
     x: root.place.x;
     width: root.place.width;
     clip: true;
-    background: Theme.white.mix(root.coming ? #000000.mix(root.face.field, 0.62) : root.face.field, root.place.flash);
+    background: root.place.flies ? Theme.ink
+        : Theme.white.mix(root.coming ? #000000.mix(root.face.field, 0.62) : root.face.field, root.place.flash);
 
     // A game on its way fills with its color from the bottom, as far as it has been copied.
     if root.coming: Rectangle {
@@ -126,7 +132,7 @@ component Spine inherits Rectangle {
         background: root.face.field;
     }
 
-    if root.place.open < 0.34: spine := Rectangle {
+    if root.place.open < 0.34 && !root.place.flies: spine := Rectangle {
         x: -root.turned;
         y: 0px;
         width: ceil(root.closed / 1px) * 1px;
@@ -146,7 +152,7 @@ component Spine inherits Rectangle {
             color: root.words;
         }
         // Its art rises into place when it arrives. Until then the foot is a step from the spine's own color.
-        if !root.coming: Rectangle {
+        if !root.coming && root.face.main != "": Rectangle {
             x: 0px;
             y: root.up;
             width: 100%;
@@ -212,6 +218,14 @@ component Spine inherits Rectangle {
     }
 }
 
+component Level inherits Rectangle {
+    in property <color> fill;
+    y: 0px;
+    height: 100%;
+    background: root.fill;
+    animate width { duration: 200ms; easing: ease-out; }
+}
+
 // The SD card along the bottom: its name, how full it is, and what is being done to it.
 component Bottom inherits Rectangle {
     // The room its keys take at the right.
@@ -220,14 +234,10 @@ component Bottom inherits Rectangle {
     property <length> wide: root.width - root.keys;
     background: root.busy ? Theme.pink : Theme.char(0.12);
     clip: true;
-    Rectangle {
-        x: 0px;
-        y: 0px;
-        width: root.wide * (ShelfView.band == Band.resting ? ShelfView.used : ShelfView.share);
-        animate width { duration: 200ms; easing: ease-out; }
-        height: 100%;
-        background: root.busy ? #000000.mix(Theme.pink, 0.22) : ShelfView.band == Band.resting ? Theme.char(0.24) : Theme.purple;
-    }
+    // How full it is, and how far the work is, are two things: neither turns into the other.
+    if ShelfView.band == Band.resting: Level { x: 0px; width: root.wide * ShelfView.used; fill: Theme.char(0.24); }
+    if ShelfView.band == Band.copying: Level { x: 0px; width: root.wide * ShelfView.share; fill: #000000.mix(Theme.pink, 0.22); }
+    if ShelfView.band == Band.looking || ShelfView.band == Band.art: Level { x: 0px; width: root.wide * ShelfView.share; fill: Theme.purple; }
     name := Fitted {
         x: Theme.margin;
         y: (root.height - self.tall - 22px - 24px * Theme.cap) / 2;
@@ -312,6 +322,20 @@ export component Shelf inherits Rectangle {
                 place: ShelfView.places[n];
                 clip-face: ShelfView.clips[n];
                 foot: root.tall * 0.283;
+            }
+            // Over the others, lifted out of the shelf.
+            for face[n] in ShelfView.faces: Rectangle {
+                property <SpinePlace> place: ShelfView.places[n];
+                if self.place.flies: Spine {
+                    y: -18px * parent.place.lift;
+                    height: row.height;
+                    face: face;
+                    place: {
+                        x: parent.place.flight-x, width: round(parent.place.flight-width / 1px) * 1px, exact: parent.place.flight-width,
+                        open: 0, flash: parent.place.flash, flies: false, flight-x: 0px, flight-width: 0px, lift: 0,
+                    };
+                    foot: root.tall * 0.283;
+                }
             }
             TouchArea {
                 changed mouse-x => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } }

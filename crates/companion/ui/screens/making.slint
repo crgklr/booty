@@ -17,6 +17,8 @@ export global MakingView {
     in property <string> unit;
     // Craig's paintings take turns.
     in property <[image]> paintings;
+    // The first of them, for as long as the others are not all there.
+    in property <image> first;
     in property <bool> stopping;
     // The level's color with what is drawn on it, and what it rises over.
     out property <color> fill: root.doing == Doing.writing ? Theme.yellow : root.doing == Doing.updating ? Theme.peach : Theme.pink;
@@ -26,6 +28,26 @@ export global MakingView {
     out property <color> over: root.under == Theme.yellow ? Theme.ink : Theme.white;
     out property <color> corner: root.share > 0.97 ? root.on : root.over;
     callback stop;
+}
+
+// How much is done, and how long the rest takes.
+component Count inherits Rectangle {
+    in property <length> room;
+    in property <color> ink;
+    property <length> size: min(120px, (root.room - 2 * Theme.margin) / max(0.1, Ink.width("100%", Face.poster)));
+    width: root.room;
+    height: 150px;
+    Words { x: Theme.margin; y: 0px; text: round(MakingView.share * 100) + "%"; face: Face.poster; size: root.size; color: root.ink; }
+    Paragraph {
+        x: Theme.margin;
+        y: root.size * Theme.cap + 28px;
+        room: root.room - 2 * Theme.margin;
+        size: 26px;
+        lead: 34px;
+        color: root.ink;
+        text: MakingView.minutes > 0 ? @tr("{n} minute to go" | "{n} minutes to go" % MakingView.minutes)
+            : MakingView.seconds > 0 ? @tr("{n} second to go" | "{n} seconds to go" % MakingView.seconds) : "";
+    }
 }
 
 export component Making inherits Rectangle {
@@ -47,6 +69,14 @@ export component Making inherits Rectangle {
         interval: 14s;
         running: root.visible && MakingView.paintings.length > 1;
         triggered => { root.turn += 1; }
+    }
+    if MakingView.paintings.length == 0: Image {
+        x: 0px;
+        y: 0px;
+        width: root.wide;
+        height: root.tall;
+        source: MakingView.first;
+        image-fit: cover;
     }
     for painting[n] in MakingView.paintings: Image {
         property <int> place: mod(n - root.turn, MakingView.paintings.length);
@@ -82,26 +112,17 @@ export component Making inherits Rectangle {
         property <float> share: max(0, MakingView.share);
         property <length> top: root.height * (1 - self.share);
         animate top { duration: 180ms; easing: ease-out; }
-        property <bool> low: root.height - self.top < 190px;
-        property <color> words: !self.low ? root.on : MakingView.over;
-        Rectangle { x: 0px; y: level.top; width: 100%; height: root.height - level.top; background: root.fill; }
-        if MakingView.share >= 0: Rectangle {
+        // The number rides on the level, and near the bottom it waits for the level to rise through it.
+        property <length> words-y: min(level.top + 40px, root.height - 150px);
+        if MakingView.share >= 0: Count { x: 0px; y: level.words-y; room: level.width; ink: MakingView.over; }
+        Rectangle {
             x: 0px;
-            y: level.low ? 40px : level.top + 40px;
+            y: level.top;
             width: 100%;
-            property <string> text: round(MakingView.share * 100) + "%";
-            property <length> size: min(120px, (level.width - 2 * Theme.margin) / max(0.1, Ink.width("100%", Face.poster)));
-            Words { x: Theme.margin; y: 0px; text: parent.text; face: Face.poster; size: parent.size; color: level.words; }
-            Paragraph {
-                x: Theme.margin;
-                y: parent.size * Theme.cap + 28px;
-                room: level.width - 2 * Theme.margin;
-                size: 26px;
-                lead: 34px;
-                color: level.words;
-                text: MakingView.minutes > 0 ? @tr("{n} minute to go" | "{n} minutes to go" % MakingView.minutes)
-                    : MakingView.seconds > 0 ? @tr("{n} second to go" | "{n} seconds to go" % MakingView.seconds) : "";
-            }
+            height: root.height - level.top;
+            background: root.fill;
+            clip: true;
+            if MakingView.share >= 0: Count { x: 0px; y: level.words-y - level.top; room: level.width; ink: root.on; }
         }
     }
 

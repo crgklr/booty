@@ -16,24 +16,18 @@ const CALM: f32 = 0.15;
 /// Everything about the outline that depends on how wide the zone is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
-    /// From the sides and the bottom, and from the top, which is clear of the window's buttons.
+    /// The same from every edge, and clear of the window's buttons at the top.
     pub inset: f32,
-    pub head: f32,
     pub thick: f32,
     /// Between the outline and the words.
     pub pad: f32,
 }
 
 impl Look {
-    fn at(width: f32, clear: f32) -> Self {
+    fn at(width: f32) -> Self {
         let far = ((width - RAMP.start) / (RAMP.end - RAMP.start)).clamp(0.0, 1.0);
         let between = |narrow: f32, wide: f32| narrow + (wide - narrow) * far;
-        Self {
-            inset: between(10.0, 28.0),
-            head: between(clear.max(10.0), 28.0),
-            thick: between(6.0, 9.0),
-            pad: between(20.0, 72.0),
-        }
+        Self { inset: between(26.0, 28.0), thick: between(6.0, 9.0), pad: between(22.0, 72.0) }
     }
 }
 
@@ -50,12 +44,11 @@ pub struct Outline {
     /// Counts down while the window is being resized. The dashes keep their number of strokes until then.
     calm: Option<f32>,
     size: [f32; 2],
-    pub clear: f32,
 }
 
 impl Default for Outline {
     fn default() -> Self {
-        Self { across: Spring::resting(0.0), down: Spring::resting(0.0), calm: None, size: [0.0; 2], clear: 0.0 }
+        Self { across: Spring::resting(0.0), down: Spring::resting(0.0), calm: None, size: [0.0; 2] }
     }
 }
 
@@ -66,16 +59,16 @@ impl Outline {
         if self.calm.is_none() {
             return self.fit();
         }
-        let thicker = Look::at(width, self.clear).thick / Look::at(before[0], self.clear).thick;
+        let thicker = Look::at(width).thick / Look::at(before[0]).thick;
         for side in [&mut self.across, &mut self.down] {
             *side = Spring::resting(side.at * thicker);
         }
     }
 
     fn fit(&mut self) {
-        let look = Look::at(self.size[0], self.clear);
+        let look = Look::at(self.size[0]);
         self.across.target = fit(self.size[0] - 2.0 * look.inset, look.thick);
-        self.down.target = fit(self.size[1] - look.head - look.inset, look.thick);
+        self.down.target = fit(self.size[1] - 2.0 * look.inset, look.thick);
     }
 
     /// The person's hand is on the window's edge.
@@ -109,12 +102,12 @@ impl Outline {
 
     /// The look of a zone that rests at this width.
     pub fn resting(&self, width: f32) -> Look {
-        Look::at(width, self.clear)
+        Look::at(width)
     }
 
     /// The look at this width, and from one dash to the next along the top and down the sides.
     pub fn at(&self, width: f32) -> (Look, f32, f32) {
-        (Look::at(width, self.clear), self.across.at, self.down.at)
+        (Look::at(width), self.across.at, self.down.at)
     }
 }
 
@@ -125,7 +118,7 @@ mod tests {
     #[test]
     fn at_rest_a_whole_number_of_dashes_fills_each_side() {
         for width in (136..1400).step_by(7) {
-            let mut outline = Outline { clear: 34.0, ..Outline::default() };
+            let mut outline = Outline::default();
             outline.aim(width as f32, 600.0);
             outline.rest();
             let (look, across, down) = outline.at(width as f32);
@@ -134,7 +127,7 @@ mod tests {
                 assert!((many - many.round()).abs() < 0.01 && many > 1.9, "{many} at {width}");
             };
             whole(width as f32 - 2.0 * look.inset, across);
-            whole(600.0 - look.head - look.inset, down);
+            whole(600.0 - 2.0 * look.inset, down);
         }
     }
 

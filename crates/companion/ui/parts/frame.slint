@@ -5,11 +5,10 @@ import { Touch } from "@booty/block.slint";
 export global Frame {
     // Linux and Windows. A Mac keeps the system's title bar.
     in property <bool> own;
-    // The buttons are this tall, and what starts at the top right corner stays below them.
+    // The buttons are this tall. What starts at the top right corner stays below them.
     out property <length> tall: 24px;
     // What the buttons are drawn in, on the screen that is there.
     in-out property <color> on: Theme.white;
-    out property <length> clear: root.own ? root.tall + 10px : 0px;
     callback close;
     // Pulls at an edge or a corner: -1 left or up, 1 right or down.
     callback resize(int, int);

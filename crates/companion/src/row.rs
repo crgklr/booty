@@ -15,6 +15,7 @@ const PRESSED: f32 = 36.0;
 const OPEN: f32 = 0.967;
 const PUSH: Feel = Feel { speed: 17.0, damping: 0.78 };
 const SLIDE: Feel = Feel { speed: 15.0, damping: 1.0 };
+const FLY: Feel = Feel { speed: 13.0, damping: 1.0 };
 const FLASH: f32 = 0.22;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -25,6 +26,16 @@ pub struct Place {
     pub exact: f32,
     pub open: f32,
     pub flash: f32,
+    /// A game on its way from where it was copied to its own place: where it is drawn meanwhile.
+    pub flight: Option<Flight>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flight {
+    pub x: f32,
+    pub width: f32,
+    /// How far it is lifted out of the shelf: 0 as it leaves and as it lands, 1 halfway.
+    pub lift: f32,
 }
 
 /// What the drop zone is drawn from.
@@ -47,6 +58,14 @@ struct Item {
     width: Spring,
     open: Spring,
     flash: f32,
+    fly: Option<Fly>,
+}
+
+/// From where it was copied, with the width it had there, to its place: `way` goes from 0 to 1.
+struct Fly {
+    from: f32,
+    width: f32,
+    way: Spring,
 }
 
 pub struct Row {
@@ -98,9 +117,14 @@ impl Default for Row {
 }
 
 impl Row {
-    /// Takes in what is on the SD card now. A game that is `new` grows in, white as after a hit.
+    /// Takes in what is on the SD card now. A game that is `new` turns white as after a hit. It flies to its place from
+    /// where it was copied, or grows in there.
     pub fn set(&mut self, keys: &[&GameKey], new: bool) {
         let open = self.open.and_then(|n| self.items.get(n)).map(|item| item.key.clone());
+        let copied = self.coming.first().filter(|_| new).map(|first| {
+            let left: f32 = self.items.iter().map(|item| item.width.at.max(0.0)).sum();
+            (left - self.scroll.at + self.leaving.at.max(0.0), first.at)
+        });
         let mut before = std::mem::take(&mut self.items);
         for key in keys {
             let item = match before.iter().position(|item| item.key == **key) {
@@ -110,6 +134,11 @@ impl Row {
                     width: Spring::resting(0.0),
                     open: Spring::resting(0.0),
                     flash: if new { 1.0 } else { 0.0 },
+                    fly: copied.map(|(from, width)| Fly {
+                        from,
+                        width,
+                        way: Spring { target: 1.0, ..Spring::resting(0.0) },
+                    }),
                 },
             };
             self.items.push(item);
@@ -148,11 +177,6 @@ impl Row {
         self.aim();
     }
 
-    /// The window's buttons take this much of its top.
-    pub fn clear(&mut self, clear: f32) {
-        self.outline.clear = clear;
-    }
-
     /// The window has another size. Nothing swings: it is the person's hand that moves it. `tall` is the height that a
     /// notice leaves, and if only that is new, it slides.
     pub fn size(&mut self, width: f32, height: f32, tall: f32) {
@@ -165,7 +189,7 @@ impl Row {
         if !first {
             self.outline.hold();
         }
-        self.zone = (width * 0.16).clamp(136.0, 200.0);
+        self.zone = (width * 0.18).clamp(156.0, 220.0);
         self.aim();
         self.rest();
         if first {
@@ -269,6 +293,7 @@ impl Row {
         for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open]) {
             *spring = Spring::resting(spring.target);
         }
+        self.items.iter_mut().for_each(|item| item.fly = None);
         for spring in
             self.coming.iter_mut().chain([&mut self.leaving, &mut self.room, &mut self.scroll, &mut self.full])
         {
@@ -282,6 +307,13 @@ impl Row {
             item.width.step(dt, PUSH);
             item.open.step(dt, Feel { damping: 1.0, ..PUSH });
             item.flash = (item.flash - dt / FLASH).max(0.0);
+            if let Some(fly) = &mut item.fly {
+                fly.way.step(dt, FLY);
+                // Opened on the way, it is there at once.
+                if fly.way.settle(0.004) || item.open.at > 0.01 {
+                    item.fly = None;
+                }
+            }
         }
         self.coming.iter_mut().chain([&mut self.leaving]).for_each(|spring| spring.step(dt, PUSH));
         self.room.step(dt, PUSH);
@@ -297,7 +329,7 @@ impl Row {
     pub fn settle(&mut self) -> bool {
         let mut still = true;
         for item in &mut self.items {
-            still &= item.width.settle(0.3) & item.open.settle(0.004) & (item.flash == 0.0);
+            still &= item.width.settle(0.3) & item.open.settle(0.004) & (item.flash == 0.0) & item.fly.is_none();
         }
         for spring in self.coming.iter_mut().chain([&mut self.leaving]) {
             still &= spring.settle(0.3);
@@ -308,14 +340,25 @@ impl Row {
     /// The games in order, then the one leaving and those on their way, and the drop zone. On whole pixels, so no seam ever shows.
     pub fn places(&self) -> (Vec<Place>, Vec<Place>, Zone) {
         let mut edge = -self.scroll.at;
-        let mut place = |width: f32, open: f32, flash: f32| {
+        let mut place = |width: f32, open: f32, flash: f32, fly: Option<&Fly>| {
             let x = edge.round();
             edge += width.max(0.0);
-            Place { x, width: edge.round() - x, exact: width.max(0.0), open, flash }
+            let flight = fly.map(|fly| {
+                let way = fly.way.at.clamp(0.0, 1.0);
+                let between = |from: f32, to: f32| from + (to - from) * way;
+                Flight {
+                    x: between(fly.from, x).round(),
+                    width: between(fly.width, width.max(0.0)),
+                    lift: 4.0 * way * (1.0 - way),
+                }
+            });
+            Place { x, width: edge.round() - x, exact: width.max(0.0), open, flash, flight }
         };
-        let games: Vec<Place> =
-            self.items.iter().map(|i| place(i.width.at, i.open.at.clamp(0.0, 1.0), i.flash)).collect();
-        let coming = [&self.leaving].into_iter().chain(&self.coming).map(|spring| place(spring.at, 0.0, 0.0)).collect();
+        let games: Vec<Place> = (self.items.iter())
+            .map(|i| place(i.width.at, i.open.at.clamp(0.0, 1.0), i.flash, i.fly.as_ref()))
+            .collect();
+        let coming =
+            [&self.leaving].into_iter().chain(&self.coming).map(|spring| place(spring.at, 0.0, 0.0, None)).collect();
         // It stands at the end of the shelf, over the games that are scrolled out of sight, and never leaves a gap.
         let exact = (self.width - self.room.at).min(edge).max(0.0);
         let x = exact.round();
@@ -460,6 +503,30 @@ mod tests {
         assert_eq!((first.width, first.flash), (0.0, 1.0));
         run(&mut row);
         assert!(row.places().0[0].width > 60.0);
+    }
+
+    #[test]
+    fn a_copied_game_flies_from_where_it_was_copied_to_its_place() {
+        let mut row = row(4);
+        row.coming(2);
+        run(&mut row);
+        let copied = row.places().1[1];
+        let mut all = keys(4);
+        all.insert(0, GameKey::Catalog(9));
+        row.set(&all.iter().collect::<Vec<_>>(), true);
+        row.coming(1);
+        let flight = |row: &Row| row.places().0[0].flight;
+        let start = flight(&row).unwrap();
+        assert_eq!((start.x, start.lift), (copied.x, 0.0), "it leaves from right there");
+        let (mut last, mut high) = (start.x, 0.0_f32);
+        while let Some(now) = flight(&row) {
+            assert!(now.x <= last, "never back again");
+            (last, high) = (now.x, high.max(now.lift));
+            row.tick(1.0 / 60.0);
+        }
+        assert!((last - row.places().0[0].x).abs() <= 4.0, "it lands where it stands from then on: {last}");
+        assert!(high > 0.9);
+        run(&mut row);
     }
 
     #[test]

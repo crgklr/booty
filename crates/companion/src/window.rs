@@ -32,7 +32,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-const SLIDE: Feel = Feel { speed: 17.0, damping: 1.0 };
+const SLIDE: Feel = Feel { speed: 21.0, damping: 1.0 };
+/// `Theme.ink`.
+const INK: slint::Color = slint::Color::from_rgb_u8(0x14, 0x10, 0x14);
 /// The window is without the system's title bar, and has what that did in it.
 const OWN_FRAME: bool = !cfg!(target_os = "macos");
 const PAINTINGS: [System; 5] = [System::Naomi, System::Chihiro, System::Atomiswave, System::Triforce, System::Naomi2];
@@ -78,6 +80,8 @@ pub struct App {
     pictures: Pictures,
     feet: HashMap<GameKey, Shown>,
     stills: HashMap<GameKey, Shown>,
+    /// The same, small and of every game: what an opened one shows until its own is there.
+    glimpses: HashMap<GameKey, Shown>,
     /// What is on the shelf now, to know a new game from one that was there.
     keys: Vec<GameKey>,
     ink: Rc<ink::Ink>,
@@ -149,7 +153,7 @@ impl App {
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.news(round, news)));
         });
         let now = Instant::now();
-        let mut app = Self {
+        let app = Self {
             flow,
             desk,
             row: Row::default(),
@@ -165,6 +169,7 @@ impl App {
             pictures: Pictures::new(arrived)?,
             feet: HashMap::new(),
             stills: HashMap::new(),
+            glimpses: HashMap::new(),
             keys: Vec::new(),
             ink,
             away: Spring::resting(0.0),
@@ -179,7 +184,6 @@ impl App {
         shelf.set_faces(app.faces.clone().into());
         shelf.set_places(app.places.clone().into());
         shelf.set_clips(app.clips.clone().into());
-        app.row.clear(app.window.global::<Frame>().get_clear());
         app.window.global::<PickView>().set_drives(app.drives.clone().into());
         app.window.global::<LeftOutView>().set_files(app.left_out.clone().into());
         app.window.global::<AboutView>().set_version(env!("CARGO_PKG_VERSION").into());
@@ -289,7 +293,10 @@ impl App {
         }
     }
 
-    fn show_pick(&self) {
+    fn show_pick(&mut self) {
+        if matches!(self.flow.scene, Scene::PutIn | Scene::Pick) {
+            ready_paintings(&mut self.pictures);
+        }
         if self.flow.scene != Scene::Pick {
             return;
         }
@@ -363,6 +370,7 @@ impl App {
         view.set_number(number.into());
         view.set_unit(unit.into());
         if view.get_paintings().row_count() == 0 {
+            view.set_first(self.pictures.get(&painting(PAINTINGS[0])).unwrap_or_default());
             let pictures: Vec<slint::Image> =
                 PAINTINGS.iter().filter_map(|system| self.pictures.get(&painting(*system))).collect();
             if pictures.len() == PAINTINGS.len() {
@@ -474,10 +482,12 @@ impl App {
             self.keys = keys;
             self.feet.retain(|key, _| self.keys.contains(key));
             self.stills.retain(|key, _| self.keys.contains(key));
+            self.glimpses.retain(|key, _| self.keys.contains(key));
         }
         self.row.coming(coming.len());
         let mut faces: Vec<SpineFace> = games.iter().map(|game| self.face(game)).collect();
-        faces.push(on_its_way("", 1.0, false));
+        // Where the last one was copied is an empty slot, and it closes.
+        faces.push(SpineFace { field: INK, got: -1.0, ..Default::default() });
         // Counted from the end, so that none changes its color when the first is done.
         let spine = |(n, name): (usize, &String)| {
             on_its_way(name, if n == 0 { got.max(0.0) } else { 0.0 }, (coming.len() - n).is_multiple_of(2))
@@ -493,12 +503,17 @@ impl App {
         let color = |c: booty_library::Color| slint::Color::from_rgb_u8(c.red, c.green, c.blue);
         let foot = look.foot.as_ref().map(|p| (p.image.path.clone(), Cut::of(p, 164, 340)));
         let foot = Self::picture(&mut self.pictures, &mut self.feet, &game.key, foot);
-        // Only of the open game: they are large.
+        // The first picture of its video, so that this starts without a cut. Only of the open game: they are large.
         let is_open = self.row.open().and_then(|n| self.keys.get(n)) == Some(&game.key);
-        let still = look.still.as_ref().or(look.clip.as_ref().and_then(|c| c.poster.as_ref()));
+        let still = look.clip.as_ref().and_then(|c| c.poster.as_ref()).or(look.still.as_ref());
+        // The feet are seen first, so they are loaded first.
+        let glimpse = still
+            .filter(|_| look.foot.is_none() || foot.is_some())
+            .map(|image| (image.path.clone(), Cut::whole(image, 320, 240)));
+        let glimpse = Self::picture(&mut self.pictures, &mut self.glimpses, &game.key, glimpse);
         let still = still.filter(|_| is_open || self.stills.contains_key(&game.key));
         let still = still.map(|image| (image.path.clone(), Cut::whole(image, 960, 720)));
-        let still = Self::picture(&mut self.pictures, &mut self.stills, &game.key, still);
+        let still = Self::picture(&mut self.pictures, &mut self.stills, &game.key, still).or(glimpse);
         let year = look.year.map(|year| year.to_string());
         let facts: Vec<String> = look.developer.clone().into_iter().chain(year).collect();
         SpineFace {
@@ -543,6 +558,10 @@ impl App {
             exact: p.exact,
             open: p.open,
             flash: p.flash,
+            flies: p.flight.is_some(),
+            flight_x: p.flight.map_or(0.0, |f| f.x),
+            flight_width: p.flight.map_or(0.0, |f| f.width),
+            lift: p.flight.map_or(0.0, |f| f.lift),
         });
         let places: Vec<SpinePlace> = places.collect();
         // A game that closes keeps its last picture for as long as any of it can be seen.
@@ -564,7 +583,6 @@ impl App {
             words_edge: room.words_look.inset + room.words_look.thick,
             words_for: room.words_for,
             inset: room.look.inset,
-            head: room.look.head,
             thick: room.look.thick,
             pad: room.look.pad,
             across: room.across,
@@ -919,9 +937,10 @@ fn this_file(done: usize, of: usize, written: u64, total: u64) -> f32 {
     (share(written, total) * of.max(1) as f32 - done as f32).clamp(0.0, 1.0)
 }
 
-/// They are the next thing to be seen.
+/// They are among the next things to be seen, the first of them before the others.
 fn ready_paintings(pictures: &mut Pictures) {
-    PAINTINGS.iter().for_each(|system| drop(pictures.get(&painting(*system))));
+    // The newest request is served first.
+    PAINTINGS.iter().rev().for_each(|system| drop(pictures.get(&painting(*system))));
 }
 
 fn painting(system: System) -> Cut {

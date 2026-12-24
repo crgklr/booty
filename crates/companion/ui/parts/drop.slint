@@ -12,7 +12,6 @@ export struct ZoneLook {
     words-room: length,
     words-edge: length,
     inset: length,
-    head: length,
     thick: length,
     pad: length,
     // From one dash to the next.
@@ -136,9 +135,14 @@ export component DropZone inherits Rectangle {
     property <bool> focused: scope.has-focus && Keyboard.used;
     // It lights up: white, as every block does under a press, and stays so for as long as files are over it.
     out property <bool> lit: root.over || root.down;
-    property <color> on: root.lit ? Theme.ink : Theme.white;
-    background: root.lit ? Theme.white : touch.has-hover ? #000000.mix(Theme.pink, 0.1) : Theme.pink;
-    animate background { duration: root.lit ? 0ms : 90ms; }
+    // What is on it changes its color halfway, so that it never fades out.
+    property <float> light: root.lit ? 1 : 0;
+    animate light { duration: root.lit ? 0ms : 110ms; }
+    property <bool> bright: root.light > 0.5;
+    property <color> on: root.bright ? Theme.ink : Theme.white;
+    property <color> field: touch.has-hover ? #000000.mix(Theme.pink, 0.1) : Theme.pink;
+    animate field { duration: 90ms; }
+    background: Theme.white.mix(root.field, root.light);
     clip: true;
     accessible-role: button;
     accessible-label: @tr("Drop games here, or choose files");
@@ -165,18 +169,17 @@ export component DropZone inherits Rectangle {
 
     // Dashed while it waits, closed when files are over it or the keyboard is on it.
     property <length> inset: root.look.inset;
-    property <length> head: root.look.head;
     property <length> thick: root.look.thick;
     property <float> open: root.over || root.focused ? 0 : 1;
     animate open { duration: 160ms; easing: ease-out; }
     Outline {
         x: root.inset;
-        y: root.head;
+        y: root.inset;
         width: root.width - 2 * root.inset;
-        height: root.height - root.head - root.inset;
+        height: root.height - 2 * root.inset;
         look: root.look;
         moving: root.moving;
-        ink: root.lit ? Theme.pink : Theme.white;
+        ink: root.bright ? Theme.pink : Theme.white;
         open: root.open;
     }
 
@@ -210,8 +213,8 @@ export component DropZone inherits Rectangle {
         y: root.top;
         width: root.picture * 0.66;
         height: root.picture;
-        sheet: root.lit ? Theme.pink : Theme.white;
-        arrow: root.lit ? Theme.white : Theme.pink;
+        sheet: root.bright ? Theme.pink : Theme.white;
+        arrow: root.bright ? Theme.white : Theme.pink;
         moving: root.over;
     }
     for line[n] in root.lines: Words {
