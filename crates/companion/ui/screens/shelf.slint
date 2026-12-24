@@ -58,8 +58,9 @@ export global ShelfView {
     // How wide the open game is once it is open.
     in property <length> full;
     in property <int> games;
-    // This SD card has just been made.
+    // Something is done: this many games were added, or with 0, the SD card was made.
     in property <bool> fresh;
+    in property <int> added;
     // Games are dropped on the rest of the shelf, and some of it is always in sight.
     in property <length> room-x;
     in property <length> room-width;
@@ -260,7 +261,8 @@ component Bottom inherits Rectangle {
         x: Theme.margin;
         y: (root.height - self.tall - 22px - 24px * Theme.cap) / 2;
         text: ShelfView.band == Band.copying ? @tr("COPYING") : ShelfView.band == Band.art ? @tr("GETTING THE ART")
-            : ShelfView.band == Band.looking ? @tr("LOOKING") : ShelfView.name;
+            : ShelfView.band == Band.looking ? @tr("LOOKING")
+            : root.fresh && ShelfView.added > 0 ? @tr("1 GAME ADDED" | "{n} GAMES ADDED" % ShelfView.added) : ShelfView.name;
         room: root.wide - 2 * Theme.margin;
         largest: root.height * (root.busy ? 0.475 : 0.375);
         color: Theme.white;
@@ -287,7 +289,8 @@ component Bottom inherits Rectangle {
         Words {
             x: Theme.margin;
             y: 8px;
-            text: root.fresh ? @tr("Ready for games") : ShelfView.band == Band.resting ? ShelfView.size : ShelfView.title;
+            text: root.fresh && ShelfView.added == 0 ? @tr("Ready for games")
+                : root.fresh && ShelfView.notice == Notice.none ? @tr("Ready for the Pi") : ShelfView.band == Band.resting ? ShelfView.size : ShelfView.title;
             size: 24px;
             color: Theme.white;
         }

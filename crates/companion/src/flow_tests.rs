@@ -280,6 +280,34 @@ fn games_on_their_way_are_named_in_order() {
 }
 
 #[test]
+fn added_games_are_news_once_and_when_their_art_is_there() {
+    let mut flow = on_the_shelf(2);
+    assert_eq!(flow.take_added(), None);
+    let report = |names: &[&str]| AddReport { added: names.iter().map(|n| added(n)).collect(), ..Default::default() };
+    flow.drop_files(files(&["a.bin", "b.bin"]));
+    assert_eq!(news(&mut flow, News::Added(report(&["a", "b"]), shelf(4), None)), [Order::Art]);
+    assert_eq!(flow.take_added(), None, "the art is still coming");
+    // More of them stop the art, and it goes on after that.
+    assert_eq!(flow.drop_files(files(&["c.bin"])), [Order::Stop]);
+    let stopped = ArtReport { stopped: vec![Stopped::Cancelled], ..Default::default() };
+    news(&mut flow, News::ArtDone(stopped, shelf(4), None));
+    assert_eq!(news(&mut flow, News::Added(report(&["c"]), shelf(5), None)), [Order::Art]);
+    assert!(news(&mut flow, News::ArtDone(ArtReport::default(), done(5), None)).is_empty());
+    assert_eq!((flow.take_added(), flow.take_added()), (Some(3), None));
+    // Nothing new.
+    flow.drop_files(files(&["a.bin"]));
+    let there = refused("a.bin", Refused::AlreadyThere { title: "A".into() });
+    news(&mut flow, News::Added(AddReport { refused: vec![there], ..Default::default() }, done(5), None));
+    assert_eq!(flow.take_added(), None);
+    // What did not fit is the news.
+    flow.drop_files(files(&["d.bin", "e.bin"]));
+    let big = refused("e.bin", Refused::TooBig { title: "E".into(), needs: 2, free: 1 });
+    let end = AddReport { added: vec![added("d")], refused: vec![big], stopped: None };
+    news(&mut flow, News::Added(end, done(6), None));
+    assert_eq!(flow.take_added(), None);
+}
+
+#[test]
 fn an_sd_card_that_comes_back_carries_on() {
     let mut flow = on_the_shelf(2);
     flow.drop_files(files(&["a.bin", "b.bin"]));

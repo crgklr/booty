@@ -38,6 +38,7 @@ const SLIDE: Feel = Feel { speed: 21.0, damping: 1.0 };
 /// `Theme.ink`.
 /// How long the news of a new SD card stays: as long as its music.
 const CHEER: Duration = Duration::from_millis(4300);
+const CHEER_GAMES: Duration = Duration::from_millis(3200);
 const INK: slint::Color = slint::Color::from_rgb_u8(0x14, 0x10, 0x14);
 /// The window is without the system's title bar, and has what that did in it.
 const OWN_FRAME: bool = !cfg!(target_os = "macos");
@@ -91,6 +92,7 @@ pub struct App {
     ink: Rc<ink::Ink>,
     away: Spring,
     clock: Clock,
+    cheering: slint::Timer,
     began: Instant,
     frame: Instant,
     hovering: usize,
@@ -184,6 +186,7 @@ impl App {
             ink,
             away: Spring::resting(0.0),
             clock: Clock::default(),
+            cheering: slint::Timer::default(),
             began: now,
             frame: now,
             hovering: 0,
@@ -262,13 +265,20 @@ impl App {
         self.tell_the_ear();
     }
 
-    /// The new SD card's name flashes green for a while.
-    fn cheer(&self) {
-        self.window.global::<ShelfView>().set_fresh(true);
-        slint::Timer::single_shot(CHEER, || with_app(|app| app.window.global::<ShelfView>().set_fresh(false)));
+    /// The bar at the bottom is green for a while: these games are added, or with none, the SD card is new.
+    fn cheer(&self, added: usize, time: Duration) {
+        let view = self.window.global::<ShelfView>();
+        view.set_added(added as i32);
+        view.set_fresh(true);
+        let end = || with_app(|app| app.window.global::<ShelfView>().set_fresh(false));
+        self.cheering.start(slint::TimerMode::SingleShot, time, end);
     }
 
     fn tell_the_ear(&mut self) {
+        // Each game was heard when it landed.
+        if let Some(added) = self.flow.take_added() {
+            self.cheer(added, CHEER_GAMES);
+        }
         let notice = self.flow.card.as_ref().and_then(|card| card.notice.clone());
         let now = (self.flow.scene.clone(), notice);
         if now != self.heard {
@@ -276,7 +286,7 @@ impl App {
             if let Some(sound) = sound_of(&before, &self.heard) {
                 self.sounds.play(sound);
                 if sound == Sound::SetupDone {
-                    self.cheer();
+                    self.cheer(0, CHEER);
                 }
             }
         }

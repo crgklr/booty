@@ -164,6 +164,8 @@ pub struct Card {
     resumed: bool,
     /// The art was asked for since the last new game. What did not come will not come now.
     asked_for_art: bool,
+    /// Added since that was last said. It is said when nothing is left to do for them.
+    added: usize,
     then: Then,
 }
 
@@ -536,6 +538,7 @@ impl Flow {
             names: Vec::new(),
             waiting: 0,
             asked_for_art: false,
+            added: 0,
             then: Then::CarryOn,
         });
         self.scene = Scene::Shelf;
@@ -548,6 +551,14 @@ impl Flow {
             card.queue.append(&mut self.held);
         }
         self.carry_on()
+    }
+
+    /// How many games were added, once: when they are all there, with the art that can be had.
+    pub fn take_added(&mut self) -> Option<usize> {
+        let card = self.card.as_mut().filter(|card| self.scene == Scene::Shelf && card.work == Work::Resting)?;
+        let added = std::mem::take(&mut card.added);
+        // Trouble is the news then.
+        (added > 0 && !matches!(card.notice, Some(Notice::Full { .. } | Notice::Other(_)))).then_some(added)
     }
 
     fn work_ended(&mut self) -> Orders {
@@ -656,6 +667,7 @@ impl Flow {
         card.shelf = shelf;
         card.space = space.or(card.space);
         if !report.added.is_empty() {
+            card.added += report.added.len();
             card.asked_for_art = false;
         }
         let rest = card.waiting;
