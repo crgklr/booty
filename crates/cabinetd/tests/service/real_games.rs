@@ -53,6 +53,7 @@ fn request(library: &Library, id: i64) -> Game {
 const CVS: &str = "Capcom vs. SNK: Millennium Fight 2000";
 const PRO: &str = "Capcom vs. SNK: Millennium Fight 2000 Pro";
 const CVS2: &str = "Capcom vs. SNK 2: Mark of the Millennium 2001";
+const JUSTICE: &str = "Project Justice";
 const MVC2: &str = "Marvel vs. Capcom 2";
 
 /// What Booty does on top of the original tools, and what is there in the file: free play and the unlock in the code
@@ -189,7 +190,8 @@ fn every_choice_for_every_game_gives_what_the_original_tools_build() {
     assert_eq!(library.games(&Filter::default()).len(), 15);
     for game in library.games(&Filter::default()) {
         let GameKey::Catalog(id) = game.key else { panic!("{} is not known", game.title) };
-        let unlocks = rows.iter().any(|row| row.game == id && row.options.unlock);
+        // The original tools have no unlock for Project Justice.
+        let unlocks = game.title == JUSTICE || rows.iter().any(|row| row.game == id && row.options.unlock);
         assert_eq!(library.options(&game.key).unwrap().unlock, unlocks, "{}", game.title);
     }
     let next = Mutex::new(rows.iter());

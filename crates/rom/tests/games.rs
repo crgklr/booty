@@ -134,6 +134,7 @@ fn what_is_sent_differs_from_the_file() {
             match (&identity.naomi.as_ref().unwrap().serial, path.metadata().unwrap().len()) {
                 (b"BBG0", _) => Some((0xA972, [0x04, 0xE2])),
                 (b"BDV0", _) => Some((0x221A, [0x03, 0xE2])),
+                (b"BCL0", _) => Some((0x2BB2, [0xFF, 0x1F])),
                 // Another game has this serial too.
                 (b"ABC0", 125_829_120) => Some((0x240E, [0x07, 0xE3])),
                 _ => None,

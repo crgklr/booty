@@ -127,6 +127,8 @@ const PATCHES: &[Known] = &[
     patch!("MELTY BLOOD ACT CADENZA VER B", Mute, "Melty_Blood_Act_Cadenza_ver_a_no_attract.binpatch"),
     patch!("MELTY BLOOD ACTRESS AGAIN", FreePlay, "MeltyBloodActressAgain_freeplay.binpatch"),
     patch!("MELTY BLOOD ACTRESS AGAIN", Mute, "MeltyBloodActressAgain_no_attract.binpatch"),
+    // The game releases its hidden characters by how many minutes the cabinet has been on. This is the set it always has.
+    patch!("MOERO JUSTICE GAKUEN  JAPAN", Unlock, "Moero_Justice_Gakuen_Project_Justice_always_unlocked.binpatch"),
     patch!("MOERO JUSTICE GAKUEN  JAPAN", FreePlay, "Moero_Justice_Gakuen_Project_Justice_unlocked_freeplay.binpatch"),
     patch!("MOERO JUSTICE GAKUEN  JAPAN", Mute, "Moero_Justice_Gakuen_Project_Justice_unlocked_no_attract.binpatch"),
     patch!("STREET FIGHTER ZERO3 UPPER", FreePlay, "StreetFighterZero3Upper_freeplay.binpatch"),

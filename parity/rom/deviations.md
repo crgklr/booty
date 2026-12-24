@@ -101,7 +101,7 @@ let be changed as things are, so that it counts as the default; `parity/rom/imag
 
 `plan` also asks for more than the source does, so that nothing the board has saved can undo a choice: the
 unlocks of Marvel vs. Capcom 2, Capcom vs. SNK 2 and Capcom vs. SNK, and free play in Marvel vs. Capcom 2 and Capcom
-vs. SNK Pro, are put into the code as well
+vs. SNK Pro, are put into the code as well. Project Justice's unlock is Booty's own; the source has none
 (`assets/patches/*_always_*`), and Marvel vs. Capcom 2 and Capcom vs. SNK 2 run as a region of their own
 (`src/region.rs`). `crates/cabinetd/tests/service/real_games.rs` takes those bytes back out and compares the rest.
 
