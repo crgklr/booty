@@ -442,7 +442,7 @@ export component Shelf inherits Rectangle {
         width: root.key;
         height: root.band;
         text: @tr("Stop");
-        cue: Cue.back;
+        cue: Cue.set;
         enabled: !ShelfView.stopping;
         fill: Theme.char(0.12);
         text-color: self.enabled ? Theme.white : Theme.char(0.5);

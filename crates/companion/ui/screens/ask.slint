@@ -93,6 +93,7 @@ export component Ask inherits Rectangle {
         go => { AskView.keep(); }
     }
     go := Key {
+        near: root.erase ? Cue.eject : Cue.choose;
         x: keep.width;
         y: root.height - root.band;
         width: root.width - self.x;

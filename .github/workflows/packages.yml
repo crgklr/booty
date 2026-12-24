@@ -25,6 +25,10 @@ env:
   TESTED: -p booty-companion -p booty-outfit -p booty-library -p booty-rom -p booty-ui --features booty-companion/dev
   # Only a release started by hand has the login. No other build is told it, and each says that it cannot get art.
   RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+  # The Booty that a release puts on SD cards. Without the checksum, as in every other build, there is none.
+  BOOTY_VERSION: 0.2.0
+  BOOTY_IMAGE_URL: https://github.com/crgklr/booty/releases/download/v0.2.0/booty-0.2.0.img.xz
+  BOOTY_IMAGE_SHA256: ${{ github.event_name == 'workflow_dispatch' && inputs.release && '85d9f90e2b663d6ebe123ce5572f91281aa5d60675fef4609be0f204207af082' || '' }}
 
 jobs:
   mac:

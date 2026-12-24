@@ -48,7 +48,7 @@ A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOT
 | Windows | `Booty-Windows.zip`: `Booty.exe`, and next to it `booty-sd-writer.exe`, which it needs | 64-bit Windows, started on Server 2025 |
 | Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
 
-These are for tests only and are never handed to anyone: they have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. No other run is given them. Whoever has a package with the login in it can dig it out, as with any app.
+These are for tests only and are never handed to anyone: they have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. It also gets the address and checksum of the Booty image, from the top of `packages.yml`: change them there for a new Booty. No other run is given any of these. Whoever has a package with the login in it can dig it out, as with any app.
 
 ### Opening one, for testers
 

@@ -168,7 +168,7 @@ export component Making inherits Rectangle {
         width: round(root.width / 6 / 1px) * 1px;
         height: root.band;
         text: @tr("Stop");
-        cue: Cue.back;
+        cue: Cue.set;
         enabled: !MakingView.stopping;
         fill: Theme.char(0.12);
         text-color: self.enabled ? Theme.white : Theme.char(0.5);

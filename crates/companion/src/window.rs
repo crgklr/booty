@@ -128,6 +128,9 @@ pub fn run(world: World) -> anyhow::Result<()> {
         backend
     };
     backend.select()?;
+    // The desktop finds the name and the icon in booty.desktop by this.
+    #[cfg(target_os = "linux")]
+    slint::set_xdg_app_id("booty")?;
     let window = Companion::new()?;
     window.global::<Frame>().set_own(OWN_FRAME);
     let app = App::new(window.clone_strong(), world)?;
