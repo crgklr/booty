@@ -1,4 +1,4 @@
-# Builds Booty for Windows and packs it: packaging\windows.ps1 <folder for Booty-Windows.zip>. Runs on Windows.
+# Builds Booty for Windows and packs it: packaging\windows.ps1 <folder for Booty-Setup.exe>. Runs on Windows with Inno Setup 6.
 param([Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -23,7 +23,8 @@ try {
         $inside = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($program.FullName))
         if ($inside -match '(?i)vcruntime\d+\.dll|msvcp\d+\.dll|api-ms-win-crt') { throw "$program needs $($Matches[0])" }
     }
-    Compress-Archive -Force $folder (Join-Path $place 'Booty-Windows.zip')
+    $version = (cargo pkgid -p booty-companion) -replace '.*[#@]'
+    & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" "/DFiles=$folder" "/O$place" "$PSScriptRoot\windows.iss"
     Remove-Item -Recurse $folder
 } finally {
     Pop-Location

@@ -147,12 +147,21 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Booty for Windows
-          path: packed/Booty-Windows.zip
+          path: packed/Booty-Setup.exe
           if-no-files-found: error
       - name: Start
         run: |
-          Expand-Archive packed\Booty-Windows.zip "$env:RUNNER_TEMP\unpacked"
-          $app = Start-Process "$env:RUNNER_TEMP\unpacked\Booty\Booty.exe" -PassThru
+          # As winget does it.
+          $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $setup = Start-Process packed\Booty-Setup.exe $quiet -PassThru -Wait
+          if ($setup.ExitCode) { throw "The installer ended with $($setup.ExitCode)" }
+          $key = '{7C1E6B52-3D0A-4E0B-9C57-B00755DCA2D1}_is1'
+          $entry = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$key"
+          "$($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher) in $($entry.InstallLocation)"
+          $shortcut = Get-ChildItem -Recurse "$env:APPDATA\Microsoft\Windows\Start Menu" -Filter Booty.lnk
+          if (-not $shortcut) { throw 'It is not in the Start menu' }
+          if (-not (Test-Path "$($entry.InstallLocation)booty-sd-writer.exe")) { throw 'The helper is not there' }
+          $app = Start-Process "$($entry.InstallLocation)Booty.exe" -PassThru
           Start-Sleep 25
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -165,6 +174,9 @@ jobs:
           python crates\companion\packaging\drawn.py screen.bmp
           if ($LASTEXITCODE) { throw 'Its first screen is not there' }
           Stop-Process $app
+          $app.WaitForExit()
+          Start-Process $entry.UninstallString.Trim('"') $quiet -Wait
+          if (Test-Path "$($entry.InstallLocation)Booty.exe") { throw 'It is still there after it was uninstalled' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -267,3 +279,30 @@ jobs:
       - run: crates/companion/packaging/homebrew.sh "${GITHUB_REF_NAME#v}" Booty.dmg
         env:
           HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
+
+  winget:
+    needs: release
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Booty for Windows
+      - shell: bash
+        run: crates/companion/packaging/winget.sh "${GITHUB_REF_NAME#v}" Booty-Setup.exe winget
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: For winget
+          path: winget
+      - name: Ask winget to take it
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { '::notice::There is no secret WINGET_TOKEN, so winget was not told of this version.'; exit }
+          Invoke-WebRequest https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe).Hash -ne '63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413') { throw 'This is not the wingetcreate that was asked for' }
+          .\wingetcreate.exe submit --prtitle "crgklr.Booty version $($env:GITHUB_REF_NAME.TrimStart('v'))" winget
+          if ($LASTEXITCODE) { throw 'It was not sent' }

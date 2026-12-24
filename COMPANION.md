@@ -47,12 +47,12 @@ A new version:
 1. Set `version` in `Cargo.toml`. If the Booty for the SD card is new too, put it in a draft release of its version, and its address and checksum at the top of `release.yml`.
 2. Push that, and then the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
-The run tests, packs and starts the app on every system, adds the packages to the release, publishes it, and updates [the Homebrew tap](https://github.com/crgklr/homebrew-booty) with the key in the secret `HOMEBREW_TAP_KEY`. It stops before that if the tag is not the version in `Cargo.toml`, or the Booty for the SD card is not there.
+The run tests, packs and starts the app on every system, adds the packages to the release, publishes it, and updates [the Homebrew tap](https://github.com/crgklr/homebrew-booty) with the key in the secret `HOMEBREW_TAP_KEY`. With a token in the secret `WINGET_TOKEN` it also asks [winget](https://github.com/microsoft/winget-pkgs) to take the version; Microsoft checks each one before people get it. It stops before that if the tag is not the version in `Cargo.toml`, or the Booty for the SD card is not there.
 
 | System | Package | Runs on |
 |---|---|---|
 | Mac | `Booty.dmg`: one app for Apple's own chips and Intel's | made for macOS 11 and newer, started on 15 |
-| Windows | `Booty-Windows.zip`: `Booty.exe`, and next to it `booty-sd-writer.exe`, which it needs | 64-bit Windows, started on Server 2025 |
+| Windows | `Booty-Setup.exe`, which installs `Booty.exe` and the `booty-sd-writer.exe` it needs, for one person | 64-bit Windows, started on Server 2025 |
 | Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
 
 Only a version has the ScreenScraper login, from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and a Booty to put on SD cards. A run started by hand makes packages for tests, which stay with the run: they have neither, say so when asked for either, and are never handed to anyone. Whoever has a package with the login in it can dig it out, as with any app.
@@ -72,10 +72,9 @@ A Mac run by a school or a company may not allow this. ([Apple's page](https://s
 
 **Windows.**
 
-1. Before unpacking, right-click `Booty-Windows.zip`, choose Properties, tick Unblock at the bottom if it is there, and press OK.
-2. Right-click the zip again and choose Extract All. Do not start Booty from inside the zip: it needs the other file next to it.
-3. Open `Booty.exe`. If a blue window says "Windows protected your PC", press More info, then Run anyway.
-4. When an SD card is written, Windows asks whether "Booty SD Card Writer" may make changes, and says that its publisher is unknown. That is the helper.
+1. Open `Booty-Setup.exe`. If a blue window says "Windows protected your PC", press More info, then Run anyway.
+2. Press Install. Booty is in the Start menu from then on.
+3. When an SD card is written, Windows asks whether "Booty SD Card Writer" may make changes, and says that its publisher is unknown. That is the helper.
 
 Where Smart App Control is on, Windows 11 blocks Booty, and there is no way to let one app through. It can only be turned off for the whole computer, in Windows Security under App & browser control. Do not do that for a test: use another computer. A computer run by a company may not allow Booty either. ([Microsoft on SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation))
 
