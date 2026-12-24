@@ -1,0 +1,32 @@
+<!doctype html><!-- The banner of the README: banner.png is this page at 1280x420, drawn at twice the size. --><meta charset=utf-8><style>
+@font-face{font-family:P;src:url(../crates/ui/assets/fonts/BootyPoster.ttf)}
+*{margin:0;box-sizing:border-box}body{width:1280px;height:420px;display:flex;background:#141014;overflow:hidden}
+.y{width:516px;height:420px;background:#ffc800;color:#141014;position:relative;overflow:hidden}
+.b{position:absolute;left:32px;top:32px;width:206px;height:206px;overflow:hidden}
+.b img{position:absolute;width:256.56px;left:-25.56px;top:-29.56px}
+.n{width:384px;height:420px;position:relative;background:#f26b3a;overflow:hidden}
+.n i{position:absolute;inset:0 0 112px 0;background:url(../crates/ui/assets/paintings/naomi.jpg) 50% 45%/480px}
+.n b{position:absolute;left:24px;bottom:20px;font:104px/.72 P;color:#141014}
+.s{width:95px;height:420px;position:relative;overflow:hidden}
+.s b{position:absolute;left:0;width:95px;top:22px;writing-mode:vertical-rl;font:49px/95px P;white-space:nowrap}
+.s i{position:absolute;left:0;right:0;bottom:0;height:112px}
+</style><div class=y><div class=b><img src=../crates/companion/packaging/booty.png></div></div>
+<div class=n><i></i><b>NAOMI</b></div>
+<div class=s style="background:#4a2fc4;color:#fff"><b>NAOMI 2</b><i style="background:url(../crates/ui/assets/paintings/naomi2.jpg) 0 -34px/292px"></i></div>
+<div class=s style="background:#a9cdd8;color:#141014"><b>ATOMISWAVE</b><i style="background:url(../crates/ui/assets/paintings/atomiswave.jpg) 71% 60%/330px"></i></div>
+<div class=s style="background:#1c66b8;color:#fff"><b>TRIFORCE</b><i style="background:url(../crates/ui/assets/paintings/triforce.jpg) 68% 15%/330px"></i></div>
+<div class=s style="background:#ddb45f;color:#141014"><b>CHIHIRO</b><i style="background:url(../crates/ui/assets/paintings/chihiro.jpg) 45% 60%/300px"></i></div>
+<script>
+const lines=['TOUCHSCREEN','NETBOOT','LOADER','FOR ARCADES'];
+document.fonts.ready.then(async()=>{await document.fonts.load('40px P');
+const y=document.querySelector('.y');
+const c=document.createElement('canvas').getContext('2d');
+// three lines, each as wide as its room, beside and below the B
+const put=(text,x,w,base)=>{c.font='100px P';const m=c.measureText(text),k=w/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)*100;const d=document.createElement('div');d.textContent=text;d.style.cssText=`position:absolute;white-space:nowrap;font:${k}px/1 P;left:${x+m.actualBoundingBoxLeft*k/100}px;`;y.append(d);const a=m.actualBoundingBoxAscent*k/100;const r=document.createRange();d.style.top='0px';const f=m.fontBoundingBoxAscent*k/100,g=m.fontBoundingBoxDescent*k/100;d.style.top=(base-(k/2+(f-g)/2))+'px';return a};
+
+const m=[];for(const l of lines){m.push(put(l,261.4,222.6,0));y.lastChild.remove()}
+const gap=(204.4-m.reduce((a,b)=>a+b))/3;
+let b=32;lines.forEach((l,i)=>{b+=m[i];put(l,261.4,222.6,b);b+=gap});
+put('BOOTY',32,452,388);
+document.title='ok'});
+</script>

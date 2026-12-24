@@ -1,12 +1,21 @@
-<p align="center"><img src="crates/ui/assets/booty.png" width="200" alt="Booty"></p>
+<a href="https://crgklr.github.io/booty/"><img src="docs/banner.png" width="100%" alt="Booty: touchscreen netboot loader for arcades. NAOMI, NAOMI 2, Atomiswave, Triforce, Chihiro."></a>
 
 # Booty
 
-A touchscreen front end for real Sega arcade hardware: NAOMI, NAOMI 2, Atomiswave, Triforce and Chihiro.
+A touchscreen netboot loader for real Sega arcade hardware: NAOMI, NAOMI 2, Atomiswave, Triforce and Chihiro.
 
 It runs on a Raspberry Pi with a touchscreen on the cabinet's door. You browse the games you own, with their art and gameplay video, and tap PLAY. Booty sends the game to the arcade board over a network cable.
 
-**See it: [crgklr.github.io/booty](https://crgklr.github.io/booty/)**
+**See it move: [crgklr.github.io/booty](https://crgklr.github.io/booty/)**
+
+| | |
+|---|---|
+| <img src="https://crgklr.github.io/booty-media/readme/home.webp" width="100%" alt="The first screen: the systems you have games for, with how many"> | <img src="https://crgklr.github.io/booty-media/readme/shelf.webp" width="100%" alt="Games stand side by side like books. Marvel vs. Capcom 2 is open and playing, with a PLAY button"> |
+| **Pick a system** | **Flip through your games** |
+| <img src="https://crgklr.github.io/booty-media/readme/game.webp" width="100%" alt="The page of Marvel vs. Capcom 2, with its video, who is in it, and PLAY"> | <img src="https://crgklr.github.io/booty-media/readme/options.webp" width="100%" alt="The options of a game: characters unlocked, difficulty, free play and attract sound"> |
+| **See what is in it** | **Set it up from the door** |
+| <img src="https://crgklr.github.io/booty-media/readme/sending.webp" width="100%" alt="A game on its way to the cabinet: 64 percent, 51 seconds to go"> | <img src="https://crgklr.github.io/booty-media/readme/playing.webp" width="100%" alt="EYES UP: the game is on the cabinet"> |
+| **Send it** | **Play** |
 
 ## What it does
 
@@ -24,7 +33,9 @@ An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
 
 - Makes the SD card.
 - Copies your games to it when you drop them on the window, and recognizes each one by what is inside.
-- Downloads their art and gameplay video, with your own free ScreenScraper account.
+- Downloads their art and gameplay video while the next games copy, with your own free ScreenScraper account.
+
+<img src="https://crgklr.github.io/booty-media/readme/app.webp" width="100%" alt="The Booty app: games stand side by side on an SD card, with one open and playing, a block that says Drop games here, and Eject">
 
 [COMPANION.md](COMPANION.md) has the details.
 
@@ -32,17 +43,31 @@ An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
 
 Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, from a Raspberry Pi 3 Model B.
 
-- **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen. Booty also draws for 1024x600 and 800x480 touchscreens, which nobody has tried on real ones yet.
-- **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and smaller screens.
-- **The Booty app is in testing.** It made its first real SD card on December 23, 2026, on Linux. It needs more testing on Mac and Windows.
-- **Nothing to download yet,** neither the app nor a ready-made SD card. You can build both from the code.
+- **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen, with version 0.1.0. Booty also draws for 1024x600 and 800x480 touchscreens, which nobody has tried on real ones yet.
+- **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and real 1024x600 and 800x480 touchscreens.
+- **The Booty app is in testing.** It makes real SD cards on Linux. Nobody has made one on a Mac or a Windows PC yet.
+- **Nothing to download yet.** Version 0.3.0 will be the first, once it has run on a real cabinet. It will come as an app for Mac, Windows and Linux, and through Homebrew and winget. Until then, you can build it from the code.
 
 ## What you need
 
 - A NAOMI-family arcade board set up for network loading, with a NetDIMM and a zero key chip
-- A Raspberry Pi and a touchscreen
+- A Raspberry Pi and a touchscreen (see below)
+- A network cable between the two
+- An SD card of 16 GB or more
 - Your own game files
 - A free ScreenScraper account, for the art and video
+
+### Touchscreens
+
+Works with Waveshare HDMI touchscreens that are **capacitive** and connect by USB or USB-C.
+
+Supported resolutions:
+
+- 1280 × 800
+- 1024 × 600
+- 800 × 480
+
+Booty picks the right one by itself. Check the name before you buy: Waveshare's resistive screens are called nearly the same, and touch does not work on them.
 
 **No games, game art or gameplay video are included, and Booty does not download games.**
 
