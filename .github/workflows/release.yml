@@ -148,6 +148,7 @@ jobs:
           path: packed/Booty-Setup.exe
           if-no-files-found: error
       - name: Start
+        timeout-minutes: 10
         run: |
           # As winget does it.
           $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
@@ -172,7 +173,9 @@ jobs:
           python crates\companion\packaging\drawn.py screen.bmp
           if ($LASTEXITCODE) { throw 'Its first screen is not there' }
           # As the app updates itself: over the one that is open, and then it opens again.
-          Start-Process packed\Booty-Setup.exe '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FORCECLOSEAPPLICATIONS', '/REOPEN=1' -Wait
+          # -Wait would also wait for the Booty it opens.
+          $setup = Start-Process packed\Booty-Setup.exe '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FORCECLOSEAPPLICATIONS', '/REOPEN=1' -PassThru
+          if (-not $setup.WaitForExit(180000)) { throw 'The installer did not finish' }
           Start-Sleep 10
           if (-not $app.HasExited) { throw 'The old one is still open' }
           $app = Get-Process Booty -ErrorAction SilentlyContinue
