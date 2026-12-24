@@ -104,7 +104,7 @@ fn a_broken_download_is_tried_again() {
     let wrong = png(400, 100, 9);
     shop.server
         .on("11/wheel(wor)", [Reply::CutOff(shop.logo.clone()), Reply::File(wrong), Reply::File(shop.logo.clone())]);
-    shop.server.on("jeuInfos/11", [Reply::File(game_facts("wheel", "wor", &sha1(&shop.logo)))]);
+    shop.server.on("jeuInfos/11", [Reply::File(game_facts(&[("wheel", "wor", sha1(&shop.logo))]))]);
     shop.server.on("11/video", [Reply::Status(503, ""), Reply::Slow(shop.clip.clone())]);
     let report = fetch(&shop.card());
     assert_eq!((report.got, report.without, report.stopped), (5, vec![], vec![]));
@@ -173,10 +173,9 @@ fn a_changed_file_is_taken_only_if_it_fits() {
     let try_with = |logo: Vec<u8>, new: Vec<u8>, shot: Vec<u8>| {
         let shop = Shop::new();
         shop.server.on("t_1080p/shot.jpg", [Reply::File(shot)]);
-        let facts = |kind, region, data: &[u8]| Reply::File(game_facts(kind, region, &sha1(data)));
-        // The logo is asked for first, and there is one thread.
         shop.server.on("ssuserInfos", [Reply::File(user(1, 0, 100))]);
-        shop.server.on("jeuInfos/11", [facts("wheel", "wor", &logo), facts("video", "", &new)]);
+        let facts = game_facts(&[("wheel", "wor", sha1(&logo)), ("video", "", sha1(&new))]);
+        shop.server.on("jeuInfos/11", [Reply::File(facts)]);
         shop.server.on("11/wheel(wor)", [Reply::File(logo)]);
         shop.server.on("11/video", [Reply::File(new)]);
         let report = fetch(&shop.card());

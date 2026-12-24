@@ -142,6 +142,13 @@ pub fn user(threads: u32, used: u32, most: u32) -> Vec<u8> {
     .into_bytes()
 }
 
-pub fn game_facts(kind: &str, region: &str, sha1: &str) -> Vec<u8> {
-    format!(r#"{{"response":{{"jeu":{{"id":"11","medias":[{{"type":"{kind}","region":"{region}","sha1":"{}","format":"png"}}]}}}}}}"#, sha1.to_uppercase()).into_bytes()
+/// Everything the site has of a game: kind, region and checksum of each file.
+pub fn game_facts(files: &[(&str, &str, String)]) -> Vec<u8> {
+    let medias: Vec<String> = (files.iter())
+        .map(|(kind, region, sha1)| {
+            let sha1 = sha1.to_uppercase();
+            format!(r#"{{"type":"{kind}","region":"{region}","sha1":"{sha1}","format":"png"}}"#)
+        })
+        .collect();
+    format!(r#"{{"response":{{"jeu":{{"id":"11","medias":[{}]}}}}}}"#, medias.join(",")).into_bytes()
 }

@@ -18,6 +18,7 @@
 //! `BOOTY_DEV_STAGE` and `BOOTY_DEV_PACE` are how many ms a stage and a small step take. With `BOOTY_DEV_NO_SITE` the
 //! build cannot download art, and with `BOOTY_DEV_NO_IMAGE` it has no Booty. With `BOOTY_DEV_REAL` the games and the art
 //! are really read, from `BOOTY_DEV_FOLDER/1/BOOTY GAMES`.
+//! `BOOTY_DEV_AWAY` is then a folder like `Art` with the art of some games, which is moved over as if it were downloaded.
 //! With `BOOTY_DEV_BIG` every game of the catalog is there, by name only, with the art that is in that folder.
 
 use crate::{
@@ -28,7 +29,7 @@ use crate::{
 };
 use anyhow::{Context, bail};
 use booty_cardmaker::{Download, DriveId, Problem, Sha256, Source, Stage, pretend::Pretend};
-use booty_library::{Filter, GameKey, Inside, Library, Places, ReadInside, ReadProblem};
+use booty_library::{Art, Filter, GameKey, Inside, Library, Places, ReadInside, ReadProblem};
 use booty_outfit::{
     AddReport, AddStep, ArtReport, ArtStep, Cancel, Card, CardGame, CardProblem, GameArt, Login, OpenProblem, Outfit,
     ScanStep, Setup, Shelf, Site, Space, Stopped, pretend,
@@ -36,7 +37,7 @@ use booty_outfit::{
 use slint::ComponentHandle;
 use std::{
     cell::RefCell,
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     env,
     path::{Path, PathBuf},
     sync::{
@@ -51,6 +52,13 @@ struct Staged {
     inner: Box<dyn Outfit>,
     shelf: Option<Shelf>,
     space: Space,
+    away: Option<Away>,
+}
+
+struct Away {
+    folder: PathBuf,
+    art: HashMap<i64, Vec<Art>>,
+    pace: Duration,
 }
 
 struct NameOnly;
@@ -62,9 +70,19 @@ impl ReadInside for NameOnly {
 }
 
 impl Staged {
-    fn real(folder: &Path, setup: &Setup) -> Result<Self, OpenProblem> {
+    fn real(folder: &Path, setup: &Setup, pace: Duration) -> Result<Self, OpenProblem> {
         let space = Space { free: 60_200_000_000, total: 64_000_000_000 };
-        Ok(Self { inner: Box::new(Card::open(folder, setup)?), shelf: None, space })
+        let away = env::var_os("BOOTY_DEV_AWAY").map(PathBuf::from).and_then(|away| {
+            let places = Places {
+                catalog: setup.catalog.clone(),
+                media: folder.join("Art"),
+                games: folder.join("Games"),
+                data: setup.cache.join("away"),
+            };
+            let art = Library::open(places).ok()?.art().ok()?;
+            Some(Away { folder: away, art, pace })
+        });
+        Ok(Self { inner: Box::new(Card::open(folder, setup)?), shelf: None, space, away })
     }
 
     fn big(folder: &Path) -> anyhow::Result<Self> {
@@ -90,7 +108,12 @@ impl Staged {
         });
         let shelf = Shelf { games: games.collect(), ..Shelf::default() };
         let space = Space { free: 201_000_000_000, total: 256_000_000_000 };
-        Ok(Self { inner: Box::new(pretend::Card::new(folder, 0, Duration::ZERO)), shelf: Some(shelf), space })
+        Ok(Self {
+            inner: Box::new(pretend::Card::new(folder, 0, Duration::ZERO)),
+            shelf: Some(shelf),
+            space,
+            away: None,
+        })
     }
 }
 
@@ -108,10 +131,44 @@ impl Outfit for Staged {
         if self.shelf.is_some() { Ok(self.shelf()) } else { self.inner.scan(cancel, step) }
     }
     fn add(&self, dropped: &[PathBuf], cancel: &Cancel, step: &mut dyn FnMut(AddStep)) -> AddReport {
-        self.inner.add(dropped, cancel, step)
+        let Some(away) = &self.away else { return self.inner.add(dropped, cancel, step) };
+        // As slow as an SD card, more or less.
+        self.inner.add(dropped, cancel, &mut |now| {
+            step(now);
+            std::thread::sleep(away.pace / 30);
+        })
     }
     fn fetch_art(&self, login: Option<&Login>, cancel: &Cancel, step: &mut dyn FnMut(ArtStep)) -> ArtReport {
-        self.inner.fetch_art(login, cancel, step)
+        let Some(away) = &self.away else { return self.inner.fetch_art(login, cancel, step) };
+        let mut report = ArtReport::default();
+        let lacking = self.inner.shelf().games.into_iter().filter(|game| game.art.have < game.art.of);
+        let jobs: Vec<_> = lacking
+            .filter_map(|game| match game.key {
+                GameKey::Catalog(id) => Some((away.art.get(&id)?, game)),
+                _ => None,
+            })
+            .collect();
+        let of = jobs.iter().map(|(art, _)| art.len()).sum();
+        let total = jobs.iter().flat_map(|(art, _)| art.iter()).map(|art| art.bytes).sum();
+        for (art, game) in jobs {
+            for one in art {
+                let (title, done) = (game.title.clone(), report.got);
+                step(ArtStep::Coming { title, done, of, bytes: report.bytes, total });
+                std::thread::sleep(away.pace);
+                for file in
+                    [Some(&one.path), one.clip.as_ref().and_then(|clip| clip.poster.as_ref())].into_iter().flatten()
+                {
+                    let to = self.folder().join("Art").join(file);
+                    let _ = to.parent().map(std::fs::create_dir_all);
+                    let _ = std::fs::rename(away.folder.join(file), to);
+                }
+                report.got += 1;
+                report.bytes += one.bytes;
+            }
+            let _ = self.inner.scan(cancel, &mut |_| ());
+            step(ArtStep::GameDone { key: game.key });
+        }
+        report
     }
 }
 
@@ -156,7 +213,7 @@ pub fn world() -> anyhow::Result<Option<World>> {
                 _ if big => {
                     Arc::new(Staged::big(folder).map_err(|e| OpenProblem::Catalog(e.to_string()))?) as Arc<dyn Outfit>
                 }
-                Some(setup) => Arc::new(Staged::real(folder, setup)?),
+                Some(setup) => Arc::new(Staged::real(folder, setup, pace)?),
                 None => Arc::new(pretend::Card::new(folder, count.load(Ordering::Relaxed), pace)),
             })
         }),
