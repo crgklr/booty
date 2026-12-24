@@ -1,8 +1,8 @@
-<a href="https://crgklr.github.io/booty/"><img src="docs/banner.png" width="100%" alt="Booty: touchscreen netboot loader for arcades. NAOMI, NAOMI 2, Atomiswave, Triforce, Chihiro."></a>
+<a href="https://crgklr.github.io/booty/"><img src="docs/banner.png" width="100%" alt="Booty: netboot loader for NAOMI arcade systems. NAOMI, NAOMI 2, Atomiswave, Triforce, Chihiro."></a>
 
 # Booty
 
-A touchscreen netboot loader for real Sega arcade hardware: NAOMI, NAOMI 2, Atomiswave, Triforce and Chihiro.
+A netboot loader for NAOMI arcade systems, on a touchscreen: NAOMI, NAOMI 2, Atomiswave, Triforce and Chihiro.
 
 It runs on a Raspberry Pi with a touchscreen on the cabinet's door. You browse the games you own, with their art and gameplay video, and tap PLAY. Booty sends the game to the arcade board over a network cable.
 

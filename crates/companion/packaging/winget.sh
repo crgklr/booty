@@ -42,7 +42,7 @@ PackageName: Booty
 PackageUrl: https://github.com/crgklr/booty
 License: GPL-3.0-only
 LicenseUrl: https://github.com/crgklr/booty/blob/main/LICENSE
-ShortDescription: Gets an SD card ready for Booty, a touchscreen game picker for a Sega NAOMI arcade cabinet.
+ShortDescription: Gets an SD card ready for Booty, a netboot loader for Sega NAOMI arcade systems.
 Tags:
 - arcade
 - naomi
