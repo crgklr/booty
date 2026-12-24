@@ -1,4 +1,4 @@
-<a href="https://crgklr.github.io/booty/"><img src="docs/banner.png" width="100%" alt="Booty: netboot loader for NAOMI arcade systems. NAOMI, NAOMI 2, Atomiswave, Triforce, Chihiro."></a>
+<a href="https://crgklr.github.io/booty/"><img src="docs/booty-banner.png" width="100%" alt="Booty: netboot loader for NAOMI arcade systems. NAOMI, NAOMI 2, Atomiswave, Triforce, Chihiro."></a>
 
 # Booty
 
