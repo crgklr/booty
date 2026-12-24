@@ -59,6 +59,10 @@ struct Item {
     open: Spring,
     flash: f32,
     fly: Option<Fly>,
+    /// It stands where it was copied, after all the others, until its art is there.
+    held: bool,
+    /// Another stood before it and flew away: that place closes.
+    gap: Spring,
 }
 
 /// From where it was copied, with the width it had there, to its place: `way` goes from 0 to 1.
@@ -92,6 +96,8 @@ pub struct Row {
     height: f32,
     open: Option<usize>,
     landed: bool,
+    /// One of `coming` became a game where it stands, and has not been counted since.
+    turned: bool,
 }
 
 impl Default for Row {
@@ -114,34 +120,60 @@ impl Default for Row {
             height: 0.0,
             open: None,
             landed: false,
+            turned: false,
         }
     }
 }
 
 impl Row {
-    /// Takes in what is on the SD card now. A game that is `new` turns white as after a hit. It flies to its place from
-    /// where it was copied, or grows in there.
-    pub fn set(&mut self, keys: &[&GameKey], new: bool) {
+    /// Takes in what is on the SD card now. A game that is `new` turns white as after a hit. The last `held` of them wait
+    /// where they were copied. The others fly from there to their places, or grow in.
+    pub fn set(&mut self, keys: &[&GameKey], held: usize, new: bool) {
         let open = self.open.and_then(|n| self.items.get(n)).map(|item| item.key.clone());
-        let copied = self.coming.first().filter(|_| new).map(|first| {
-            let left: f32 = self.items.iter().map(|item| item.width.at.max(0.0)).sum();
-            (left - self.scroll.at + self.leaving.at.max(0.0), first.at)
-        });
-        let mut before = std::mem::take(&mut self.items);
-        for key in keys {
-            let item = match before.iter().position(|item| item.key == **key) {
-                Some(n) => before.swap_remove(n),
-                None => Item {
-                    key: (*key).clone(),
-                    width: Spring::resting(0.0),
-                    open: Spring::resting(0.0),
-                    flash: if new { 1.0 } else { 0.0 },
-                    fly: copied.map(|(from, width)| Fly {
-                        from,
-                        width,
-                        way: Spring { target: 1.0, ..Spring::resting(0.0) },
-                    }),
-                },
+        let mut edge = -self.scroll.at;
+        let mut before: Vec<(f32, Item)> = Vec::new();
+        for item in std::mem::take(&mut self.items) {
+            let x = edge + item.gap.at.max(0.0);
+            edge = x + item.width.at.max(0.0);
+            before.push((x, item));
+        }
+        let copied = self.coming.first().filter(|_| new).map(|first| (edge + self.leaving.at.max(0.0), *first));
+        let fly = |from: f32, width: f32| Fly { from, width, way: Spring { target: 1.0, ..Spring::resting(0.0) } };
+        let still = Spring::resting(0.0);
+        for (n, key) in keys.iter().enumerate() {
+            let held = n + held >= keys.len();
+            let was = before.iter().position(|(_, item)| item.key == **key);
+            let item = match was {
+                Some(n) if new && before[n].1.held && !held => {
+                    let (x, item) = before.remove(n);
+                    // What it leaves behind closes in front of the next one.
+                    let (width, gap) = (item.width.at.max(0.0), item.gap.at.max(0.0));
+                    let hole = before[n..].iter_mut().find(|(_, next)| next.held).map(|(_, next)| &mut next.gap);
+                    hole.unwrap_or(&mut self.leaving).at += width + gap;
+                    Item { width: still, flash: 1.0, fly: Some(fly(x, width)), held, gap: still, ..item }
+                }
+                Some(n) => Item { held, ..before.remove(n).1 },
+                None => {
+                    let mut item = Item {
+                        key: (*key).clone(),
+                        width: still,
+                        open: still,
+                        flash: if new { 1.0 } else { 0.0 },
+                        fly: None,
+                        held,
+                        gap: still,
+                    };
+                    match copied {
+                        Some((_, first)) if held && !self.turned => {
+                            (item.width, item.gap) = (first, std::mem::replace(&mut self.leaving, still));
+                            self.coming.remove(0);
+                            self.turned = true;
+                        }
+                        Some((x, first)) if !held => item.fly = Some(fly(x, first.at)),
+                        _ => {}
+                    }
+                    item
+                }
             };
             self.items.push(item);
         }
@@ -152,9 +184,24 @@ impl Row {
         }
     }
 
+    /// Whether any of this game can be seen open.
+    pub fn is_open(&self, key: &GameKey) -> bool {
+        self.items.iter().any(|item| item.key == *key && (item.open.target > 0.0 || item.open.at > 0.01))
+    }
+
+    /// How many wait where they were copied.
+    pub fn held(&self) -> usize {
+        self.items.iter().filter(|item| item.held).count()
+    }
+
+    /// A game is on its way to its place.
+    pub fn flies(&self) -> bool {
+        self.items.iter().any(|item| item.fly.is_some())
+    }
+
     /// So many games are still on their way. The first of them is kept in sight.
     pub fn coming(&mut self, many: usize) {
-        if self.coming.len() == many {
+        if !std::mem::take(&mut self.turned) && self.coming.len() == many {
             return;
         }
         if many < self.coming.len() {
@@ -305,7 +352,10 @@ impl Row {
         for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open]) {
             *spring = Spring::resting(spring.target);
         }
-        self.items.iter_mut().for_each(|item| item.fly = None);
+        for item in &mut self.items {
+            self.landed |= item.fly.take().is_some();
+            item.gap = Spring::resting(0.0);
+        }
         for spring in
             self.coming.iter_mut().chain([&mut self.leaving, &mut self.room, &mut self.scroll, &mut self.full])
         {
@@ -317,6 +367,7 @@ impl Row {
     pub fn tick(&mut self, dt: f32) {
         for item in &mut self.items {
             item.width.step(dt, PUSH);
+            item.gap.step(dt, PUSH);
             item.open.step(dt, Feel { damping: 1.0, ..PUSH });
             item.flash = (item.flash - dt / FLASH).max(0.0);
             if let Some(fly) = &mut item.fly {
@@ -343,6 +394,7 @@ impl Row {
         let mut still = true;
         for item in &mut self.items {
             still &= item.width.settle(0.3) & item.open.settle(0.004) & (item.flash == 0.0) & item.fly.is_none();
+            still &= item.gap.settle(0.3);
         }
         for spring in self.coming.iter_mut().chain([&mut self.leaving]) {
             still &= spring.settle(0.3);
@@ -353,7 +405,8 @@ impl Row {
     /// The games in order, then the one leaving and those on their way, and the drop zone. On whole pixels, so no seam ever shows.
     pub fn places(&self) -> (Vec<Place>, Vec<Place>, Zone) {
         let mut edge = -self.scroll.at;
-        let mut place = |width: f32, open: f32, flash: f32, fly: Option<&Fly>| {
+        let mut place = |gap: f32, width: f32, open: f32, flash: f32, fly: Option<&Fly>| {
+            edge += gap.max(0.0);
             let x = edge.round();
             edge += width.max(0.0);
             let flight = fly.map(|fly| {
@@ -368,10 +421,13 @@ impl Row {
             Place { x, width: edge.round() - x, exact: width.max(0.0), open, flash, flight }
         };
         let games: Vec<Place> = (self.items.iter())
-            .map(|i| place(i.width.at, i.open.at.clamp(0.0, 1.0), i.flash, i.fly.as_ref()))
+            .map(|i| place(i.gap.at, i.width.at, i.open.at.clamp(0.0, 1.0), i.flash, i.fly.as_ref()))
             .collect();
-        let coming =
-            [&self.leaving].into_iter().chain(&self.coming).map(|spring| place(spring.at, 0.0, 0.0, None)).collect();
+        let coming = [&self.leaving]
+            .into_iter()
+            .chain(&self.coming)
+            .map(|spring| place(0.0, spring.at, 0.0, 0.0, None))
+            .collect();
         // It stands at the end of the shelf, over the games that are scrolled out of sight, and never leaves a gap.
         let exact = (self.width - self.room.at).min(edge).max(0.0);
         let x = exact.round();
@@ -405,7 +461,7 @@ mod tests {
     fn row(n: i64) -> Row {
         let mut row = Row::default();
         row.size(1104.0, 600.0, 600.0, 216.0);
-        row.set(&keys(n).iter().collect::<Vec<_>>(), false);
+        row.set(&keys(n).iter().collect::<Vec<_>>(), 0, false);
         row
     }
 
@@ -523,7 +579,7 @@ mod tests {
         assert_eq!(row.open(), Some(1));
         let mut all = keys(4);
         all.insert(0, GameKey::Catalog(9));
-        row.set(&all.iter().collect::<Vec<_>>(), true);
+        row.set(&all.iter().collect::<Vec<_>>(), 0, true);
         assert_eq!(row.open(), Some(2));
         let first = row.places().0[0];
         assert_eq!((first.width, first.flash), (0.0, 1.0));
@@ -539,7 +595,7 @@ mod tests {
         let copied = row.places().1[1];
         let mut all = keys(4);
         all.insert(0, GameKey::Catalog(9));
-        row.set(&all.iter().collect::<Vec<_>>(), true);
+        row.set(&all.iter().collect::<Vec<_>>(), 0, true);
         row.coming(1);
         let flight = |row: &Row| row.places().0[0].flight;
         let start = flight(&row).unwrap();
@@ -554,6 +610,48 @@ mod tests {
         assert!(high > 0.9);
         run(&mut row);
         assert!(row.landed() && !row.landed(), "heard once");
+    }
+
+    #[test]
+    fn a_copied_game_waits_where_it_is_and_then_flies() {
+        let set = |row: &mut Row, order: &[i64], held: usize| {
+            let keys: Vec<GameKey> = order.iter().map(|&n| GameKey::Catalog(n)).collect();
+            row.set(&keys.iter().collect::<Vec<_>>(), held, true);
+        };
+        let near = |one: f32, other: f32| assert!((one - other).abs() <= 1.0, "{one} is not {other}");
+        let mut row = row(4);
+        row.coming(3);
+        run(&mut row);
+        // Two are copied, one after the other. Nothing moves.
+        for (order, held, left) in [(&[0, 1, 2, 3, 9][..], 1, 2), (&[0, 1, 2, 3, 9, 8], 2, 1)] {
+            let was = row.places().1[1];
+            set(&mut row, order, held);
+            row.coming(left);
+            let now = *row.places().0.last().unwrap();
+            assert_eq!((now.x, now.width, now.flight), (was.x, was.width, None));
+            run(&mut row);
+            assert!(!row.landed() && !row.flies());
+        }
+        // The first of them goes to the front. The other stays where it is, and then moves up.
+        let was = row.places().0;
+        set(&mut row, &[9, 0, 1, 2, 3, 8], 1);
+        row.coming(1);
+        let now = row.places().0;
+        near(now[0].flight.unwrap().x, was[4].x);
+        near(now[5].x, was[5].x);
+        near(row.places().1[1].x, was[5].x + was[5].width);
+        let mut last = now[5].x;
+        while row.flies() {
+            row.tick(1.0 / 60.0);
+            near(row.places().0[5].x, last);
+            last = row.places().0[5].x;
+        }
+        assert!(row.landed());
+        run(&mut row);
+        end(&row);
+        // Opened, it is not taken away under the mouse: who asks is told.
+        row.point(row.places().0[5].x + 5.0);
+        assert!(row.is_open(&GameKey::Catalog(8)) && !row.is_open(&GameKey::Catalog(9)));
     }
 
     #[test]

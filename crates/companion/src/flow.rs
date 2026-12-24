@@ -6,8 +6,8 @@ use crate::{
 };
 use booty_cardmaker::{Drive, DriveId, Problem, Progress, Stage};
 use booty_outfit::{
-    AddReport, AddStep, ArtReport, ArtStep, CardProblem, Dropped, LoginProblem, OpenProblem, Refused, ScanStep, Shelf,
-    Space, Stopped,
+    AddReport, AddStep, ArtReport, ArtStep, CardProblem, Dropped, GameKey, LoginProblem, OpenProblem, Refused,
+    ScanStep, Shelf, Space, Stopped,
 };
 use std::{path::PathBuf, time::Duration};
 
@@ -170,6 +170,8 @@ pub struct Card {
     behind: Option<Work>,
     /// The art ended early, and it is no use to ask again before the copying has ended.
     art_waits: bool,
+    /// Copied, and their art is still coming, in the order they were copied. They go to their places when it is there.
+    pub without_art: Vec<GameKey>,
     /// Added since that was last said. It is said when nothing is left to do for them.
     added: usize,
     then: Then,
@@ -252,6 +254,11 @@ impl Flow {
 
     pub fn news(&mut self, news: News, now: Duration) -> Orders {
         let mut orders = self.take_in(news, now);
+        if let Some(card) = &mut self.card {
+            let lacks = |key: &GameKey| card.shelf.games.iter().any(|g| g.key == *key && g.art.have < g.art.of);
+            let over = card.work == Work::Resting;
+            card.without_art.retain(|key| !over && lacks(key));
+        }
         if self.closing && self.at_rest() {
             orders = vec![Order::Quit];
         }
@@ -302,9 +309,14 @@ impl Flow {
                 if let Some(shelf) = shelf {
                     card.shelf = shelf;
                 }
-                if let ArtStep::Coming { title, bytes, total, .. } = step {
-                    let left = self.art_pace.left(now, bytes, total);
-                    *card.behind.as_mut().unwrap_or(&mut card.work) = Work::Art { title, bytes, total, left };
+                match step {
+                    ArtStep::Coming { title, bytes, total, .. } => {
+                        let left = self.art_pace.left(now, bytes, total);
+                        *card.behind.as_mut().unwrap_or(&mut card.work) = Work::Art { title, bytes, total, left };
+                    }
+                    // Also when some of it cannot be had.
+                    ArtStep::GameDone { key } => card.without_art.retain(|game| *game != key),
+                    _ => {}
                 }
             }
             News::ArtDone(report, shelf, space) => return self.art_done(report, shelf, space),
@@ -548,6 +560,7 @@ impl Flow {
             asked_for_art: false,
             behind: None,
             art_waits: false,
+            without_art: Vec::new(),
             added: 0,
             then: Then::CarryOn,
         });
@@ -682,7 +695,14 @@ impl Flow {
             }
             AddStep::Checking { done: d, of: o, .. } => (*done, *of) = (d, o),
             // Its art need not wait for the others.
-            AddStep::Added(_) => card.asked_for_art = false,
+            AddStep::Added(added) => {
+                card.asked_for_art = false;
+                if !added.another_version {
+                    card.without_art.push(added.key);
+                }
+                *done += 1;
+                *title = card.names.get(*done).cloned().unwrap_or_default();
+            }
             AddStep::Looking { .. } | AddStep::Refused(_) => {}
         }
         card.waiting = of.saturating_sub(*done);
@@ -775,6 +795,10 @@ impl Flow {
             card.stopping = false;
         }
         card.art_waits = copying && !report.stopped.is_empty();
+        // Nobody knows when the rest of it comes.
+        if report.stopped.iter().any(|why| *why != Stopped::Cancelled) {
+            card.without_art.clear();
+        }
         let games = card.shelf.games.iter().filter(|g| g.art.have < g.art.of).count();
         let mut notice = None;
         for why in report.stopped {

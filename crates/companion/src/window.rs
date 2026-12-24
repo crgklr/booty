@@ -38,6 +38,8 @@ const SLIDE: Feel = Feel { speed: 21.0, damping: 1.0 };
 /// `Theme.ink`.
 /// How long the news of a new SD card stays: as long as its music.
 const CHEER: Duration = Duration::from_millis(4300);
+/// From the landing of a game to the news that all are there.
+const LANDING: Duration = Duration::from_millis(500);
 const CHEER_GAMES: Duration = Duration::from_millis(3200);
 const INK: slint::Color = slint::Color::from_rgb_u8(0x14, 0x10, 0x14);
 /// The window is without the system's title bar, and has what that did in it.
@@ -93,6 +95,9 @@ pub struct App {
     away: Spring,
     clock: Clock,
     cheering: slint::Timer,
+    /// Copied games that are not in their places yet.
+    held: Vec<GameKey>,
+    landed: Option<Instant>,
     began: Instant,
     frame: Instant,
     hovering: usize,
@@ -187,6 +192,8 @@ impl App {
             away: Spring::resting(0.0),
             clock: Clock::default(),
             cheering: slint::Timer::default(),
+            held: Vec::new(),
+            landed: None,
             began: now,
             frame: now,
             hovering: 0,
@@ -275,7 +282,9 @@ impl App {
     }
 
     fn tell_the_ear(&mut self) {
-        if let Some(added) = self.flow.take_added() {
+        // The last one has to land first, and be heard.
+        let landing = self.row.flies() || self.landed.is_some_and(|then| then.elapsed() < LANDING);
+        if !landing && let Some(added) = self.flow.take_added() {
             self.sounds.play(Sound::AllAdded);
             self.cheer(added, CHEER_GAMES);
         }
@@ -520,11 +529,21 @@ impl App {
 
         // The games on their way are the last spines, under the names they are known by so far.
         let coming: Vec<String> = self.flow.coming().into_iter().map(str::to_owned).collect();
-        let games = card.shelf.games.clone();
+        let mut games = card.shelf.games.clone();
+        // Those whose art is still coming stand after the others, and so does one that the person looks at just then.
+        self.held.retain(|key| card.without_art.contains(key) || self.row.is_open(key));
+        let more: Vec<GameKey> = card.without_art.iter().filter(|key| !self.held.contains(key)).cloned().collect();
+        self.held.extend(more);
+        self.held.retain(|key| games.iter().any(|game| game.key == *key));
+        games.sort_by_key(|game| self.held.iter().position(|key| *key == game.key).map_or(0, |n| n + 1));
         let keys: Vec<GameKey> = games.iter().map(|g| g.key.clone()).collect();
-        if keys != self.keys {
+        if keys != self.keys || self.held.len() != self.row.held() {
             let new = matches!(card.work, Work::Copying { .. } | Work::Resting | Work::Art { .. });
-            self.row.set(&keys.iter().collect::<Vec<_>>(), new && !self.keys.is_empty() || !coming.is_empty());
+            self.row.set(
+                &keys.iter().collect::<Vec<_>>(),
+                self.held.len(),
+                new && !self.keys.is_empty() || !coming.is_empty(),
+            );
             self.keys = keys;
             self.feet.retain(|key, _| self.keys.contains(key));
             self.stills.retain(|key, _| self.keys.contains(key));
@@ -703,6 +722,8 @@ impl App {
         }
         if self.row.landed() {
             self.sounds.play(Sound::GameAdded);
+            self.landed = Some(Instant::now());
+            slint::Timer::single_shot(LANDING, || with_app(App::tell_the_ear));
         }
         let away = self.away.settle(0.001);
         if away {
@@ -714,6 +735,13 @@ impl App {
         if still {
             self.window.global::<Motion>().set_running(false);
             self.window.global::<ShelfView>().set_moving(false);
+            // One of them was open when its art was there.
+            let late = |card: &crate::flow::Card| {
+                self.held.iter().any(|k| !card.without_art.contains(k) && !self.row.is_open(k))
+            };
+            if self.flow.card.as_ref().is_some_and(late) {
+                self.show_shelf();
+            }
         }
     }
 
