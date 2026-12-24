@@ -49,6 +49,12 @@ impl Drive {
         let has = |name| self.volumes.iter().any(|v| v.name == name);
         has(START_VOLUME) && has(GAMES_VOLUME)
     }
+
+    /// It has just been made into one.
+    pub fn becomes_booty(&mut self, id: DriveId) {
+        self.id = id;
+        self.volumes = [START_VOLUME, GAMES_VOLUME].map(|name| Volume { name: name.into(), mounted: None }).into();
+    }
 }
 
 /// A Booty SD card whose games drive is open.

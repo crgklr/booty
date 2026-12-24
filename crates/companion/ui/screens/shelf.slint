@@ -58,6 +58,8 @@ export global ShelfView {
     // How wide the open game is once it is open.
     in property <length> full;
     in property <int> games;
+    // This SD card has just been made.
+    in property <bool> fresh;
     // Games are dropped on the rest of the shelf, and some of it is always in sight.
     in property <length> room-x;
     in property <length> room-width;
@@ -239,6 +241,21 @@ component Bottom inherits Rectangle {
     if ShelfView.band == Band.resting: Level { x: 0px; width: root.wide * ShelfView.used; fill: Theme.char(0.24); }
     if ShelfView.band == Band.copying: Level { x: 0px; width: root.wide * ShelfView.share; fill: #000000.mix(Theme.pink, 0.22); }
     if ShelfView.band == Band.looking || ShelfView.band == Band.art: Level { x: 0px; width: root.wide * ShelfView.share; fill: Theme.purple; }
+    // Green twice, and then it stays for as long as the news is new.
+    property <bool> fresh: ShelfView.fresh && ShelfView.band == Band.resting;
+    property <int> beat;
+    property <bool> lit: root.fresh && (root.beat == 1 || root.beat > 2);
+    changed fresh => { root.beat = 0; }
+    Timer {
+        interval: 180ms;
+        running: root.fresh && root.beat < 3;
+        triggered => { root.beat += 1; }
+    }
+    Rectangle {
+        background: Theme.green;
+        opacity: root.lit ? 1 : 0;
+        animate opacity { duration: root.fresh ? 60ms : 450ms; easing: ease-out; }
+    }
     name := Fitted {
         x: Theme.margin;
         y: (root.height - self.tall - 22px - 24px * Theme.cap) / 2;
@@ -270,7 +287,7 @@ component Bottom inherits Rectangle {
         Words {
             x: Theme.margin;
             y: 8px;
-            text: ShelfView.band == Band.resting ? ShelfView.size : ShelfView.title;
+            text: root.fresh ? @tr("Ready for games") : ShelfView.band == Band.resting ? ShelfView.size : ShelfView.title;
             size: 24px;
             color: Theme.white;
         }

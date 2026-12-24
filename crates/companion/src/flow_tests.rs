@@ -231,7 +231,7 @@ fn a_drop_before_an_sd_card_is_open_waits_for_it() {
     making(&mut flow, Stage::Writing);
     flow.drop_files(files(&["d.bin"]));
     news(&mut flow, News::Made(Ok(drive("A", 9, true).id)));
-    assert!(matches!(flow.scene, Scene::Opening(_)));
+    assert!(matches!(flow.scene, Scene::Opening { made: true, .. }));
     assert!(flow.drop_files(files(&["e.bin"])).is_empty());
     assert!(news(&mut flow, opened("0.2.0")).is_empty());
     assert!(flow.drop_files(files(&["f.bin"])).is_empty(), "its games are looked at first");

@@ -35,11 +35,13 @@ pub enum Sound {
     FilesDropped,
     /// A copied game is in its place.
     GameAdded,
+    /// A new SD card is made.
+    SetupDone,
     Ready,
     Trouble,
 }
 
-const ALL: [Sound; 11] = [
+const ALL: [Sound; 12] = [
     Sound::Move,
     Sound::Choose,
     Sound::Back,
@@ -49,6 +51,7 @@ const ALL: [Sound; 11] = [
     Sound::EjectClick,
     Sound::FilesDropped,
     Sound::GameAdded,
+    Sound::SetupDone,
     Sound::Ready,
     Sound::Trouble,
 ];
@@ -57,6 +60,8 @@ const RATE: f32 = 44100.0;
 const QUIET: Duration = Duration::from_secs(20);
 /// After a choice another screen comes in under the mouse. That is not the person moving the cursor.
 const AFTER: Duration = Duration::from_millis(250);
+/// Of `setup-done`, up to where it has faded.
+const MUSIC: Duration = Duration::from_millis(4500);
 /// About 10 ms, so that a sound comes with the picture.
 const SHORT: u32 = 512;
 /// A sound that is cut off fades this much with every step, instead of clicking.
@@ -73,6 +78,7 @@ fn file(sound: Sound) -> &'static [u8] {
         Sound::EjectClick => include_bytes!("../sounds/eject-click.wav"),
         Sound::FilesDropped => include_bytes!("../sounds/files-dropped.wav"),
         Sound::GameAdded => include_bytes!("../sounds/game-added.wav"),
+        Sound::SetupDone => include_bytes!("../sounds/setup-done.wav"),
         Sound::Ready => include_bytes!("../sounds/sd-card-ready.wav"),
         Sound::Trouble => include_bytes!("../sounds/problem.wav"),
     }
@@ -89,6 +95,8 @@ pub struct Sounds {
     note: PathBuf,
     on: bool,
     chosen: Option<Instant>,
+    /// The music for a new SD card plays until then, unless something is chosen.
+    music: Option<Instant>,
 }
 
 impl Sounds {
@@ -97,13 +105,16 @@ impl Sounds {
         if let Err(why) = std::thread::Builder::new().name("sounds".into()).spawn(move || speak(&hear)) {
             log::warn!("no sounds: {why}");
         }
-        Self { say, on: !note.exists(), note, chosen: None }
+        Self { say, on: !note.exists(), note, chosen: None, music: None }
     }
 
     pub fn play(&mut self, sound: Sound) {
         if !matches!(sound, Sound::Move | Sound::AboutHover | Sound::EjectHover) {
             self.chosen = Some(Instant::now());
-        } else if self.chosen.is_some_and(|then| then.elapsed() < AFTER) {
+            self.music = (sound == Sound::SetupDone).then(|| Instant::now() + MUSIC);
+        } else if self.chosen.is_some_and(|then| then.elapsed() < AFTER)
+            || self.music.is_some_and(|end| Instant::now() < end)
+        {
             return;
         }
         if self.on {

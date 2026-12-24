@@ -11,7 +11,7 @@ use crate::{
     screens::*,
     sound::{Sound, Sounds},
 };
-use booty_cardmaker::Stage;
+use booty_cardmaker::{Drive, Stage};
 use booty_library::{Crop, System};
 use booty_outfit::{CardGame, GameKey, size};
 use booty_ui::{
@@ -36,6 +36,8 @@ use std::{
 
 const SLIDE: Feel = Feel { speed: 21.0, damping: 1.0 };
 /// `Theme.ink`.
+/// How long the news of a new SD card stays: as long as its music.
+const CHEER: Duration = Duration::from_millis(4300);
 const INK: slint::Color = slint::Color::from_rgb_u8(0x14, 0x10, 0x14);
 /// The window is without the system's title bar, and has what that did in it.
 const OWN_FRAME: bool = !cfg!(target_os = "macos");
@@ -241,12 +243,13 @@ impl App {
             (Some(Over::LeftOut), _) => Kind::LeftOut,
             (Some(Over::SignIn { .. }), _) => Kind::SignIn,
             (Some(Over::About), _) => Kind::About,
-            (None, Scene::PutIn | Scene::Opening(_) | Scene::Pulled | Scene::Ejecting | Scene::SendOff { .. }) => {
+            // The last step of making it: that screen stays.
+            (None, Scene::Making { .. } | Scene::Opening { made: true, .. }) => Kind::Making,
+            (None, Scene::PutIn | Scene::Opening { .. } | Scene::Pulled | Scene::Ejecting | Scene::SendOff { .. }) => {
                 Kind::Slot
             }
             (None, Scene::Pick) => Kind::Pick,
             (None, Scene::Erase(_) | Scene::Failed { .. }) => Kind::Ask,
-            (None, Scene::Making { .. }) => Kind::Making,
             (None, Scene::Shelf) => Kind::Shelf,
         });
         self.show_slot();
@@ -259,6 +262,12 @@ impl App {
         self.tell_the_ear();
     }
 
+    /// The new SD card's name flashes green for a while.
+    fn cheer(&self) {
+        self.window.global::<ShelfView>().set_fresh(true);
+        slint::Timer::single_shot(CHEER, || with_app(|app| app.window.global::<ShelfView>().set_fresh(false)));
+    }
+
     fn tell_the_ear(&mut self) {
         let notice = self.flow.card.as_ref().and_then(|card| card.notice.clone());
         let now = (self.flow.scene.clone(), notice);
@@ -266,6 +275,9 @@ impl App {
             let before = std::mem::replace(&mut self.heard, now);
             if let Some(sound) = sound_of(&before, &self.heard) {
                 self.sounds.play(sound);
+                if sound == Sound::SetupDone {
+                    self.cheer();
+                }
             }
         }
     }
@@ -297,7 +309,7 @@ impl App {
         let view = self.window.global::<SlotView>();
         let flow = &self.flow;
         let scene = match flow.scene {
-            Scene::PutIn | Scene::Opening(_) => SlotScene::PutIn,
+            Scene::PutIn | Scene::Opening { made: false, .. } => SlotScene::PutIn,
             Scene::Pulled => SlotScene::PutBack,
             Scene::Ejecting => SlotScene::Ejecting,
             Scene::SendOff { .. } => SlotScene::Done,
@@ -305,13 +317,13 @@ impl App {
             _ => return,
         };
         view.set_scene(scene);
-        view.set_inside(matches!(flow.scene, Scene::Opening(_) | Scene::Ejecting));
+        view.set_inside(matches!(flow.scene, Scene::Opening { .. } | Scene::Ejecting));
         view.set_waiting(flow.waiting() as i32);
         if let Scene::SendOff { games } = flow.scene {
             view.set_games(games as i32);
         }
         if let Some(card) = &flow.card {
-            view.set_name(card.drive.name.as_str().into());
+            view.set_name(called(&card.drive).into());
         }
     }
 
@@ -324,10 +336,11 @@ impl App {
         }
         let faces = self.flow.choices().into_iter().map(|drive| {
             let (number, unit) = label_size(drive.id.size);
-            let (top, rest) = halves(&drive.name);
+            let name = called(drive);
+            let (top, rest) = halves(name);
             let names: Vec<&str> = drive.volumes.iter().map(|v| v.name.as_str()).filter(|n| !n.is_empty()).collect();
             DriveFace {
-                name: capitals(&drive.name),
+                name: capitals(name),
                 top: capitals(top),
                 rest: capitals(rest),
                 number: number.into(),
@@ -363,7 +376,7 @@ impl App {
         let (number, unit) = label_size(drive.id.size);
         view.set_question(question);
         view.set_why(why.into());
-        view.set_name(strings(self.ink.name_lines(&capitals(&drive.name)).into_iter().take(2)));
+        view.set_name(strings(self.ink.name_lines(&capitals(called(drive))).into_iter().take(2)));
         view.set_number(number.into());
         view.set_unit(unit.into());
         view.set_booty(drive.is_booty());
@@ -388,7 +401,7 @@ impl App {
         view.set_seconds(seconds);
         view.set_stopping(*stopping);
         let (number, unit) = label_size(drive.id.size);
-        view.set_name(drive.name.as_str().into());
+        view.set_name(called(drive).into());
         view.set_number(number.into());
         view.set_unit(unit.into());
         if view.get_paintings().row_count() == 0 {
@@ -438,7 +451,7 @@ impl App {
         let Some(card) = self.flow.card.as_ref().filter(|_| self.flow.scene == Scene::Shelf) else { return };
         let view = self.window.global::<ShelfView>();
         view.set_games(card.shelf.games.len() as i32);
-        view.set_name(capitals(&card.drive.name));
+        view.set_name(capitals(called(&card.drive)));
         let (number, unit) = label_size(card.drive.id.size);
         view.set_size(format!("{number} {unit}").into());
         if let Some(space) = card.space {
@@ -749,7 +762,8 @@ impl App {
 /// What happened by itself. What the person does is heard where they do it.
 fn sound_of(before: &(Scene, Option<Notice>), now: &(Scene, Option<Notice>)) -> Option<Sound> {
     match (&before.0, &now.0) {
-        (Scene::Opening(_) | Scene::Making { .. }, Scene::Shelf) => Some(Sound::Ready),
+        (Scene::Opening { made: true, .. }, Scene::Shelf) => Some(Sound::SetupDone),
+        (Scene::Opening { .. } | Scene::Making { .. }, Scene::Shelf) => Some(Sound::Ready),
         (Scene::SendOff { .. }, Scene::SendOff { .. }) | (Scene::Pulled, Scene::Pulled) => None,
         (Scene::Failed { .. }, Scene::Failed { .. }) => None,
         (_, Scene::SendOff { .. }) => Some(Sound::Ready),
@@ -1032,6 +1046,18 @@ fn name_of(system: System) -> &'static str {
     }
 }
 
+/// What an SD card is called. Many tell nothing but a code, such as `USD` or `SL64G`.
+fn called(drive: &Drive) -> &str {
+    let code = |name: &str| name.len() <= 6 && !name.contains(|c: char| c == ' ' || c.is_lowercase());
+    if drive.is_booty() {
+        "Booty SD"
+    } else if code(&drive.name) {
+        "SD card"
+    } else {
+        &drive.name
+    }
+}
+
 /// The size printed on an SD card: the next one that is sold, as a drive always holds a little less.
 fn label_size(bytes: u64) -> (String, &'static str) {
     let gigabytes = bytes.div_ceil(1_000_000_000).max(1);
@@ -1043,6 +1069,7 @@ fn label_size(bytes: u64) -> (String, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use booty_cardmaker::{DriveId, Volume};
 
     #[test]
     fn what_happens_by_itself_is_heard_once() {
@@ -1052,6 +1079,11 @@ mod tests {
             sound_of(&(before.0.clone(), before.1), &(now.0.clone(), now.1))
         };
         assert_eq!(heard((&Scene::Ejecting, None), (&done, None)), Some(Sound::Ready));
+        let id = DriveId { path: "/dev/x".into(), size: 1, model: String::new(), serial: String::new(), insertion: 0 };
+        let opening =
+            |made| Scene::Opening { drive: Drive { id: id.clone(), name: String::new(), volumes: vec![] }, made };
+        assert_eq!(heard((&opening(true), None), (&Scene::Shelf, None)), Some(Sound::SetupDone));
+        assert_eq!(heard((&opening(false), None), (&Scene::Shelf, None)), Some(Sound::Ready));
         assert_eq!(heard((&Scene::Shelf, None), (&Scene::Pulled, None)), Some(Sound::Trouble));
         assert_eq!(heard((&Scene::Shelf, None), (&Scene::Shelf, full())), Some(Sound::Trouble));
         assert_eq!(heard((&Scene::Shelf, full()), (&Scene::Shelf, None)), None);
@@ -1068,6 +1100,19 @@ mod tests {
         );
         assert_eq!(label_size(1_000_204_886_016), ("1".into(), "TB"));
         assert_eq!(label_size(20_000_000_000), ("20".into(), "GB"));
+    }
+
+    #[test]
+    fn an_sd_card_is_called_something_a_person_knows() {
+        let drive = |name: &str, volumes: &[&str]| Drive {
+            id: DriveId { path: "/dev/x".into(), size: 1, model: String::new(), serial: String::new(), insertion: 0 },
+            name: name.into(),
+            volumes: volumes.iter().map(|name| Volume { name: (*name).into(), mounted: None }).collect(),
+        };
+        let named = |name| called(&drive(name, &["UNTITLED"])).to_owned();
+        let names = ["USD", "SL64G", "", "SanDisk Ultra", "Ultra"].map(named);
+        assert_eq!(names, ["SD card", "SD card", "SD card", "SanDisk Ultra", "Ultra"]);
+        assert_eq!(called(&drive("USD", &["PI-SYSTEM", "BOOTY GAMES"])), "Booty SD");
     }
 
     #[test]

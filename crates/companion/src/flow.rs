@@ -66,8 +66,11 @@ pub enum Order {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Scene {
     PutIn,
-    /// A Booty SD card is being opened.
-    Opening(Drive),
+    /// A Booty SD card is being opened. It may have been made just now.
+    Opening {
+        drive: Drive,
+        made: bool,
+    },
     Pick,
     Erase(Drive),
     Making {
@@ -310,7 +313,7 @@ impl Flow {
         }
         match &self.scene {
             Scene::PutIn | Scene::Pick => self.choose(),
-            Scene::Opening(drive) | Scene::Erase(drive) if !self.is_in(&drive.id) => {
+            Scene::Opening { drive, .. } | Scene::Erase(drive) if !self.is_in(&drive.id) => {
                 self.card = None;
                 self.choose()
             }
@@ -356,7 +359,7 @@ impl Flow {
     }
 
     fn open(&mut self, drive: Drive) -> Orders {
-        self.scene = Scene::Opening(drive.clone());
+        self.scene = Scene::Opening { drive: drive.clone(), made: false };
         vec![Order::Open(drive)]
     }
 
@@ -445,8 +448,9 @@ impl Flow {
         let written = progress.is_some_and(|p| matches!(p.stage, Stage::Writing | Stage::CheckingCard));
         let problem = match end {
             Ok(id) => {
-                drive.id = id;
-                return self.open(drive);
+                drive.becomes_booty(id);
+                self.scene = Scene::Opening { drive: drive.clone(), made: true };
+                return vec![Order::Open(drive)];
             }
             Err(problem) => problem,
         };
@@ -492,7 +496,7 @@ impl Flow {
     // ---- the open SD card
 
     fn opened(&mut self, end: Result<Opened, CannotOpen>) -> Orders {
-        let Scene::Opening(drive) = &self.scene else { return Vec::new() };
+        let Scene::Opening { drive, .. } = &self.scene else { return Vec::new() };
         let drive = drive.clone();
         let opened = match end {
             Ok(opened) => opened,
