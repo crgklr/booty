@@ -1,37 +1,53 @@
-# Tests the companion app on Mac, Windows and Linux, packs it for each, and starts what it packed.
-# The packages, and pictures of their first screens, stay with the run.
-name: packages
+# A new version. Push a tag like v0.2.0: it tests the companion app on Mac, Windows and Linux, packs it for each, starts what it
+# packed, puts all of it in the GitHub release of that name, publishes that, and points Homebrew at it.
+#
+# Run by hand, it makes the same packages for a test. They stay with the run, have no login, and nothing is published.
+name: Release
 
 on:
   push:
-    branches: [companion]
+    tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      release:
-        description: Build in Booty's ScreenScraper login, from the repository's secrets
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: packages-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   RUST: 1.100.1
   CARGO_PROFILE_DEV_OPT_LEVEL: 1
   TESTED: -p booty-companion -p booty-outfit -p booty-library -p booty-rom -p booty-ui --features booty-companion/dev
-  # Only a release started by hand has the login. No other build is told it, and each says that it cannot get art.
-  RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
-  # The Booty that a release puts on SD cards. Without the checksum, as in every other build, there is none.
+  # Only a new version has the login. No other build is told it, and each says that it cannot get art.
+  RELEASE: ${{ github.event_name == 'push' }}
+  # The Booty that a new version puts on SD cards. It is built on Craig's computer and put in the release BOOTY_VERSION, as a
+  # draft, before the tag is pushed. Without the checksum, as in every other build, there is none.
   BOOTY_VERSION: 0.2.0
   BOOTY_IMAGE_URL: https://github.com/crgklr/booty/releases/download/v0.2.0/booty-0.2.0.img.xz
-  BOOTY_IMAGE_SHA256: ${{ github.event_name == 'workflow_dispatch' && inputs.release && '85d9f90e2b663d6ebe123ce5572f91281aa5d60675fef4609be0f204207af082' || '' }}
+  BOOTY_IMAGE_SHA256: ${{ github.event_name == 'push' && '85d9f90e2b663d6ebe123ce5572f91281aa5d60675fef4609be0f204207af082' || '' }}
 
 jobs:
+  # Before anything takes long.
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # a draft can only be seen by who may change it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag, and the Booty for the SD card
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, and Cargo.toml says $version"; exit 1; }
+          there=$(gh release view "v$BOOTY_VERSION" --json assets --jq ".assets[] | select(.name == \"${BOOTY_IMAGE_URL##*/}\") | .digest")
+          [ "$there" = "sha256:$BOOTY_IMAGE_SHA256" ] || { echo "::error::The release v$BOOTY_VERSION does not have ${BOOTY_IMAGE_URL##*/} with the checksum in this file"; exit 1; }
+
   mac:
+    needs: check
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -44,24 +60,41 @@ jobs:
           [ "$RELEASE" = false ] || [ -n "$BOOTY_SS_DEVID" -a -n "$BOOTY_SS_DEVPASSWORD" ] || { echo "The login is not in the secrets"; exit 1; }
           crates/companion/packaging/mac.sh packed
         env:
-          BOOTY_SS_DEVID: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVID || '' }}
-          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVPASSWORD || '' }}
+          BOOTY_SS_DEVID: ${{ github.event_name == 'push' && secrets.BOOTY_SS_DEVID || '' }}
+          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'push' && secrets.BOOTY_SS_DEVPASSWORD || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Booty for Mac
           path: packed/Booty.dmg
           if-no-files-found: error
+      - name: Start
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" packed/Booty.dmg
+          cp -R "$RUNNER_TEMP/disk/Booty.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          lipo -archs /Applications/Booty.app/Contents/MacOS/booty-companion
+          open --stdout "$PWD/said.txt" --stderr "$PWD/said.txt" /Applications/Booty.app
+          sleep 25
+          cat said.txt
+          mkdir pictures
+          screencapture -x "pictures/macos-15.png"
+          pgrep -x booty-companion
+          sips -s format bmp "pictures/macos-15.png" --out screen.bmp
+          python3 crates/companion/packaging/drawn.py screen.bmp
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: First screen on macos-15
+          path: pictures
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked $TESTED
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked $TESTED --all-targets -- -D warnings
 
-  mac-start:
+  mac-intel:
     needs: mac
-    # The tests say something even when the packing failed.
-    if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.on }}
+    runs-on: macos-15-intel
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        on: [macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,14 +112,14 @@ jobs:
           sleep 25
           cat said.txt
           mkdir pictures
-          screencapture -x "pictures/${{ matrix.on }}.png"
+          screencapture -x "pictures/macos-15-intel.png"
           pgrep -x booty-companion
-          sips -s format bmp "pictures/${{ matrix.on }}.png" --out screen.bmp
+          sips -s format bmp "pictures/macos-15-intel.png" --out screen.bmp
           python3 crates/companion/packaging/drawn.py screen.bmp
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: First screen on ${{ matrix.on }}
+          name: First screen on macos-15-intel
           path: pictures
       - if: ${{ !cancelled() }}
         run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST"
@@ -96,6 +129,7 @@ jobs:
         run: cargo clippy --locked $TESTED --all-targets -- -D warnings
 
   windows:
+    needs: check
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -108,8 +142,8 @@ jobs:
           if ($env:RELEASE -ne 'false' -and -not ($env:BOOTY_SS_DEVID -and $env:BOOTY_SS_DEVPASSWORD)) { throw 'The login is not in the secrets' }
           crates\companion\packaging\windows.ps1 packed
         env:
-          BOOTY_SS_DEVID: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVID || '' }}
-          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVPASSWORD || '' }}
+          BOOTY_SS_DEVID: ${{ github.event_name == 'push' && secrets.BOOTY_SS_DEVID || '' }}
+          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'push' && secrets.BOOTY_SS_DEVPASSWORD || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Booty for Windows
@@ -142,6 +176,7 @@ jobs:
         run: cargo clippy --locked $env:TESTED.Split(' ') --all-targets -- -D warnings
 
   linux:
+    needs: check
     # Old on purpose: what is built here runs on Ubuntu 22.04, Debian 12, Fedora 36 and everything newer.
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -163,8 +198,8 @@ jobs:
           [ "$RELEASE" = false ] || [ -n "$BOOTY_SS_DEVID" -a -n "$BOOTY_SS_DEVPASSWORD" ] || { echo "The login is not in the secrets"; exit 1; }
           crates/companion/packaging/linux.sh packed appimagetool runtime
         env:
-          BOOTY_SS_DEVID: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVID || '' }}
-          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.release && secrets.BOOTY_SS_DEVPASSWORD || '' }}
+          BOOTY_SS_DEVID: ${{ github.event_name == 'push' && secrets.BOOTY_SS_DEVID || '' }}
+          BOOTY_SS_DEVPASSWORD: ${{ github.event_name == 'push' && secrets.BOOTY_SS_DEVPASSWORD || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Booty for Linux
@@ -192,3 +227,43 @@ jobs:
         run: cargo test --locked $TESTED
       - if: ${{ !cancelled() }}
         run: cargo clippy --locked $TESTED --all-targets -- -D warnings
+
+  # Everything is in it before anyone can see it.
+  release:
+    if: github.event_name == 'push'
+    needs: [mac, mac-intel, windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Booty for *
+          path: packed
+          merge-multiple: true
+      - run: |
+          cd packed
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Booty ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --clobber -- *
+          gh release edit "$GITHUB_REF_NAME" --draft=false
+
+  homebrew:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Booty for Mac
+      - run: crates/companion/packaging/homebrew.sh "${GITHUB_REF_NAME#v}" Booty.dmg
+        env:
+          HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}

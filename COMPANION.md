@@ -40,7 +40,14 @@ A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOT
 
 ## Packages
 
-`.github/workflows/packages.yml` builds them on GitHub at every push to `companion`, starts each one there, and keeps it with the run for as long as GitHub does. The steps are in `crates/companion/packaging`, whose `make_icons.py` makes the icons.
+A version tag builds them, and nothing else does: `.github/workflows/release.yml`. A push to `main` only runs the tests, on Linux. The steps are in `crates/companion/packaging`, whose `make_icons.py` makes the icons.
+
+A new version:
+
+1. Set `version` in `Cargo.toml`. If the Booty for the SD card is new too, put it in a draft release of its version, and its address and checksum at the top of `release.yml`.
+2. Push that, and then the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+The run tests, packs and starts the app on every system, adds the packages to the release, publishes it, and updates [the Homebrew tap](https://github.com/crgklr/homebrew-booty) with the key in the secret `HOMEBREW_TAP_KEY`. It stops before that if the tag is not the version in `Cargo.toml`, or the Booty for the SD card is not there.
 
 | System | Package | Runs on |
 |---|---|---|
@@ -48,7 +55,7 @@ A release is told these when it is built, from outside: `BOOTY_IMAGE_URL`, `BOOT
 | Windows | `Booty-Windows.zip`: `Booty.exe`, and next to it `booty-sd-writer.exe`, which it needs | 64-bit Windows, started on Server 2025 |
 | Linux | `Booty-x86_64.AppImage` | built on Ubuntu 22.04, so on that, Debian 12, Fedora 36 and anything newer |
 
-These are for tests only and are never handed to anyone: they have no ScreenScraper login and no Booty image, and say so when asked for either. A run started by hand with "release" ticked takes the login from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and stops if they are not there. It also gets the address and checksum of the Booty image, from the top of `packages.yml`: change them there for a new Booty. No other run is given any of these. Whoever has a package with the login in it can dig it out, as with any app.
+Only a version has the ScreenScraper login, from the repository's secrets `BOOTY_SS_DEVID` and `BOOTY_SS_DEVPASSWORD`, and a Booty to put on SD cards. A run started by hand makes packages for tests, which stay with the run: they have neither, say so when asked for either, and are never handed to anyone. Whoever has a package with the login in it can dig it out, as with any app.
 
 ### Opening one, for testers
 

@@ -1,0 +1,33 @@
+# Tests of the companion app at every push to main, on Linux alone. Only a new version is built: see release.yml.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: 1.100.1
+  CARGO_PROFILE_DEV_OPT_LEVEL: 1
+  TESTED: -p booty-companion -p booty-outfit -p booty-library -p booty-rom -p booty-ui --features booty-companion/dev
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST" --profile minimal -c clippy && rustup default "$RUST"
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends libfontconfig-dev libasound2-dev
+      - run: cargo test --locked $TESTED
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked $TESTED --all-targets -- -D warnings

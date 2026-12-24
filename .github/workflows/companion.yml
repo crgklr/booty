@@ -1,10 +1,8 @@
-# Writes, checks and ejects drives that are files on Mac and Windows, and runs all other tests of the SD card maker.
+# Writes, checks and ejects drives that are files on Mac and Windows, and runs all other tests of the SD card maker. Run it by hand
+# before a new version if crates/cardmaker has changed.
 name: companion
 
 on:
-  push:
-    branches: [cardmaker]
-    paths: [crates/cardmaker/**, card/programs/card/**, .github/workflows/companion.yml, Cargo.lock]
   workflow_dispatch:
 
 permissions:
