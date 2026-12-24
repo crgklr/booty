@@ -27,6 +27,16 @@ It runs on a Raspberry Pi with a touchscreen on the cabinet's door. You browse t
 - Says so when a game needs a different system from yours.
 - Never needs the internet in the cabinet.
 
+## Get it
+
+| | Download | Or |
+|---|---|---|
+| **Mac** | [Booty.dmg](https://github.com/crgklr/booty/releases/latest/download/Booty.dmg), for macOS 11 and newer | `brew install --cask crgklr/booty/booty` |
+| **Windows** | [Booty-Setup.exe](https://github.com/crgklr/booty/releases/latest/download/Booty-Setup.exe), for Windows 10 and 11 | |
+| **Linux** | [Booty-x86_64.AppImage](https://github.com/crgklr/booty/releases/latest/download/Booty-x86_64.AppImage), for Ubuntu 22.04, Debian 12, Fedora 36 and newer | |
+
+Mac and Windows warn you the first time, because Booty is not signed by a registered developer. [The Booty page](https://crgklr.github.io/booty/#get) says what to press.
+
 ## The Booty app
 
 An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
@@ -43,10 +53,9 @@ An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
 
 Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, from a Raspberry Pi 3 Model B.
 
-- **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen, with version 0.1.0. Booty also draws for 1024x600 and 800x480 touchscreens, which nobody has tried on real ones yet.
+- **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen, with version 0.3.5. Booty also draws for 1024x600 and 800x480 touchscreens, which nobody has tried on real ones yet.
 - **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and real 1024x600 and 800x480 touchscreens.
-- **The Booty app is in testing.** It makes real SD cards on Linux. Nobody has made one on a Mac or a Windows PC yet.
-- **Nothing to download yet.** Version 0.3.0 will be the first, once it has run on a real cabinet. It will come as an app for Mac, Windows and Linux, and through Homebrew and winget. Until then, you can build it from the code.
+- **The Booty app is new.** It has made real SD cards on Linux. Nobody has made one on a Mac or a Windows PC yet. If something goes wrong, [open an issue](https://github.com/crgklr/booty/issues).
 
 ## What you need
 
@@ -67,7 +76,9 @@ Supported resolutions:
 - 1024 × 600
 - 800 × 480
 
-Booty picks the right one by itself. Check the name before you buy: Waveshare's resistive screens are called nearly the same, and touch does not work on them.
+Give the touchscreen its own power if you can. Running it from the Pi's USB port can make it go black.
+
+Booty picks the right resolution by itself. Check the name before you buy: Waveshare's resistive screens are called nearly the same, and touch does not work on them.
 
 **No games, game art or gameplay video are included, and Booty does not download games.**
 
@@ -88,6 +99,7 @@ Much of the code was written with Claude, an AI model by Anthropic, under Craig'
 
 ## Thanks
 
+- **Ezechiel**, whose [PiDimBoot](https://gitlab.com/ezechiel/pidimboot) showed what this could be.
 - **DragonMinded**, whose public domain NAOMI tools Booty's sending, unlocks and settings are ported from. The originals are kept whole in [preserved](preserved).
 - **ScreenScraper** and **IGDB**, for game information, art and video.
 - Everyone else named on Booty's About screen.
