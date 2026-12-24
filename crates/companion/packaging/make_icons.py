@@ -35,10 +35,10 @@ def outlines():
         yield points
 
 
-def draw(letter, depth):
-    """The B takes this share of the width. Its depth is in the B's own measure."""
+def draw(letter, depth, lower=0.0):
+    """The B takes this share of the width, and is this share lower than the middle. Its depth is in the B's own measure."""
     scale = letter * BIG / WIDE
-    left, top = (BIG - WIDE * scale) / 2, (BIG - (TALL + depth) * scale) / 2
+    left, top = (BIG - WIDE * scale) / 2, (BIG - (TALL + depth) * scale) / 2 + lower * BIG
     field = Image.new("RGB", (BIG, BIG), YELLOW)
     for color, down in ((SHADE, depth), (INK, 0)):
         mask = Image.new("L", (BIG, BIG))
@@ -51,9 +51,10 @@ def draw(letter, depth):
     return field
 
 
-LARGE = draw(0.66, DEPTH)
+# In the exact middle it looks too high: the eye sees the black, not its shade.
+LARGE = draw(0.8, DEPTH, 0.016)
 # With few pixels the B is larger and flat.
-SMALL = draw(0.76, 0)
+SMALL = draw(0.84, 0)
 
 
 def icon(size, share=1):
