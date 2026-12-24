@@ -233,6 +233,26 @@ fn too_fast_is_a_pause_and_no_quota_is_no_request() {
 }
 
 #[test]
+fn no_more_downloads_at_once_than_the_account_may_have() {
+    for threads in [1, 2] {
+        let shop = Shop::new();
+        shop.server.on("ssuserInfos", [Reply::File(user(threads, 0, 1000))]);
+        for n in 0..3 {
+            let (id, file) = (30 + n as i64, png(400, 100, 20 + n));
+            let (name, path) = (format!("{id}/wheel(wor)"), format!("screenscraper/{id}_logo.png"));
+            shop.desk.has_game(id);
+            shop.desk.has_art(id, "logo", &path, ("screenscraper", &name), (400, 100), &file);
+            shop.server.on(&name, [Reply::Slow(file)]);
+        }
+        shop.server.on("11/wheel(wor)", [Reply::Slow(shop.logo.clone())]);
+        shop.server.on("11/video", [Reply::Slow(shop.clip.clone())]);
+        let report = fetch(&shop.card());
+        assert_eq!((report.got, report.without, report.stopped), (8, vec![], vec![]));
+        assert_eq!(shop.server.most_at_once(), threads as usize);
+    }
+}
+
+#[test]
 fn without_a_login_the_pictures_come() {
     let shop = Shop::new();
     let report = shop.card().fetch_art(None, &Cancel::new(), &mut |_| {});

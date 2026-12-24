@@ -65,6 +65,23 @@ impl Desk {
         self.dir.path().join(name)
     }
 
+    /// One more game in the catalog and on the SD card.
+    fn has_game(&self, id: i64) {
+        let (db, name) = (Connection::open(self.at("booty.db")).unwrap(), format!("game{id}"));
+        db.execute(
+            "INSERT INTO games(id,title,sort_title,system_id,main_title,rest_of_title,field,text,accent,accent_text)
+             VALUES(?1,?2,?2,1,?2,'','#010203','#FFFFFF','#FFFFFF','#000000')",
+            rusqlite::params![id, name],
+        )
+        .unwrap();
+        db.execute("INSERT INTO inside_titles VALUES(?,?,'file',0,'confirmed',NULL)", rusqlite::params![name, id])
+            .unwrap();
+        db.execute("INSERT INTO game_sources VALUES(?,'screenscraper','56',?,NULL)", rusqlite::params![id, id])
+            .unwrap();
+        let file = made_up::game(&name.to_uppercase(), 9000, 0);
+        fs::write(self.at("sd/Games").join(format!("{name}.bin")), file).unwrap();
+    }
+
     /// A catalog row for a file the server has.
     fn has_art(&self, game: i64, kind: &str, path: &str, source: (&str, &str), size: (u32, u32), data: &[u8]) -> i64 {
         let db = Connection::open(self.at("booty.db")).unwrap();

@@ -14,7 +14,7 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::{
-        Mutex, MutexGuard, PoisonError,
+        Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, RecvTimeoutError, Sender},
     },
@@ -115,6 +115,45 @@ struct Line {
     enough: usize,
     /// Any file has come, so the site can be reached.
     came: AtomicBool,
+    /// How many more downloads may begin. There are more workers than that: what has come is looked through while the
+    /// next file is on its way.
+    free: Mutex<usize>,
+    freed: Condvar,
+}
+
+/// The right to have one download open. No request to a site is made without it.
+struct Seat<'a> {
+    line: &'a Line,
+    halt: &'a Cancel,
+    taken: bool,
+}
+
+impl Seat<'_> {
+    /// Waits for a free one, or until everything ends.
+    fn take(&mut self) {
+        let mut free = self.line.free.lock().unwrap_or_else(PoisonError::into_inner);
+        while !self.taken && !self.halt.is_cancelled() {
+            if *free > 0 {
+                *free -= 1;
+                self.taken = true;
+            } else {
+                free = self.line.freed.wait_timeout(free, TICK).unwrap_or_else(PoisonError::into_inner).0;
+            }
+        }
+    }
+
+    fn leave(&mut self) {
+        if std::mem::take(&mut self.taken) {
+            *self.line.free.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+            self.line.freed.notify_one();
+        }
+    }
+}
+
+impl Drop for Seat<'_> {
+    fn drop(&mut self) {
+        self.leave();
+    }
 }
 
 struct Turn {
@@ -132,10 +171,17 @@ enum Next {
 }
 
 impl Line {
-    fn new(jobs: VecDeque<Job>) -> Self {
+    fn new(jobs: VecDeque<Job>, seats: usize) -> Self {
         let (enough, ready) = (jobs.len().clamp(2, SILENT), Instant::now());
         let turns = jobs.into_iter().map(|job| Turn { job, round: 0, ready }).collect();
-        Self { turns: Mutex::new(turns), silent: AtomicUsize::new(0), enough, came: AtomicBool::new(false) }
+        Self {
+            turns: Mutex::new(turns),
+            silent: AtomicUsize::new(0),
+            enough,
+            came: AtomicBool::new(false),
+            free: Mutex::new(seats),
+            freed: Condvar::new(),
+        }
     }
 
     fn held(&self) -> MutexGuard<'_, VecDeque<Turn>> {
@@ -248,8 +294,9 @@ impl Fetching<'_> {
         };
         let session = if site.is_empty() { None } else { self.sign_in(&shared, login, &mut report) };
         let threads = session.as_ref().map_or(0, |session| session.account().threads.min(MOST_AT_ONCE) as usize);
-        let (site_count, picture_count) = (threads.min(site.len()), IGDB_AT_ONCE.min(pictures.len()));
-        let (site, pictures) = (Line::new(site), Line::new(pictures));
+        // Without a session nobody works on that line.
+        let (site_count, picture_count) = ((2 * threads).min(site.len()), IGDB_AT_ONCE.min(pictures.len()));
+        let (site, pictures) = (Line::new(site, threads), Line::new(pictures, IGDB_AT_ONCE));
         let (send, events) = mpsc::channel();
         thread::scope(|scope| {
             for _ in 0..site_count {
@@ -409,15 +456,19 @@ impl Shared<'_> {
     /// One worker: takes files from the line until it is empty or something ends it.
     fn work(&self, line: &Line, session: Option<&Session>, send: Sender<Event>) {
         while !self.halted() {
+            // Before the turn, so that nothing is asked for after another worker has heard that it must stop.
+            let mut seat = Seat { line, halt: &self.halt, taken: false };
+            seat.take();
             let turn = match line.next() {
                 Next::Turn(turn) => turn,
                 Next::Wait => {
+                    seat.leave();
                     self.pause(TICK);
                     continue;
                 }
                 Next::End => return,
             };
-            let end = self.get(&turn.job, session, &send);
+            let end = self.get(&turn.job, session, &mut seat, &send);
             // Everything ends already, and a failure is only the echo of it.
             if end.is_err() && self.halted() {
                 return;
@@ -443,14 +494,21 @@ impl Shared<'_> {
     }
 
     /// Tries a few times. The answer says whether a clip got its still.
-    fn get(&self, job: &Job, session: Option<&Session>, send: &Sender<Event>) -> Result<bool, Trouble> {
+    fn get(
+        &self,
+        job: &Job,
+        session: Option<&Session>,
+        seat: &mut Seat,
+        send: &Sender<Event>,
+    ) -> Result<bool, Trouble> {
         let mut damaged = false;
         for n in 1..=TRIES {
+            seat.take();
             if self.halted() {
                 break;
             }
             let mut counted = 0;
-            match self.try_once(job, session, send, &mut counted) {
+            match self.try_once(job, session, seat, send, &mut counted) {
                 Ok(Some(still)) => return Ok(still),
                 Ok(None) => damaged = true,
                 Err(Failure::Trouble(trouble)) => {
@@ -478,6 +536,7 @@ impl Shared<'_> {
         &self,
         job: &Job,
         session: Option<&Session>,
+        seat: &mut Seat,
         send: &Sender<Event>,
         counted: &mut u64,
     ) -> Result<Option<bool>, Failure> {
@@ -526,6 +585,9 @@ impl Shared<'_> {
         if screenscraper::is_no_file(&start) {
             return Err(Refusal::Gone.into());
         }
+        // All of it is here. Another file can come while this one is looked through.
+        drop(from);
+        seat.leave();
         let sum: String = partial.settle()?.iter().map(|byte| format!("{byte:02x}")).collect();
         let open = || File::open(partial.path()).map_err(|error| self.drive.problem(&error));
         if sum != art.sha1 {
@@ -538,9 +600,12 @@ impl Shared<'_> {
                 }
                 ArtFrom::ScreenScraper { game, media, .. } => {
                     let Some(session) = session else { return Ok(None) };
-                    if !session.checksums(game, media)?.contains(&sum) {
+                    seat.take();
+                    let known = session.checksums(game, media);
+                    if !known?.contains(&sum) {
                         return Ok(None);
                     }
+                    seat.leave();
                     let fits = match &art.clip {
                         Some(clip) => still::fits(&mut open()?, (art.width, art.height), clip.start, clip.end),
                         None => shape(&mut open()?).is_some_and(|shape| alike(shape, (art.width, art.height))),

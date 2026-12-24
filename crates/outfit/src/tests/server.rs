@@ -28,13 +28,15 @@ pub struct Server {
     pub address: String,
     replies: Arc<Mutex<Replies>>,
     asked: Arc<Mutex<Vec<String>>>,
+    /// `Slow` answers now, and the most there were at once.
+    busy: Arc<Mutex<(usize, usize)>>,
 }
 
 impl Server {
     pub fn new() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}/", listener.local_addr().unwrap());
-        let server = Self { address, replies: Arc::default(), asked: Arc::default() };
+        let server = Self { address, replies: Arc::default(), asked: Arc::default(), busy: Arc::default() };
         let mine = server.clone();
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
@@ -58,6 +60,10 @@ impl Server {
 
     pub fn count(&self, part: &str) -> usize {
         self.asked().iter().filter(|address| address.contains(part)).count()
+    }
+
+    pub fn most_at_once(&self) -> usize {
+        self.busy.lock().unwrap().1
     }
 
     fn answer(&self, mut stream: TcpStream) {
@@ -107,8 +113,19 @@ impl Server {
             }
             Reply::Slow(data) => {
                 let _ = stream.write_all(head(200, data.len()).as_bytes());
-                data.chunks(data.len() / 10 + 1).try_for_each(|part| {
+                {
+                    let mut busy = self.busy.lock().unwrap();
+                    busy.0 += 1;
+                    busy.1 = busy.1.max(busy.0);
+                }
+                let parts = data.chunks(data.len() / 10 + 1);
+                let last = parts.len() - 1;
+                parts.enumerate().try_for_each(|(n, part)| {
                     thread::sleep(Duration::from_millis(60));
+                    // Before the other side can have all of it.
+                    if n == last {
+                        self.busy.lock().unwrap().0 -= 1;
+                    }
                     stream.write_all(part)
                 })
             }
