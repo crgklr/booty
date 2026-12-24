@@ -314,8 +314,7 @@ impl App {
         let view = self.window.global::<AskView>();
         let (drive, question, why) = match &self.flow.scene {
             Scene::Erase(drive) => {
-                // They are the next thing to be seen.
-                PAINTINGS.iter().for_each(|system| drop(self.pictures.get(&painting(*system))));
+                ready_paintings(&mut self.pictures);
                 (drive, Question::Erase, "")
             }
             Scene::Failed { drive, failure, why, .. } => {
@@ -373,9 +372,14 @@ impl App {
     }
 
     fn show_over(&mut self) {
+        // Asked for all along, so that they are there before the screen comes in.
         let arcade = |pictures: &mut Pictures, part: Crop, width, height| {
             pictures.get(&Cut::new(Source::Arcade, part, width, height)).unwrap_or_default()
         };
+        let beside = arcade(&mut self.pictures, Crop { right: 0.395, ..WHOLE }, 960, 1520);
+        self.window.global::<SignInView>().set_arcade(beside);
+        let above = arcade(&mut self.pictures, Crop { top: 0.1875, bottom: 0.6225, ..WHOLE }, 2208, 600);
+        self.window.global::<AboutView>().set_arcade(above);
         match &self.flow.over {
             Some(Over::LeftOut) => {
                 let files = self.flow.card.iter().flat_map(|c| &c.refused);
@@ -387,13 +391,11 @@ impl App {
                 let view = self.window.global::<SignInView>();
                 view.set_trouble(trouble.as_str().into());
                 view.set_asking(*asking);
-                view.set_arcade(arcade(&mut self.pictures, Crop { right: 0.395, ..WHOLE }, 960, 1520));
             }
             Some(Over::About) => {
                 let view = self.window.global::<AboutView>();
                 view.set_signed_in(matches!(self.flow.login, Some(Some(_))));
                 view.set_has_card(self.flow.can_start_over());
-                view.set_arcade(arcade(&mut self.pictures, Crop { top: 0.1875, bottom: 0.6225, ..WHOLE }, 2208, 600));
             }
             None => {}
         }
@@ -413,6 +415,9 @@ impl App {
             view.set_used(used(space.free, card.drive.id.size));
         }
         view.set_newer(self.flow.can_update());
+        if self.flow.can_update() {
+            ready_paintings(&mut self.pictures);
+        }
         view.set_stopping(card.stopping);
         view.set_left_out(card.refused.len() as i32);
         let mut got = -1.0;
@@ -912,6 +917,11 @@ fn share(part: u64, whole: u64) -> f32 {
 /// How far the file being copied is. Only the bytes of all files are known, so with several it is their even share.
 fn this_file(done: usize, of: usize, written: u64, total: u64) -> f32 {
     (share(written, total) * of.max(1) as f32 - done as f32).clamp(0.0, 1.0)
+}
+
+/// They are the next thing to be seen.
+fn ready_paintings(pictures: &mut Pictures) {
+    PAINTINGS.iter().for_each(|system| drop(pictures.get(&painting(*system))));
 }
 
 fn painting(system: System) -> Cut {

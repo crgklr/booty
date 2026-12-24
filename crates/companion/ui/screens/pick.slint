@@ -30,6 +30,8 @@ component Choice inherits Rectangle {
     in property <int> place;
     in property <color> fill;
     in property <color> text-color;
+    // Its width while another one is pointed at. All lettering is laid out for this one, so it never changes on the way.
+    in property <length> closed;
     out property <bool> pointed: touch.has-hover || (scope.has-focus && Keyboard.used);
     callback go;
     public function take() { scope.focus(); }
@@ -58,7 +60,7 @@ component Choice inherits Rectangle {
         pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
         clicked => { root.go(); }
     }
-    property <length> pad: root.width < 260px ? 24px : 48px;
+    property <length> pad: root.closed < 260px ? 24px : 48px;
     property <length> card-width: max(60px, min(root.width - 2 * root.pad, root.height * 0.435));
     // It lifts toward whoever points at it.
     SdCard {
@@ -70,30 +72,32 @@ component Choice inherits Rectangle {
         unit: root.face.unit;
         number-color: root.fill;
     }
-    property <length> room: root.width - 2 * root.pad;
+    property <length> room: root.closed - 2 * root.pad;
     property <bool> broken: root.face.rest != "" && root.room / Ink.width(root.face.name, Face.poster) < 34px;
     property <length> half: root.room / max(Ink.width(root.face.top, Face.poster), Ink.width(root.face.rest, Face.poster));
+    // What they hold stands on one line across all of them, and the names stand on that.
+    property <length> line: round(root.height * 0.9 / 1px) * 1px;
     name := Fitted {
         x: root.pad;
-        y: root.height * 0.75;
-        text: root.broken ? root.face.top : root.face.name;
-        room: root.width - 2 * root.pad;
+        y: root.line - 28px - self.tall;
+        text: root.broken ? root.face.rest : root.face.name;
+        room: root.room;
         largest: root.broken ? root.half : root.height * 0.16;
         color: root.now-color;
     }
     if root.broken: Fitted {
         x: root.pad;
-        y: name.y + name.tall + 12px;
-        text: root.face.rest;
-        room: root.width - 2 * root.pad;
+        y: name.y - 12px - self.tall;
+        text: root.face.top;
+        room: root.room;
         largest: root.half;
         color: root.now-color;
     }
     Words {
         x: root.pad;
-        y: name.y + name.tall * (root.broken ? 2 : 1) + (root.broken ? 34px : 28px);
+        y: root.line;
         text: root.face.booty ? @tr("A Booty SD card") : root.face.holds == "" ? "" : @tr("Holds {}", root.face.holds);
-        size: min(28px, (root.width - 2 * root.pad) / max(0.1, Ink.width(self.text, Face.body)));
+        size: min(28px, root.room / max(0.1, Ink.width(self.text, Face.body)));
         color: root.now-color;
     }
 }
@@ -106,10 +110,18 @@ export component Pick inherits Rectangle {
     property <length> share: root.all / max(1, root.shares);
     background: Theme.peach;
     clip: true;
+    // Where the one at this place begins. The one before it ends there.
+    pure function edge(n: int) -> length {
+        n * root.share + (root.hot >= 0 && root.hot < n && root.count > 1 ? root.share * 0.35 : 0px)
+    }
     for drive[n] in PickView.drives: Choice {
-        x: Room.lead + n * root.share + (root.hot >= 0 && root.hot < n && root.count > 1 ? root.share * 0.35 : 0px);
-        width: root.share * (root.hot == n && root.count > 1 ? 1.35 : 1) + 1px;
-        animate x, width { duration: 260ms; easing: ease-out-back; }
+        property <length> from: root.edge(n);
+        property <length> to: root.edge(n + 1);
+        animate from, to { duration: 260ms; easing: ease-out-back; }
+        // On whole pixels, so that no seam shows and nothing in it trembles.
+        x: Room.lead + round(self.from / 1px) * 1px;
+        width: round(self.to / 1px) * 1px - round(self.from / 1px) * 1px;
+        closed: root.count > 1 ? root.all / (root.count + 0.35) : root.all;
         height: 100%;
         face: drive;
         fill: mod(n, 4) == 0 ? Theme.peach : mod(n, 4) == 1 ? Theme.purple : mod(n, 4) == 2 ? Theme.yellow : Theme.grape;
