@@ -50,6 +50,7 @@ fn request(library: &Library, id: i64) -> Game {
     Game { id: Some(id), title: page.game.title, system, file: page.files[0].path.clone(), options: page.options }
 }
 
+const CVS: &str = "Capcom vs. SNK: Millennium Fight 2000";
 const PRO: &str = "Capcom vs. SNK: Millennium Fight 2000 Pro";
 const CVS2: &str = "Capcom vs. SNK 2: Mark of the Millennium 2001";
 const MVC2: &str = "Marvel vs. Capcom 2";
@@ -60,7 +61,8 @@ fn ours(title: &str) -> &'static [(u64, &'static [u8])] {
     const REGION: &[u8] = &[0x11, 0xD0, 0x0B, 0, 9, 0, 9, 0, 9, 0];
     match title {
         MVC2 => &[(0xA972, &[0x10, 0x62]), (0x1D8138, &[0x42, 0x84]), (0x1D8390, REGION), (0x3CC020, REGION)],
-        CVS2 => &[(0x116450, REGION), (0x20BAD0, REGION)],
+        CVS2 => &[(0x221A, &[0xDC, 0x02]), (0x116450, REGION), (0x20BAD0, REGION)],
+        CVS => &[(0x240E, &[0xDC, 0x03])],
         PRO => &[(0xFEF18, &[0x42, 0x84])],
         _ => &[],
     }

@@ -101,10 +101,14 @@ macro_rules! patch {
 
 /// The patches the catalog lists for files we have tried them on.
 const PATCHES: &[Known] = &[
+    // An unlock that only changes what the game starts from does nothing on a cabinet with settings saved for that
+    // game. So each of those has a second one, in the code that reads the saved settings.
     patch!("CAPCOM VS SNK  JAPAN", Unlock, "Capcom_vs_SNK_Millenium_Fight_2000_unlocked.binpatch"),
+    patch!("CAPCOM VS SNK  JAPAN", Unlock, "Capcom_vs_SNK_Millenium_Fight_2000_always_unlocked.binpatch"),
     patch!("CAPCOM VS SNK  JAPAN", FreePlay, "CapcomVsSNKMillenniumFight_freeplay.binpatch"),
     patch!("CAPCOM VS SNK  JAPAN", Mute, "Capcom_vs_SNK_Millenium_Fight_2000_regular_or_Pro_no_attract.binpatch"),
     patch!("CAPCOM VS SNK 2  JAPAN", Unlock, "Capcom_vs_SNK_2_Millionaire_Fighting_2001_unlocked.binpatch"),
+    patch!("CAPCOM VS SNK 2  JAPAN", Unlock, "Capcom_vs_SNK_2_Millionaire_Fighting_2001_always_unlocked.binpatch"),
     patch!("CAPCOM VS SNK 2  JAPAN", FreePlay, "CapcomVsSNK2_Millionaire_fighting_freeplay.binpatch"),
     patch!("CAPCOM VS SNK 2  JAPAN", Mute, "CapcomVsSNK2_Millionaire_fighting_no_attract.binpatch"),
     // Only what the game starts from when the cabinet has nothing saved, so the second one makes sure.
@@ -116,7 +120,6 @@ const PATCHES: &[Known] = &[
     patch!("GUILTY GEAR XX ACCENT CORE", FreePlay, "Guilty_Gear_XX_Accent_Core_freeplay.binpatch"),
     patch!("GUILTY GEAR XX ACCENT CORE", Mute, "Guilty_Gear_XX_Accent_Core_no_attract.binpatch"),
     patch!("MARVEL VS CAPCOM2  JAPAN", Unlock, "MarvelVsCapcom2_unlocked.binpatch"),
-    // The one above is only what the game starts from when the cabinet has nothing saved.
     patch!("MARVEL VS CAPCOM2  JAPAN", Unlock, "MarvelVsCapcom2_always_unlocked.binpatch"),
     patch!("MARVEL VS CAPCOM2  JAPAN", FreePlay, "MarvelVsCapcom2_always_freeplay.binpatch"),
     patch!("MARVEL VS CAPCOM2  JAPAN", Mute, "MarvelVsCapcom2_no_attract.binpatch"),

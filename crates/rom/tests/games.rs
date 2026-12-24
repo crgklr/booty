@@ -129,5 +129,18 @@ fn what_is_sent_differs_from_the_file() {
         // Free play is in the code itself, so nothing the board has saved can undo it.
         let is_told = changed.windows(2).any(|w| w[0].0 + 1 == w[1].0 && (w[0].2, w[1].2) == (0x1A, 0xE0));
         assert_eq!(can.free_play, is_told, "{}", path.display());
+        // The same for the unlocks that are a saved setting: where the code reads it, and the value it gets instead.
+        let read: Option<(usize, [u8; 2])> =
+            match (&identity.naomi.as_ref().unwrap().serial, path.metadata().unwrap().len()) {
+                (b"BBG0", _) => Some((0xA972, [0x04, 0xE2])),
+                (b"BDV0", _) => Some((0x221A, [0x03, 0xE2])),
+                // Another game has this serial too.
+                (b"ABC0", 125_829_120) => Some((0x240E, [0x07, 0xE3])),
+                _ => None,
+            };
+        if let Some((at, value)) = read {
+            let sent = [at, at + 1].map(|n| changed.iter().find(|c| c.0 == n).map(|c| c.2));
+            assert_eq!(sent, value.map(Some), "{}", path.display());
+        }
     }
 }
