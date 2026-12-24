@@ -275,8 +275,8 @@ impl App {
     }
 
     fn tell_the_ear(&mut self) {
-        // Each game was heard when it landed.
         if let Some(added) = self.flow.take_added() {
+            self.sounds.play(Sound::AllAdded);
             self.cheer(added, CHEER_GAMES);
         }
         let notice = self.flow.card.as_ref().and_then(|card| card.notice.clone());
