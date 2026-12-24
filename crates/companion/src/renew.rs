@@ -28,6 +28,8 @@ pub trait Renew: Send + Sync {
 
 /// The app where it is installed.
 pub struct Installed {
+    /// On Windows the installer knows it.
+    #[cfg(not(windows))]
     place: PathBuf,
     downloads: PathBuf,
 }
@@ -37,7 +39,11 @@ impl Installed {
     /// person's to change.
     pub fn find(downloads: PathBuf) -> Option<Self> {
         let place = place(&env::current_exe().ok()?)?;
-        can_write(place.parent()?).then_some(Self { place, downloads })
+        can_write(place.parent()?).then_some(Self {
+            #[cfg(not(windows))]
+            place,
+            downloads,
+        })
     }
 }
 
