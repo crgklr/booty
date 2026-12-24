@@ -91,6 +91,7 @@ pub struct Row {
     width: f32,
     height: f32,
     open: Option<usize>,
+    landed: bool,
 }
 
 impl Default for Row {
@@ -112,6 +113,7 @@ impl Default for Row {
             width: 0.0,
             height: 0.0,
             open: None,
+            landed: false,
         }
     }
 }
@@ -195,6 +197,11 @@ impl Row {
         if first {
             self.outline.rest();
         }
+    }
+
+    /// Whether a copied game came to its place since this was asked last.
+    pub fn landed(&mut self) -> bool {
+        std::mem::take(&mut self.landed)
     }
 
     pub fn open(&self) -> Option<usize> {
@@ -316,6 +323,7 @@ impl Row {
                 fly.way.step(dt, FLY);
                 // Opened on the way, it is there at once.
                 if fly.way.settle(0.004) || item.open.at > 0.01 {
+                    self.landed = true;
                     item.fly = None;
                 }
             }
@@ -545,6 +553,7 @@ mod tests {
         assert!((last - row.places().0[0].x).abs() <= 4.0, "it lands where it stands from then on: {last}");
         assert!(high > 0.9);
         run(&mut row);
+        assert!(row.landed() && !row.landed(), "heard once");
     }
 
     #[test]

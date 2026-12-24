@@ -61,6 +61,7 @@ export component LeftOut inherits Rectangle {
         face: Face.wide;
         most: root.band * 0.44;
         text: @tr("OK");
+        back: true;
         fill: Theme.ink;
         go => { LeftOutView.close(); }
     }

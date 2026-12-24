@@ -9,9 +9,11 @@ export global AboutView {
     in property <bool> signed-in;
     // A Booty SD card is in, so it can be made again from nothing.
     in property <bool> has-card;
+    in property <bool> sounds;
     callback close;
     callback sign-out;
     callback start-over;
+    callback switch-sounds;
 }
 
 export component About inherits Rectangle {
@@ -24,8 +26,10 @@ export component About inherits Rectangle {
         @tr("Game facts and pictures from IGDB."),
     ];
     property <length> size: min(26px, (root.wide - 2 * Theme.margin) / max(0.1, Ink.width(root.thanks[1], Face.body)));
-    property <int> choices: (AboutView.signed-in ? 1 : 0) + (AboutView.has-card ? 1 : 0);
-    property <length> key: round(root.wide * 0.364 / 1px) * 1px;
+    property <int> choices: 1 + (AboutView.signed-in ? 1 : 0) + (AboutView.has-card ? 1 : 0);
+    property <length> key: round((root.choices > 2 ? (root.wide - Room.last(root.width)) / root.choices : root.wide * 0.364) / 1px) * 1px;
+    // The words on all of them have one size.
+    property <length> letters: min(32px, (root.key - 2 * Theme.margin) / max(0.1, Ink.width(@tr("Sign out of ScreenScraper"), Face.label)));
     background: Theme.char(0.12);
     clip: true;
     public function take() { back.take(); }
@@ -54,24 +58,34 @@ export component About inherits Rectangle {
         side: Side.right;
         color: Theme.white;
     }
-    if AboutView.signed-in: Key {
+    Key {
         x: Room.lead;
         y: root.height - root.band;
         width: root.key;
         height: root.band;
-        text: @tr("Sign out of ScreenScraper");
-        size: 32px;
+        text: AboutView.sounds ? @tr("Turn sounds off") : @tr("Turn sounds on");
+        size: root.letters;
         fill: Theme.char(0.18);
+        go => { AboutView.switch-sounds(); }
+    }
+    if AboutView.signed-in: Key {
+        x: Room.lead + root.key;
+        y: root.height - root.band;
+        width: root.key;
+        height: root.band;
+        text: @tr("Sign out of ScreenScraper");
+        size: root.letters;
+        fill: Theme.char(0.24);
         go => { AboutView.sign-out(); }
     }
     if AboutView.has-card: Key {
-        x: Room.lead + (AboutView.signed-in ? root.key : 0px);
+        x: Room.lead + root.key * (AboutView.signed-in ? 2 : 1);
         y: root.height - root.band;
         width: root.key;
         height: root.band;
         text: @tr("Start this SD card over");
-        size: 32px;
-        fill: Theme.char(0.24);
+        size: root.letters;
+        fill: Theme.char(0.30);
         go => { AboutView.start-over(); }
     }
     back := Key {
@@ -80,6 +94,7 @@ export component About inherits Rectangle {
         width: root.width - self.x;
         height: root.band;
         text: @tr("Back");
+        back: true;
         size: 40px;
         fill: Theme.pink;
         go => { AboutView.close(); }

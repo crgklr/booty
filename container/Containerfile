@@ -9,3 +9,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb xdotool imagemagick ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN curl -sSf https://sh.rustup.rs | RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo sh -s -- -y --profile minimal --component clippy,rustfmt --default-toolchain stable
 ENV RUSTUP_HOME=/opt/rustup PATH=/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin CARGO_HOME=/cache/cargo
+# For the companion app's menu sounds.
+RUN apt-get update && apt-get install -y --no-install-recommends libasound2-dev && rm -rf /var/lib/apt/lists/*

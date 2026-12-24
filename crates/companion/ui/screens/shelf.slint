@@ -283,8 +283,7 @@ export component Shelf inherits Rectangle {
     property <length> notice-to: ShelfView.notice == Notice.none ? 0px : max(118px, root.height * 0.19);
     property <length> tall-to: root.height - root.band - root.notice-to;
     property <length> tall: root.height - root.band - root.notice;
-    // The last column: the drop zone at its narrowest, and every key under it. Its left edge is on a whole pixel.
-    property <length> key: root.width - round((root.width - clamp(root.width * 0.18, 160px, 260px)) / 1px) * 1px;
+    property <length> key: Room.last(root.width);
     property <bool> copying: ShelfView.band == Band.copying;
     property <bool> free-hands: ShelfView.band == Band.resting || ShelfView.band == Band.art;
     property <bool> newer: ShelfView.newer && ShelfView.band == Band.resting;
@@ -442,6 +441,7 @@ export component Shelf inherits Rectangle {
         width: root.key;
         height: root.band;
         text: @tr("Stop");
+        back: true;
         enabled: !ShelfView.stopping;
         fill: Theme.char(0.12);
         text-color: self.enabled ? Theme.white : Theme.char(0.5);

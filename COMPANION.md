@@ -86,3 +86,9 @@ If nothing happens, start it in a terminal and read what it says. It needs `fuse
 3. Making an SD card again erases favorites and games: say so. Updating an SD card is a different act, and keeps them.
 4. Everything downloaded is checked against the catalog's checksum when it has one. All input is hostile.
 5. A person's own files are never moved, changed or deleted.
+
+## Sounds
+
+`crates/companion/src/sound.rs` plays them and `tools/make_sounds.py` makes them. They are Booty's own. `BOOTY_SOUNDS=<folder>` at build
+time takes the files that are in that folder instead (`move.wav`, `choose.wav`, `back.wav`, `drop.wav`, `land.wav`, `ready.wav`,
+`trouble.wav`; one channel, 16 bits, 44100 Hz). A computer without speakers has no sounds and no trouble. About has the switch.

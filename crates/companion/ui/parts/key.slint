@@ -6,6 +6,14 @@ export global Keyboard {
     in-out property <bool> used;
 }
 
+// What the person does, for the ear.
+export global Hear {
+    // The cursor is on something else now.
+    callback moved;
+    callback chosen;
+    callback went-back;
+}
+
 // A block to click, or to reach with Tab and press with Enter or Space.
 export component Key inherits Rectangle {
     in property <string> text;
@@ -17,7 +25,13 @@ export component Key inherits Rectangle {
     in property <Face> face: Face.poster;
     in property <length> most: 84px;
     in property <bool> enabled: true;
+    // It leads back, or stops something.
+    in property <bool> back;
     callback go;
+    function act() {
+        if (root.back) { Hear.went-back(); } else { Hear.chosen(); }
+        root.go();
+    }
 
     public function take() { scope.focus(); }
 
@@ -30,7 +44,7 @@ export component Key inherits Rectangle {
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.enabled;
-    accessible-action-default => { root.go(); }
+    accessible-action-default => { root.act(); }
 
     scope := FocusScope {
         property <bool> down;
@@ -48,11 +62,12 @@ export component Key inherits Rectangle {
         key-released(event) => {
             if (self.down && (event.text == Key.Return || event.text == " ")) {
                 self.down = false;
-                root.go();
+                root.act();
                 return accept;
             }
             reject
         }
+        focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { Hear.moved(); } }
         focus-lost(reason) => { self.down = false; }
     }
 
@@ -65,8 +80,11 @@ export component Key inherits Rectangle {
         text-color: root.text-color;
         held: scope.down;
         enabled: root.enabled;
-        tapped => { root.go(); }
-        changed pointed => { root.pointed = self.pointed; }
+        tapped => { root.act(); }
+        changed pointed => {
+            root.pointed = self.pointed;
+            if (self.pointed && root.enabled) { Hear.moved(); }
+        }
     }
     if root.big: BigButton {
         width: 100%;
@@ -78,8 +96,11 @@ export component Key inherits Rectangle {
         text-color: root.text-color;
         held: scope.down;
         enabled: root.enabled;
-        tapped => { root.go(); }
-        changed pointed => { root.pointed = self.pointed; }
+        tapped => { root.act(); }
+        changed pointed => {
+            root.pointed = self.pointed;
+            if (self.pointed && root.enabled) { Hear.moved(); }
+        }
     }
     // Where the keyboard is.
     Rectangle {

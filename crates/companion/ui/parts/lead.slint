@@ -1,6 +1,6 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Down } from "@booty/words.slint";
-import { Keyboard } from "key.slint";
+import { Keyboard, Hear } from "key.slint";
 import { Touch } from "@booty/block.slint";
 import { Frame } from "frame.slint";
 
@@ -8,6 +8,8 @@ import { Frame } from "frame.slint";
 export global Room {
     out property <length> lead: 96px;
     pure public function band(height: length) -> length { round(clamp(height * 0.21, 120px, 210px) / 1px) * 1px }
+    // The last column: the drop zone at its narrowest, and every key at the right. Its left edge is on a whole pixel.
+    pure public function last(width: length) -> length { width - round((width - clamp(width * 0.18, 160px, 260px)) / 1px) * 1px }
 }
 
 // The black spine at the left: what this is, with the logo at its foot. It opens About, and dragged it
@@ -17,6 +19,7 @@ export component Lead inherits Rectangle {
     in property <bool> logo: true;
     in property <bool> opens: true;
     callback go;
+    function act() { Hear.chosen(); root.go(); }
     width: Room.lead;
     background: Theme.white.mix(Theme.ink, touch.pressed || scope.down ? 1 : 0);
     animate background { duration: touch.pressed || scope.down ? 0ms : 110ms; }
@@ -24,7 +27,7 @@ export component Lead inherits Rectangle {
     property <length> size: min(48px, (root.height - 2 * Theme.margin - 110px) / max(0.1, Ink.width(root.text, Face.poster)));
     accessible-role: button;
     accessible-label: @tr("About Booty");
-    accessible-action-default => { root.go(); }
+    accessible-action-default => { root.act(); }
     scope := FocusScope {
         property <bool> down;
         enabled: root.opens;
@@ -33,9 +36,10 @@ export component Lead inherits Rectangle {
             reject
         }
         key-released(event) => {
-            if (self.down) { self.down = false; root.go(); return accept; }
+            if (self.down) { self.down = false; root.act(); return accept; }
             reject
         }
+        focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { Hear.moved(); } }
         focus-lost(reason) => { self.down = false; }
     }
     WindowMoveArea {
@@ -43,7 +47,8 @@ export component Lead inherits Rectangle {
         touch := TouchArea {
             enabled: root.opens;
             pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
-            clicked => { root.go(); }
+            clicked => { root.act(); }
+            changed has-hover => { if (self.has-hover && root.opens) { Hear.moved(); } }
         }
     }
     Down {

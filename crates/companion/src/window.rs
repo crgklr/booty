@@ -6,8 +6,10 @@ use crate::{
     flow::{Failure, Flow, News, Notice, Order, Over, Scene, Work},
     opening,
     pace::minutes_and_seconds,
+    places,
     row::Row,
     screens::*,
+    sound::{Sound, Sounds},
 };
 use booty_cardmaker::Stage;
 use booty_library::{Crop, System};
@@ -91,6 +93,9 @@ pub struct App {
     frame: Instant,
     hovering: usize,
     dropped: Vec<PathBuf>,
+    sounds: Sounds,
+    /// What there was to hear about, to know when it is something new.
+    heard: (Scene, Option<Notice>),
 }
 
 /// Slint makes the window right after this, and only from here on is it known what screens there are.
@@ -178,6 +183,8 @@ impl App {
             frame: now,
             hovering: 0,
             dropped: Vec::new(),
+            sounds: Sounds::new(places::kept().join("sounds off")),
+            heard: (Scene::PutIn, None),
             window,
         };
         let shelf = app.window.global::<ShelfView>();
@@ -246,6 +253,18 @@ impl App {
         self.show_shelf();
         self.show_over();
         self.follow_clip();
+        self.tell_the_ear();
+    }
+
+    fn tell_the_ear(&mut self) {
+        let notice = self.flow.card.as_ref().and_then(|card| card.notice.clone());
+        let now = (self.flow.scene.clone(), notice);
+        if now != self.heard {
+            let before = std::mem::replace(&mut self.heard, now);
+            if let Some(sound) = sound_of(&before, &self.heard) {
+                self.sounds.play(sound);
+            }
+        }
     }
 
     /// Slides to another screen. Halfway through one slide the next begins from there.
@@ -404,6 +423,7 @@ impl App {
                 let view = self.window.global::<AboutView>();
                 view.set_signed_in(matches!(self.flow.login, Some(Some(_))));
                 view.set_has_card(self.flow.can_start_over());
+                view.set_sounds(self.sounds.on());
             }
             None => {}
         }
@@ -655,6 +675,9 @@ impl App {
             self.row.tick(dt);
             self.away.step(dt, SLIDE);
         }
+        if self.row.landed() {
+            self.sounds.play(Sound::Land);
+        }
         let away = self.away.settle(0.001);
         if away {
             self.away = Spring::resting(0.0);
@@ -672,6 +695,9 @@ impl App {
         let before = self.row.open();
         what(&mut self.row);
         if self.row.open() != before {
+            if self.row.open().is_some() {
+                self.sounds.play(Sound::Move);
+            }
             self.show_shelf();
             self.follow_clip();
         }
@@ -710,9 +736,25 @@ impl App {
     }
 
     pub fn drop_files(&mut self, files: Vec<PathBuf>) {
+        self.sounds.play(Sound::Drop);
         self.hover(0);
         let orders = self.flow.drop_files(files);
         self.follow(orders);
+    }
+}
+
+/// What happened by itself. What the person does is heard where they do it.
+fn sound_of(before: &(Scene, Option<Notice>), now: &(Scene, Option<Notice>)) -> Option<Sound> {
+    match (&before.0, &now.0) {
+        (Scene::Opening(_) | Scene::Making { .. }, Scene::Shelf) => Some(Sound::Ready),
+        (Scene::SendOff { .. }, Scene::SendOff { .. }) | (Scene::Pulled, Scene::Pulled) => None,
+        (Scene::Failed { .. }, Scene::Failed { .. }) => None,
+        (_, Scene::SendOff { .. }) => Some(Sound::Ready),
+        // Stopped by the person themselves.
+        (_, Scene::Failed { failure: Failure::Unfinished, .. }) => None,
+        (_, Scene::Failed { .. } | Scene::Pulled) => Some(Sound::Trouble),
+        _ if before.1 == now.1 => None,
+        _ => matches!(now.1, Some(Notice::Full { .. } | Notice::Offline | Notice::Other(_))).then_some(Sound::Trouble),
     }
 }
 
@@ -768,6 +810,19 @@ fn connect(window: &Companion) {
     about.on_close(|| tell(Flow::close_over));
     about.on_sign_out(|| act(Flow::sign_out));
     about.on_start_over(|| act(Flow::start_over));
+    about.on_switch_sounds(|| {
+        with_app(|app| {
+            app.sounds.switch();
+            // Turned on, it says so itself.
+            app.sounds.play(Sound::Choose);
+            app.show();
+        })
+    });
+
+    let hear = window.global::<Hear>();
+    hear.on_moved(|| with_app(|app| app.sounds.play(Sound::Move)));
+    hear.on_chosen(|| with_app(|app| app.sounds.play(Sound::Choose)));
+    hear.on_went_back(|| with_app(|app| app.sounds.play(Sound::Back)));
 
     let frame = window.global::<Frame>();
     frame.on_close(|| act(Flow::close));
@@ -970,6 +1025,21 @@ fn label_size(bytes: u64) -> (String, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_happens_by_itself_is_heard_once() {
+        let done = Scene::SendOff { games: 3 };
+        let full = || Some(Notice::Full { games: 1 });
+        let heard = |before: (&Scene, Option<Notice>), now: (&Scene, Option<Notice>)| {
+            sound_of(&(before.0.clone(), before.1), &(now.0.clone(), now.1))
+        };
+        assert_eq!(heard((&Scene::Ejecting, None), (&done, None)), Some(Sound::Ready));
+        assert_eq!(heard((&Scene::Shelf, None), (&Scene::Pulled, None)), Some(Sound::Trouble));
+        assert_eq!(heard((&Scene::Shelf, None), (&Scene::Shelf, full())), Some(Sound::Trouble));
+        assert_eq!(heard((&Scene::Shelf, full()), (&Scene::Shelf, None)), None);
+        assert_eq!(heard((&Scene::Shelf, None), (&Scene::Shelf, Some(Notice::SignIn))), None);
+        assert_eq!(heard((&Scene::PutIn, None), (&Scene::Pick, None)), None);
+    }
 
     #[test]
     fn an_sd_card_has_the_size_on_its_label() {

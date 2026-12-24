@@ -12,6 +12,7 @@ mod pace;
 mod places;
 mod release;
 mod row;
+mod sound;
 mod window;
 mod zone;
 

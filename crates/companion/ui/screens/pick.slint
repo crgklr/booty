@@ -3,7 +3,7 @@ import { Words, Fitted } from "@booty/words.slint";
 import { Touch } from "@booty/block.slint";
 import { Lead, Room } from "../parts/lead.slint";
 import { SdCard } from "../parts/sd.slint";
-import { Keyboard } from "../parts/key.slint";
+import { Keyboard, Hear } from "../parts/key.slint";
 
 export struct DriveFace {
     // In capitals.
@@ -126,9 +126,9 @@ export component Pick inherits Rectangle {
         face: drive;
         fill: mod(n, 4) == 0 ? Theme.peach : mod(n, 4) == 1 ? Theme.purple : mod(n, 4) == 2 ? Theme.yellow : Theme.grape;
         text-color: mod(n, 2) == 0 ? Theme.ink : Theme.white;
-        go => { PickView.pick(n); }
+        go => { Hear.chosen(); PickView.pick(n); }
         changed pointed => {
-            if (self.pointed) { root.hot = n; }
+            if (self.pointed) { root.hot = n; Hear.moved(); }
             else if (root.hot == n) { root.hot = -1; }
         }
     }

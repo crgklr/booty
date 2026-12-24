@@ -115,6 +115,7 @@ export component SignIn inherits Rectangle {
         width: root.wide * 0.236;
         height: root.band;
         text: @tr("Not now");
+        back: true;
         size: 30px;
         fill: Theme.char(0.12);
         go => { password.text = ""; SignInView.close(); }

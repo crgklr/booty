@@ -24,6 +24,7 @@ log.workspace = true
 env_logger.workspace = true
 keyring = "4"
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+cpal = "0.18.2"
 
 # Wayland gives winit no dropped files yet, and games are dropped here. X11 programs run on Wayland desktops too.
 [target.'cfg(target_os = "linux")'.dependencies]
