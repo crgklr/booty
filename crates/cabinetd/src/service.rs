@@ -243,6 +243,8 @@ impl Engine {
 
     fn start_job(&mut self, game: Game) {
         let Some(cabinet) = self.core.cabinet().cloned() else { return };
+        // The last job is done, but may still be asking its game how it runs.
+        self.canceled.store(true, Ordering::Relaxed);
         self.canceled = Arc::default();
         // Before the job begins, so a ping never meets a send.
         self.monitor.watch(None);

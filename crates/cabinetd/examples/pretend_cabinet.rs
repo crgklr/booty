@@ -192,6 +192,7 @@ fn main() -> anyhow::Result<()> {
             timing: Timing::default(),
             prepare: Arc::new(SlowFiles(seconds(&option("--prepare", "1"))?)),
             ping: Arc::new(PowerSwitch(cabinet.clone())),
+            look_inside: false,
         })?);
         if is_new && is_on(&option("--setup", "yes"))? {
             let cabinet = booty_proto::Cabinet {

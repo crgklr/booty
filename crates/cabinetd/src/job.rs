@@ -1,7 +1,7 @@
 //! One send from start to finish, on its own thread: prepare, send, restart, check. Knows nothing of requests or
 //! screens; it only reports what happens.
 
-use crate::{Config, link::Patient, prepare::Image};
+use crate::{Config, inside, link::Patient, prepare::Image};
 use booty_netdimm::{CrcStatus, Error, Info, NetDimm, SendOptions, Settings, Target};
 use booty_proto::{Cabinet, Game, Problem, System};
 use std::{
@@ -133,7 +133,54 @@ impl Speed {
 
 impl Job {
     pub fn run(&self, report: &dyn Fn(JobEvent)) {
-        report(JobEvent::Finished(self.outcome(report)));
+        let (title, cabinet, start) = (&self.game.title, &self.cabinet, Instant::now());
+        log::info!(
+            "{title:?}: loading {} on {:?} {} (region {:?}, key chip {}, memory check {})",
+            self.game.file.display(),
+            cabinet.system,
+            cabinet.address,
+            cabinet.region,
+            if cabinet.key_chip { "yes" } else { "no" },
+            if cabinet.skip_memory_check { "off" } else { "on" },
+        );
+        let outcome = self.outcome(report);
+        log::info!("{title:?}: {outcome:X?} after {:.1} s", start.elapsed().as_secs_f64());
+        let is_loaded = matches!(outcome, Outcome::Loaded { .. });
+        report(JobEvent::Finished(outcome));
+        if is_loaded && self.config.look_inside {
+            self.look_inside();
+        }
+    }
+
+    /// Asks the running game what it made of its options, until another game is loaded. For the log only.
+    fn look_inside(&self) {
+        let title = &self.game.title;
+        for wait in &self.config.timing.look_inside_after {
+            if self.wait(*wait).is_err() {
+                return;
+            }
+            match self.question().info() {
+                Ok(info) => log::info!("{title:?}: running, the NetDIMM says {info:X?}"),
+                Err(error) => log::info!("{title:?}: running, no answer from the NetDIMM: {}", with_cause(&error)),
+            }
+            for value in inside::values(self.game.id) {
+                if self.is_canceled() {
+                    return;
+                }
+                match self.question().peek_answer(value.at, value.size) {
+                    Ok((status, is)) => log::info!(
+                        "{title:?}: in the game, {} is {is:X}, usually {:X} (status {status})",
+                        value.name,
+                        value.usual
+                    ),
+                    Err(error) => {
+                        // A game that does not answer one question will not answer the next.
+                        log::info!("{title:?}: the game does not say {}: {}", value.name, with_cause(&error));
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     fn is_canceled(&self) -> bool {
@@ -206,15 +253,21 @@ impl Job {
             Stop::NotReady(Problem::CannotReach)
         })?;
         let has = identity.available_game_memory;
+        log::info!("the cabinet: {identity:?}; the game is {total} bytes");
         if total > has {
             return Err(Stop::Final(Problem::TooBig { needs: total, has }));
         }
 
+        let start = Instant::now();
         let crc = self.send(image, total, touched, report)?;
+        let seconds = start.elapsed().as_secs_f64();
+        log::info!("sent in {seconds:.1} s, {:.1} MB/s, sum {crc:X}", total as f64 / 1e6 / seconds.max(0.001));
         report(JobEvent::Checking);
         self.restart()?;
         if !self.cabinet.skip_memory_check {
+            let start = Instant::now();
             self.check(crc)?;
+            log::info!("the cabinet's memory check passed in {:.1} s", start.elapsed().as_secs_f64());
         }
         Ok(crc)
     }
@@ -311,6 +364,12 @@ impl Job {
             match ask(&self.cabinet, &self.config, Some(&self.canceled)) {
                 Ok(info) => {
                     last_answer = Instant::now();
+                    if !matches!(info.game_crc_status, CrcStatus::Checking | CrcStatus::Valid)
+                        || info.game_crc_status == CrcStatus::Valid && info.current_game_crc != crc
+                    {
+                        let seconds = start.elapsed().as_secs_f64();
+                        log::warn!("the memory check failed after {seconds:.1} s: sent sum {crc:X}, now {info:X?}");
+                    }
                     match info.game_crc_status {
                         CrcStatus::Valid if info.current_game_crc == crc => return Ok(()),
                         CrcStatus::Checking => {}
@@ -328,9 +387,11 @@ impl Job {
                 continue;
             }
             if last_answer.elapsed() > timing.check_silence {
+                log::warn!("the cabinet went silent during the memory check");
                 return Err(Stop::Retry(Problem::ConnectionLost));
             }
             if start.elapsed() > timing.check_limit {
+                log::warn!("the memory check took too long");
                 return Err(Stop::Retry(Problem::MemoryCheckFailed));
             }
         }

@@ -68,6 +68,7 @@ struct Setup {
     boot: u32,
     timing: Timing,
     prepare: Arc<dyn Prepare>,
+    look_inside: bool,
 }
 
 impl Setup {
@@ -96,10 +97,19 @@ impl Setup {
             check_every: ms(15),
             check_silence: Duration::from_secs(3),
             restart_limit: Duration::from_secs(3),
+            look_inside_after: vec![ms(20), ms(20)],
             ..Timing::default()
         };
         let cabinet = Arc::new(Cabinet::start("127.0.0.1:0", behavior).unwrap());
-        let mut setup = Setup { folder, cabinet, service: None, boot: 0, timing, prepare: Arc::new(SlowUnlock) };
+        let mut setup = Setup {
+            folder,
+            cabinet,
+            service: None,
+            boot: 0,
+            timing,
+            prepare: Arc::new(SlowUnlock),
+            look_inside: false,
+        };
         setup.start();
         setup
     }
@@ -116,6 +126,7 @@ impl Setup {
             timing: self.timing.clone(),
             prepare: self.prepare.clone(),
             ping: Arc::new(PowerSwitch(self.cabinet.clone())),
+            look_inside: self.look_inside,
         };
         self.service = Some(Service::start(config).unwrap());
     }
@@ -419,6 +430,34 @@ fn power_on_loading_and_the_state_survive_power_cuts() {
     assert_eq!(count(&setup, UPLOAD), before);
 }
 
+/// The number of the packet that reads the memory of the cabinet.
+const PEEK: u8 = 0x10;
+
+#[test]
+fn a_running_game_is_asked_only_in_a_test() {
+    for look_inside in [false, true] {
+        let mut setup = Setup::new(Behavior::default());
+        setup.look_inside = look_inside;
+        setup.start();
+        let mut door = setup.door();
+        let game = Game { id: Some(146), ..setup.game("a", 5000) };
+        door.send(&game);
+        door.until(|now| matches!(now, Now::Loaded { .. }));
+        // Two looks at four values, or none.
+        let expected = if look_inside { 8 } else { 0 };
+        let start = std::time::Instant::now();
+        while count(&setup, PEEK) < expected && start.elapsed() < LONG {
+            std::thread::sleep(ms(10));
+        }
+        std::thread::sleep(ms(150));
+        assert_eq!(count(&setup, PEEK), expected);
+        // And the next game loads as ever.
+        let next = setup.game("b", 5000);
+        door.send(&next);
+        door.until(|now| matches!(now, Now::Loaded { game, .. } if *game == next));
+    }
+}
+
 #[test]
 fn a_service_that_dies_in_a_send_claims_nothing_afterwards() {
     let mut setup = Setup::new(Behavior::default());
@@ -540,6 +579,7 @@ fn a_second_service_does_not_take_over() {
         timing: Timing::default(),
         prepare: Arc::new(GameFiles),
         ping: Arc::new(PowerSwitch(setup.cabinet.clone())),
+        look_inside: false,
     };
     assert_eq!(Service::start(config).err().unwrap().kind(), io::ErrorKind::AddrInUse);
     assert_eq!(setup.door().state().now, Now::Empty);

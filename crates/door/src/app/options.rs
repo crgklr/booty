@@ -186,6 +186,7 @@ impl App {
     pub(super) fn keep_options(&self, n: usize) {
         let (Some(store), Some(page)) = (&self.store, self.stock.games.get(n)) else { return };
         let (key, options, region) = (page.game.key.clone(), page.options.clone(), self.region());
+        log::info!("{:?}: the owner chose {options:?}", page.game.title);
         let (asked_key, asked) = (key.clone(), options.clone());
         store.ask(
             move |library| {

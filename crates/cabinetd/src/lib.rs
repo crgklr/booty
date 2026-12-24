@@ -3,6 +3,7 @@
 
 mod core;
 pub mod find;
+mod inside;
 mod job;
 mod link;
 mod monitor;
@@ -35,6 +36,8 @@ pub struct Config {
     pub timing: Timing,
     pub prepare: Arc<dyn Prepare>,
     pub ping: Arc<dyn Ping>,
+    /// Ask a running game what it made of its options, for the log. Only in a test start.
+    pub look_inside: bool,
 }
 
 /// How long things take. Tests shorten these.
@@ -62,6 +65,8 @@ pub struct Timing {
     pub check_limit: Duration,
     /// How long to keep trying to start a game that has been sent.
     pub restart_limit: Duration,
+    /// When to look inside a running game: this long after it was loaded, and then this long after the look before.
+    pub look_inside_after: Vec<Duration>,
 }
 
 impl Default for Timing {
@@ -80,6 +85,7 @@ impl Default for Timing {
             check_silence: Duration::from_secs(60),
             check_limit: Duration::from_secs(5 * 60),
             restart_limit: Duration::from_secs(15),
+            look_inside_after: vec![Duration::from_secs(45), Duration::from_secs(120)],
         }
     }
 }

@@ -317,13 +317,19 @@ impl<N: Network> NetDimm<N> {
 
     /// Read the memory of the cabinet itself.
     pub fn peek(&mut self, address: u32, size: PeekPoke) -> Result<u32> {
+        self.peek_answer(address, size).map(|(_, value)| value)
+    }
+
+    /// As [`NetDimm::peek`], with the number that comes before the value. Its meaning is a guess: 0 when nothing was read.
+    pub fn peek_answer(&mut self, address: u32, size: PeekPoke) -> Result<(u32, u32)> {
         self.connection(|dimm| {
             // Reading at an address that is not a multiple of the size gives nonsense, at least on NAOMI.
             validate_address(address, size)?;
             let mut request = address.to_le_bytes().to_vec();
             request.extend((size as u32).to_le_bytes());
             dimm.send_packet(0x10, 0, &request)?;
-            Ok(word(&dimm.expect(0x10, 8, "peek4")?, 4))
+            let answer = dimm.expect(0x10, 8, "peek4")?;
+            Ok((word(&answer, 0), word(&answer, 4)))
         })
     }
 

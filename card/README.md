@@ -183,6 +183,9 @@ This is how to do what `crates/door/PI-TEST.md` asks for without a login.
 5. For another way, change `Test.txt` and go to 3. **At the end, delete `Test.txt` and `Test.booty`.** The usual Booty is
    back at the next start; nothing of the test build is kept.
 
+During a test, the cabinet service also asks the running game which region it runs in and who can be picked, 45 seconds
+after loading it and again two minutes later (`crates/cabinetd/src/inside.rs`). A game may not answer; the log says so.
+
 A test's log is kept up to 4 MiB, which is some hours of the frame counter. `Booty log.txt` holds 8 MB, so after long tests
 it has the last one or two. The last ten are in `/data`.
 
