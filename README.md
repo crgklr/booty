@@ -18,20 +18,31 @@ It runs on a Raspberry Pi with a touchscreen on the cabinet's door. You browse t
 - Says so when a game needs a different system from yours.
 - Never needs the internet in the cabinet.
 
+## The Booty app
+
+An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
+
+- Makes the SD card.
+- Copies your games to it when you drop them on the window, and recognizes each one by what is inside.
+- Downloads their art and gameplay video, with your own free ScreenScraper account.
+
+[COMPANION.md](COMPANION.md) has the details.
+
 ## Where it stands
 
 Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, from a Raspberry Pi 3 Model B.
 
 - **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen.
 - **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and smaller screens.
-- **No ready-made SD card to download yet.** You can build one from the code.
-- **Being built now:** an app for Mac, Windows and Linux that makes the SD card, adds your games, and fetches their art and video. See [COMPANION.md](COMPANION.md).
+- **The Booty app is in testing.** It made its first real SD card on December 23, 2026, on Linux. It needs more testing on Mac and Windows.
+- **Nothing to download yet,** neither the app nor a ready-made SD card. You can build both from the code.
 
 ## What you need
 
 - A NAOMI-family arcade board set up for network loading, with a NetDIMM and a zero key chip
 - A Raspberry Pi and a touchscreen
 - Your own game files
+- A free ScreenScraper account, for the art and video
 
 **No games, game art or gameplay video are included, and Booty does not download games.**
 
