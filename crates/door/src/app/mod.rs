@@ -26,7 +26,7 @@ use crate::{
     meter::Meter,
     nav::{self, Nav, Screen},
     pictures::{Cut, Pictures, Source, WHOLE},
-    slam, start,
+    screen, slam, start,
     stock::{self, Stock, Store},
     trip::Trips,
     video,
@@ -62,6 +62,7 @@ fn later(act: impl FnOnce(&mut App) + Send + 'static) {
 
 pub fn run() -> anyhow::Result<()> {
     let door = Door::new()?;
+    fit(&door)?;
     start::reached("the screen is open");
     let app = Rc::new(RefCell::new(App::new(&door)?));
     APP.set(Some(app));
@@ -89,6 +90,24 @@ pub fn run() -> anyhow::Result<()> {
     let result = door.run();
     APP.take();
     Ok(result?)
+}
+
+/// Makes the door as large as the display, which is known as soon as there is a window on the Pi.
+fn fit(door: &Door) -> anyhow::Result<()> {
+    #[cfg(feature = "dev")]
+    let size = crate::dev::size().unwrap_or_else(|| door.window().size());
+    #[cfg(not(feature = "dev"))]
+    let size = door.window().size();
+    // A window on a desktop has no size until it is shown, and there the desktop decides.
+    if size.width == 0 || size.height == 0 {
+        return Ok(());
+    }
+    let (tall, scale_factor) = screen::fit(size.width, size.height);
+    log::info!("the display is {}x{}: drawing 1280x{tall} at {scale_factor}", size.width, size.height);
+    screen::set_tall(tall);
+    door.global::<crate::Stage>().set_tall(tall);
+    door.window().dispatch_event_with_result(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor })?;
+    Ok(())
 }
 
 fn open_library() -> std::io::Result<Store> {

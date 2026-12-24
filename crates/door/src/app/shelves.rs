@@ -136,7 +136,8 @@ impl App {
             }
         };
         let play = open.shelf.places().find(|p| p.book == open.shelf.chosen());
-        let play = play.map_or(OPEN_BOOK, |p| Rect::new(p.x + p.width - shelf::PLAY, shelf::ROW, shelf::PLAY, 200.0));
+        let play =
+            play.map_or(OPEN_BOOK, |p| Rect::new(p.x + p.width - shelf::PLAY, shelf::ROW, shelf::PLAY, screen::foot()));
         let game = |n: usize| open.members.get(n).copied();
         match ask {
             Some(Ask::Back) => return self.back(),

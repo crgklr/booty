@@ -193,7 +193,7 @@ impl App {
         view.set_gap_column(if shown { column as i32 } else { -1 });
         view.set_gap_rows(free as i32);
         if shown {
-            let gap = Self::painting(set.system, 540, free as u32 * 88);
+            let gap = Self::painting(set.system, 540, free as u32 * screen::row() as u32);
             view.set_gap(self.pictures.get(&gap).unwrap_or_default());
         }
         self.place_rows();
@@ -202,7 +202,7 @@ impl App {
     fn show_kinds(&mut self, view: &ListView<'_>, say: &Say<'_>, system: Option<System>) {
         let mut tiles = Vec::new();
         let kinds = self.list.kinds.clone();
-        let places = tiled(kinds.len().min(KINDS.len()));
+        let places = tiled(kinds.len().min(KINDS.len()), screen::tall() as usize);
         for (n, ((kind, count), [x, y, width, height])) in kinds.into_iter().zip(places).enumerate() {
             let games = self.stock.members(&Filter { system, genre: Some(kind.clone()), ..Filter::default() });
             let shown = games
@@ -279,11 +279,11 @@ const KINDS: [(u32, bool); 9] = [
 ];
 
 /// Places for so many kinds, up to three in a row, that leave no hole: left, top, width and height.
-fn tiled(count: usize) -> Vec<[u32; 4]> {
+fn tiled(count: usize, tall: usize) -> Vec<[u32; 4]> {
     let share = |whole: usize, parts: usize, n: usize| whole * n / parts;
     let rows = count.div_ceil(3);
     let row = |r: usize| {
-        let (top, bottom) = (share(800, rows, r), share(800, rows, r + 1));
+        let (top, bottom) = (share(tall, rows, r), share(tall, rows, r + 1));
         let columns = share(count, rows, r + 1) - share(count, rows, r);
         (0..columns).map(move |c| {
             let (left, right) = (share(1080, columns, c), share(1080, columns, c + 1));
@@ -299,12 +299,12 @@ mod tests {
 
     #[test]
     fn kinds_fill_the_screen_whatever_their_number() {
-        assert!(tiled(0).is_empty());
-        for count in 1..=KINDS.len() {
-            let places = tiled(count);
+        assert!(tiled(0, 800).is_empty());
+        for (count, tall) in (1..=KINDS.len()).flat_map(|count| [750, 768, 800].map(|tall| (count, tall))) {
+            let places = tiled(count, tall);
             assert_eq!(places.len(), count);
-            assert_eq!(places.iter().map(|[.., w, h]| w * h).sum::<u32>(), 1080 * 800);
-            assert!(places.iter().all(|[x, y, w, h]| x + w <= 1080 && y + h <= 800 && *w >= 360 && *h >= 266));
+            assert_eq!(places.iter().map(|[.., w, h]| w * h).sum::<u32>(), 1080 * tall as u32);
+            assert!(places.iter().all(|[x, y, w, h]| x + w <= 1080 && y + h <= tall as u32 && *w >= 360 && *h >= 250));
         }
     }
 }

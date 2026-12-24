@@ -143,8 +143,8 @@ component CabinetPane inherits Rectangle {
         choose(n) => { SettingsView.set-region(n); }
     }
     for n in 5: Rectangle { x: 0px; y: root.top(n + 1) - 2px; width: 800px; height: 4px; background: root.fill; }
-    BigButton { x: 0px; y: 600px; width: 580px; height: 200px; enabled: false; text: SettingsView.connection; more: SettingsView.on-it; most: 70px; fill: Theme.ink; }
-    Button { x: 580px; y: 600px; width: 220px; height: 200px; text: @tr("Check again"); size: 36px; fill: Theme.yellow; text-color: Theme.ink; tapped => { SettingsView.check(); } }
+    BigButton { x: 0px; y: 600px; width: 580px; height: Stage.foot; enabled: false; text: SettingsView.connection; more: SettingsView.on-it; most: 70px * Stage.fit; fill: Theme.ink; }
+    Button { x: 580px; y: 600px; width: 220px; height: Stage.foot; text: @tr("Check again"); size: 36px; fill: Theme.yellow; text-color: Theme.ink; tapped => { SettingsView.check(); } }
 }
 
 component PowerLine inherits Block {
@@ -153,14 +153,16 @@ component PowerLine inherits Block {
     in property <string> more;
     in property <bool> chosen;
     in property <int> n;
+    // Three share what is under the heading.
+    pure function top-of(n: int) -> length { 200px + round((Stage.tall - 200px) * n / 3px) * 1px }
     x: 0px;
-    y: 200px + root.n * 200px;
-    height: 200px;
+    y: root.top-of(root.n);
+    height: root.top-of(root.n + 1) - self.y;
     fill: root.chosen ? Theme.white : Theme.step(Theme.pink, Theme.white, root.n);
     text-color: root.chosen ? Theme.ink : Theme.white;
     property <length> size: min(76px, (root.width - 248px) / max(0.1, Ink.width(root.text, Face.poster)));
-    property <length> top: (200px - root.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
-    Image { x: 0px; y: 0px; width: 200px; height: 200px; source: root.picture; }
+    property <length> top: (root.height - root.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
+    Image { x: 0px; y: 0px; width: 200px; height: parent.height; source: root.picture; image-fit: cover; }
     Words { x: 224px; y: root.top; text: root.text; face: Face.poster; size: root.size; color: root.now-color; }
     Words { x: 224px; y: root.top + root.size * Theme.cap + 24px; text: root.more; size: min(28px, (root.width - 248px) / max(0.1, Ink.width(root.more, Face.body))); color: root.now-color; }
 }
@@ -187,7 +189,7 @@ component PowerPane inherits Rectangle {
         chosen: SettingsView.power == PowerChoice.last;
         tapped => { SettingsView.set-power(PowerChoice.last); }
     }
-    PowerLine {
+    one := PowerLine {
         n: 2;
         width: 600px;
         picture: SettingsView.one-picture;
@@ -196,7 +198,7 @@ component PowerPane inherits Rectangle {
         chosen: SettingsView.power == PowerChoice.one;
         tapped => { SettingsView.set-power(PowerChoice.one); }
     }
-    Button { x: 600px; y: 600px; width: 200px; height: 200px; text: @tr("Change"); size: 36px; fill: #000000.mix(Theme.pink, 0.4); tapped => { SettingsView.pick(); } }
+    Button { x: 600px; y: one.y; width: 200px; height: one.height; text: @tr("Change"); size: 36px; fill: #000000.mix(Theme.pink, 0.4); tapped => { SettingsView.pick(); } }
 }
 
 component Times inherits Rectangle {
@@ -204,14 +206,15 @@ component Times inherits Rectangle {
     in property <[string]> times;
     in property <int> chosen;
     in property <int> which;
+    pure function top-of(n: int) -> length { 308px + round((Stage.tall - 308px) * n / 3px) * 1px }
     x: 0px;
-    y: 308px + root.which * 164px;
+    y: root.top-of(root.which);
     width: 800px;
-    height: 164px;
+    height: root.top-of(root.which + 1) - self.y;
     Words { x: Theme.margin; y: 28px - 14px * Theme.cap; text: root.label; color: Theme.white; }
     Choices {
         y: 56px;
-        height: 108px;
+        height: root.height - 56px;
         options: root.times;
         chosen: root.chosen;
         fill: Theme.purple;
@@ -250,7 +253,7 @@ component GamesPane inherits Rectangle {
     }
     Words { x: Theme.margin; y: add.y + add.tall + 8px; text: SettingsView.damaged; color: Theme.yellow; size: min(28px, 752px / max(0.1, Ink.width(self.text, Face.body))); }
     for picture[n] in SettingsView.pictures: Image { x: n * 200px; y: 400px; width: 200px; height: 200px; source: picture; }
-    Button { x: 0px; y: 600px; width: 800px; height: 200px; text: @tr("Shut down"); fill: Theme.step(Theme.grape, Theme.white, 1); tapped => { SettingsView.shut-down(); } }
+    Button { x: 0px; y: 600px; width: 800px; height: Stage.foot; text: @tr("Shut down"); fill: Theme.step(Theme.grape, Theme.white, 1); tapped => { SettingsView.shut-down(); } }
 }
 
 component AboutPane inherits Rectangle {
@@ -263,13 +266,13 @@ component AboutPane inherits Rectangle {
     if SettingsView.facts-from != "": Paragraph { x: Theme.margin; y: 498px; text: @tr("Facts from {}.", SettingsView.facts-from); room: 752px; size: 19px; lead: 25px; color: Theme.white; }
     Line { y: 546px; tall: 52px; label: @tr("Language"); value: @tr("this language, in its own words" => "English"); enabled: false; fill: Theme.step(root.fill, Theme.white, 1); text-color: Theme.white; }
     Rectangle { x: 0px; y: 598px; width: 800px; height: 4px; background: root.fill; }
-    Button { x: 0px; y: 602px; width: 800px; height: 198px; text: @tr("Shut down"); fill: Theme.step(root.fill, Theme.white, 0); tapped => { SettingsView.shut-down(); } }
+    Button { x: 0px; y: 602px; width: 800px; height: Stage.foot - 2px; text: @tr("Shut down"); fill: Theme.step(root.fill, Theme.white, 0); tapped => { SettingsView.shut-down(); } }
 }
 
 export component Settings inherits Rectangle {
     property <float> away: Stage.away-of(Kind.settings);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     for page[n] in [
@@ -282,7 +285,7 @@ export component Settings inherits Rectangle {
         property <bool> open: n == SettingsView.open;
         x: 96px + n * 96px + (n > SettingsView.open ? 704px : 0px) + 1184px * root.away * (1 + n * 0.05);
         width: self.open ? 800px : 96px;
-        height: 800px;
+        height: Stage.tall;
         // The rest are shoved aside with the same weight as the shelf's.
         animate x { duration: root.away > 0 ? 0ms : 300ms; easing: ease-out-back; }
         animate width { duration: 300ms; easing: ease-out; }
@@ -295,7 +298,7 @@ export component Settings inherits Rectangle {
             x: 0px;
             y: 0px;
             width: 800px;
-            height: 800px;
+            height: Stage.tall;
             if n == 0: CabinetPane { }
             if n == 1: PowerPane { }
             if n == 2: ScreenPane { }
@@ -307,11 +310,11 @@ export component Settings inherits Rectangle {
         x: -96px * root.away;
         y: 0px;
         width: 96px;
-        height: 800px;
+        height: Stage.tall;
         fill: Theme.ink;
         tapped => { SettingsView.home(); }
         Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: @tr("SETTINGS"); face: Face.poster; size: 60px; color: back.now-color; }
-        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
+        Image { x: 8px; y: 600px + (Stage.foot - self.height) / 2; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
     }
 }
 
@@ -322,7 +325,7 @@ export component ShutDown inherits Rectangle {
     callback stay;
     callback leave;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     Image { x: 0px; y: -600px * root.away; width: 800px; height: 600px; source: SettingsView.arcade; image-fit: cover; }
@@ -346,14 +349,14 @@ export component ShutDown inherits Rectangle {
             room: 432px;
         }
     }
-    BigButton { x: 0px; y: 600px + 200px * root.away; width: 800px; height: 200px; text: @tr("STAY ON"); most: 84px; fill: Theme.peach; text-color: Theme.ink; tapped => { root.stay(); } }
+    BigButton { x: 0px; y: 600px + Stage.foot * root.away; width: 800px; height: Stage.foot; text: @tr("STAY ON"); most: 84px * Stage.fit; fill: Theme.peach; text-color: Theme.ink; tapped => { root.stay(); } }
     BigButton {
         x: 800px;
-        y: 600px + 200px * min(1, root.away * 1.3);
+        y: 600px + Stage.foot * min(1, root.away * 1.3);
         width: 480px;
-        height: 200px;
+        height: Stage.foot;
         text: SettingsView.leaving ? @tr("SHUTTING DOWN") : @tr("SHUT DOWN");
-        most: 84px;
+        most: 84px * Stage.fit;
         enabled: !SettingsView.leaving;
         fill: Theme.ink;
         tapped => { root.leave(); }

@@ -51,12 +51,12 @@ export global FavoritesView {
 
 component Rail inherits Rectangle {
     width: 280px;
-    height: 800px;
+    height: Stage.tall;
     background: Theme.ink;
     Booty { x: 0px; y: 0px; width: 280px; height: 240px; logo: 160px; tapped => { WallView.home(); } }
     for item[n] in WallView.rail: Block {
-        y: 240px + round(560 * n / WallView.rail.length) * 1px;
-        height: 240px + round(560 * (n + 1) / WallView.rail.length) * 1px - self.y;
+        y: 240px + round((Stage.tall - 240px) * n / WallView.rail.length / 1px) * 1px;
+        height: 240px + round((Stage.tall - 240px) * (n + 1) / WallView.rail.length / 1px) * 1px - self.y;
         fill: n == WallView.chosen ? Theme.white : Theme.char(0.10 + 0.06 * mod(n, 2));
         text-color: n == WallView.chosen ? Theme.ink : Theme.white;
         tapped => { WallView.filter(n); }
@@ -76,18 +76,18 @@ component Rail inherits Rectangle {
 export component Wall inherits Rectangle {
     property <float> away: Stage.away-of(Kind.wall);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     background: Theme.ink.with-alpha(1 - root.away);
     TouchArea { }
     for cover[n] in WallView.covers: Rectangle {
-        property <length> top: round(floor(n / 5) * 800 / 3) * 1px;
+        property <length> top: round(floor(n / 5) * Stage.tall / 3px) * 1px;
         // Dealt from the right, each a little behind the one before.
         property <float> late: min(1, root.away * (1 + n * 0.06));
         x: mod(n, 5) * 200px + 1280px * self.late;
         y: self.top;
         width: 200px;
-        height: round((floor(n / 5) + 1) * 800 / 3) * 1px - self.top;
+        height: round((floor(n / 5) + 1) * Stage.tall / 3px) * 1px - self.top;
         touch := Block {
             x: 100px * (1 - abs(cover.turned));
             width: 200px * abs(cover.turned);
@@ -125,7 +125,7 @@ export component Favorites inherits Rectangle {
     property <float> away: Stage.away-of(Kind.favorites);
     property <int> count: FavoritesView.spines.length;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
 
@@ -133,12 +133,12 @@ export component Favorites inherits Rectangle {
         x: -1000px * root.away;
         y: 0px;
         width: 1000px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.pink;
-        Heart { x: 262px; y: 385px; scale: 13.0; color: Theme.peach; full: true; }
+        Heart { x: 262px; y: Stage.tall / 2 - 15px; scale: 13.0; color: Theme.peach; full: true; }
         heading := Poster {
             x: 524px;
-            y: 212px;
+            y: Stage.tall / 2 - 188px;
             lines: [@tr("NO"), @tr("FAVORITES"), @tr("YET")];
             room: 452px;
             largest: 130px;
@@ -149,12 +149,12 @@ export component Favorites inherits Rectangle {
     }
     if root.count == 1: one := Block {
         property <Look> look: FavoritesView.look;
-        property <length> size: min(93px, 652px / max(0.1, Ink.width(FavoritesView.main, Face.poster)));
-        property <length> top: (200px - self.size * Theme.cap - 24px - 28px * Theme.cap) / 2;
+        property <length> size: min(93px * Stage.fit, 652px / max(0.1, Ink.width(FavoritesView.main, Face.poster)));
+        property <length> top: (Stage.foot - self.size * Theme.cap - 24px * Stage.fit - 28px * Theme.cap) / 2;
         x: -1000px * root.away;
         y: 0px;
         width: 1000px;
-        height: 800px;
+        height: Stage.tall;
         kept: false;
         fill: self.look.field;
         text-color: self.look.text-color;
@@ -165,29 +165,29 @@ export component Favorites inherits Rectangle {
             x: 0px;
             y: 600px;
             width: 700px;
-            height: 200px;
+            height: Stage.foot;
             background: one.background;
             cache-rendering-hint: Keep.pictures;
             Words { x: Theme.margin; y: one.top; text: FavoritesView.main; face: Face.poster; size: one.size; color: one.now-color; }
-            Words { x: Theme.margin; y: one.top + one.size * Theme.cap + 24px; text: FavoritesView.facts; color: one.now-color; }
-            Words { x: 676px; y: one.top + one.size * Theme.cap + 24px; text: @tr("More"); side: Side.right; color: one.now-color; }
+            Words { x: Theme.margin; y: one.top + one.size * Theme.cap + 24px * Stage.fit; text: FavoritesView.facts; color: one.now-color; }
+            Words { x: 676px; y: one.top + one.size * Theme.cap + 24px * Stage.fit; text: @tr("More"); side: Side.right; color: one.now-color; }
         }
         play := Block {
             x: 700px;
             y: 600px;
             width: 300px;
-            height: 200px;
+            height: Stage.foot;
             fill: FavoritesView.needs == "" ? one.look.accent : Theme.ink;
             text-color: FavoritesView.needs == "" ? one.look.accent-text : Theme.white;
             tapped => { FavoritesView.play(); }
-            PlayWords { x: 150px; y: 100px; room: 252px; needs: FavoritesView.needs; color: play.now-color; }
+            PlayWords { x: 150px; y: Stage.foot / 2; room: 252px; needs: FavoritesView.needs; color: play.now-color; }
         }
     }
     if root.count > 1: Rectangle {
         x: -1000px * root.away;
         y: 0px;
         width: 1000px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.ink;
         for spine[n] in FavoritesView.spines: spot := Block {
             property <bool> two: spine.second != "";
@@ -197,7 +197,7 @@ export component Favorites inherits Rectangle {
             property <length> middle: self.width / 2;
             x: round(1000 * n / root.count) * 1px;
             width: round(1000 * (n + 1) / root.count) * 1px - self.x;
-            height: 800px;
+            height: Stage.tall;
             fill: spine.field;
             text-color: spine.text-color;
             tapped => { FavoritesView.open(spine.game); }
@@ -217,7 +217,7 @@ export component Favorites inherits Rectangle {
                 size: spot.size;
                 color: spot.now-color;
             }
-            Image { x: 0px; y: 400px; width: spot.width; height: 400px; source: spine.picture; image-fit: cover; }
+            Image { x: 0px; y: 400px; width: spot.width; height: Stage.tall - 400px; source: spine.picture; image-fit: cover; }
         }
     }
     Rail { x: 1000px + 280px * root.away; y: 0px; }

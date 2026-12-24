@@ -218,7 +218,7 @@ There are no games, no downloaded pictures or clips, and no secrets: only the pu
   `Test.txt`.
 - **Without a screen connected** Slint gives up, so the door stops and is tried again each second until there is one.
 
-If the picture is missing on the real screen although the Pi runs, add ` video=HDMI-A-1:1280x800M@60D` to the end of the
+If the picture is missing on the real screen although the Pi runs, add ` video=HDMI-A-1:1280x800M@60D` (or `1024x600M`, `800x480M`, for such a screen) to the end of the
 one line in `cmdline.txt` on PI-SYSTEM. That forces the mode when a screen is slow to say what it is.
 
 ## Tests, and what only a real Pi can prove

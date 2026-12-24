@@ -198,7 +198,7 @@ impl App {
             View::Loading(stage) => self.show_loading(&view, &game, stage),
             View::Playing(_) => {
                 self.loading.meter = None;
-                view.set_flyer(self.sent_poster(&game, 600, 800));
+                view.set_flyer(self.sent_poster(&game, 600, screen::tall() as u32));
                 view.set_scene(CabinetScene::Playing);
             }
             View::Canceled => self.show_canceled(&view, &game),
@@ -245,7 +245,7 @@ impl App {
     }
 
     fn show_meter(&mut self, view: &CabinetView<'_>, game: &Game, count: String, note: &str) {
-        view.set_still(self.sent_first_frame(game, 1067, 800));
+        view.set_still(self.sent_first_frame(game, screen::wide() as u32, screen::tall() as u32));
         view.set_count(count.into());
         view.set_note(lines(self.ink.note_lines(note, NOTE, 28.0)));
         view.set_scene(CabinetScene::Loading);
@@ -407,10 +407,10 @@ impl App {
         let (game, view) = (self.cabinet_game(), self.cabinet_view());
         let old = self.trips.last.as_ref().and_then(|t| t.replaces.clone());
         let from = match &view {
-            View::Canceled if act == Act::PutBack => Rect::new(0.0, 600.0, 640.0, 200.0),
-            View::Canceled if old.is_some() => Rect::new(640.0, 600.0, 640.0, 200.0),
-            View::Canceled => Rect::new(0.0, 600.0, 1280.0, 200.0),
-            _ => Rect::new(900.0, 600.0, 380.0, 200.0),
+            View::Canceled if act == Act::PutBack => Rect::new(0.0, 600.0, 640.0, screen::foot()),
+            View::Canceled if old.is_some() => Rect::new(640.0, 600.0, 640.0, screen::foot()),
+            View::Canceled => Rect::new(0.0, 600.0, 1280.0, screen::foot()),
+            _ => Rect::new(900.0, 600.0, 380.0, screen::foot()),
         };
         match (act, game) {
             (Act::Again, Some(game)) => return self.send(game, from),
@@ -458,10 +458,9 @@ impl App {
             View::Failed { problem, failures, .. } => trouble::plan(&problem, failures).layout == TroubleLayout::Card,
             _ => false,
         };
-        Some(
-            game.filter(|_| plays)
-                .map_or(Reel { games: Vec::new(), at: 0, width: 1, height: 1 }, |n| Reel::one(n, 1067, 800)),
-        )
+        Some(game.filter(|_| plays).map_or(Reel { games: Vec::new(), at: 0, width: 1, height: 1 }, |n| {
+            Reel::one(n, screen::wide() as u32, screen::tall() as u32)
+        }))
     }
 
     /// What was sent, when, and how it ended, for the owner's history.

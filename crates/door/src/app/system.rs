@@ -6,8 +6,10 @@ use crate::{Pick, SystemView};
 /// Games in the row. One of them is open.
 const PICKS: usize = 5;
 const ROW: f32 = 700.0;
-/// The open one, at 4:3.
-const OPEN: f32 = 268.0;
+/// Width of the open one, at 4:3.
+fn open_width() -> f32 {
+    (screen::foot() * 1.34).round()
+}
 
 #[derive(Default)]
 pub struct SystemScreen {
@@ -52,14 +54,19 @@ impl App {
             let picks = (0..spread).map(|n| games[(start + n * games.len() / spread) % games.len()]).collect();
             self.system = SystemScreen { system: Some(system), picks, open: 0, has_clips };
         }
-        let closed = (ROW - OPEN) / (self.system.picks.len().max(2) - 1) as f32;
+        let closed = (ROW - open_width()) / (self.system.picks.len().max(2) - 1) as f32;
         let mut picks = Vec::new();
         for n in self.system.picks.clone() {
             let game = self.stock.game(n);
-            let foot = game.and_then(|g| g.foot.as_ref()).map(|p| Cut::of(p, closed.ceil() as u32, 200));
-            let bare = self.detail(Some(system), closed.ceil() as u32, 200);
+            let foot =
+                game.and_then(|g| g.foot.as_ref()).map(|p| Cut::of(p, closed.ceil() as u32, screen::foot() as u32));
+            let bare = self.detail(Some(system), closed.ceil() as u32, screen::foot() as u32);
             let foot = self.pictures.get_or(foot, bare).unwrap_or_default();
-            picks.push(Pick { game: n as i32, foot, still: self.first_frame(n, OPEN as u32, 200) });
+            picks.push(Pick {
+                game: n as i32,
+                foot,
+                still: self.first_frame(n, open_width() as u32, screen::foot() as u32),
+            });
         }
         let view = door.global::<SystemView>();
         view.set_name(shelf.name.to_uppercase().into());
@@ -94,6 +101,6 @@ impl App {
 
     pub(super) fn system_reel(&self) -> Option<Reel> {
         let games = if self.system.has_clips { self.system.picks.clone() } else { Vec::new() };
-        Some(Reel { games, at: self.system.open, width: OPEN as u32, height: 200 })
+        Some(Reel { games, at: self.system.open, width: open_width() as u32, height: screen::foot() as u32 })
     }
 }

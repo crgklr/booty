@@ -1,6 +1,7 @@
 import { Theme, Ink, Face, Keep } from "@booty/theme.slint";
 import { Words, Down, Side } from "@booty/words.slint";
 import { Block } from "@booty/block.slint";
+import { Stage } from "../stage.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
 export struct SystemFace {
@@ -40,10 +41,11 @@ component Shortcut inherits Block {
     in property <string> big;
     in property <string> label;
     width: 160px;
-    height: 160px;
+    height: Stage.tall / 5;
+    property <length> up: (self.height - 160px) / 2;
     if root.big != "": Words {
         x: 80px;
-        y: 36px;
+        y: 36px + root.up;
         text: root.big;
         face: Face.poster;
         size: 54px / Theme.cap;
@@ -52,7 +54,7 @@ component Shortcut inherits Block {
     }
     Words {
         x: 80px;
-        y: 112px;
+        y: 112px + root.up;
         text: root.label;
         face: Face.label;
         side: Side.center;
@@ -119,7 +121,7 @@ component SystemBlock inherits Block {
             height: root.foot;
             background: root.background;
             visible: root.spine || root.place.open > 0.5;
-            property <length> size: min(100px / Theme.cap, (root.name-room - 2 * Theme.margin) / max(0.1, Ink.width(root.face.name, Face.poster)));
+            property <length> size: min(min(100px, root.foot - 90px) / Theme.cap, (root.name-room - 2 * Theme.margin) / max(0.1, Ink.width(root.face.name, Face.poster)));
             property <length> name-y: (self.height - self.size * Theme.cap - 24px - Theme.body-size * Theme.cap) / 2;
             property <length> facts-y: self.name-y + self.size * Theme.cap + 24px;
             Rectangle {
@@ -276,15 +278,17 @@ export component Home inherits Rectangle {
     callback favorites-tapped;
     callback settings-tapped;
 
+    // The logo and four blocks below it.
+    property <length> fifth: Stage.tall / 5;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
 
     Rectangle {
         x: 0px;
         // A little ahead of the systems.
-        y: 160px + 640px * pow(root.arriving, 1.34);
+        y: root.fifth + self.height * pow(root.arriving, 1.34);
         width: 160px;
-        height: 640px;
+        height: Stage.tall - root.fifth;
         Shortcut {
             y: 0px;
             fill: Theme.peach;
@@ -294,14 +298,14 @@ export component Home inherits Rectangle {
             tapped => { root.all-tapped(); }
         }
         Shortcut {
-            y: 160px;
+            y: root.fifth;
             fill: Theme.pink;
             big: root.favorites;
             label: @tr("Favorite" | "Favorites" % root.favorites);
             tapped => { root.favorites-tapped(); }
         }
         Shortcut {
-            y: 320px;
+            y: 2 * root.fifth;
             fill: Theme.white;
             text-color: Theme.ink;
             big: "?";
@@ -309,20 +313,20 @@ export component Home inherits Rectangle {
             tapped => { root.random-tapped(); }
         }
         settings := Shortcut {
-            y: 480px;
+            y: 3 * root.fifth;
             fill: Theme.charcoal;
             label: @tr("Settings");
             tapped => { root.settings-tapped(); }
-            Sliders { x: 48px; y: 36px; ink: settings.now-color; }
+            Sliders { x: 48px; y: 36px + (parent.height - 160px) / 2; ink: settings.now-color; }
         }
     }
     Rectangle {
         x: 0px;
         y: 0px;
         width: 160px;
-        height: 160px;
+        height: root.fifth;
         background: Theme.ink;
-        Image { x: 20px; y: 23.4px; width: 120px; height: 113.1px; source: @image-url("@booty/../assets/booty.png"); }
+        Image { x: 20px; y: (parent.height - self.height) / 2; width: 120px; height: 113.1px; source: @image-url("@booty/../assets/booty.png"); }
     }
     Rectangle {
         x: 160px + 1120px * root.arriving;
@@ -333,7 +337,7 @@ export component Home inherits Rectangle {
             x: root.places[n].x - 160px;
             y: 0px;
             width: root.places[n].width;
-            height: root.strip.shown ? 712px : 800px;
+            height: root.strip.shown ? Stage.tall - 88px : Stage.tall;
             face: face;
             place: root.places[n];
             closed-width: root.closed-width;
@@ -345,7 +349,7 @@ export component Home inherits Rectangle {
         }
         if root.strip.shown: Strip {
             x: 0px;
-            y: 712px;
+            y: Stage.tall - 88px;
             width: 1120px;
             height: 88px;
             strip: root.strip;

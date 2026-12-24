@@ -13,7 +13,7 @@ export component Geese inherits Rectangle {
     // How far the screen is from its place. He comes in behind the words and catches up with them.
     in property <float> away;
     width: 900px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     background: Theme.yellow;
     property <bool> second;
@@ -24,11 +24,11 @@ export component Geese inherits Rectangle {
     }
     Rectangle {
         width: 900px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.yellow;
         cache-rendering-hint: Keep.pictures;
         Poster { x: Theme.margin; y: 40px; lines: root.lines; room: 450px; gap: 28px; }
-        Poster { x: Theme.margin; y: 776px + self.gap - self.tall; lines: root.says; room: root.says-room; gap: 16px; }
+        Poster { x: Theme.margin; y: Stage.tall - 24px + self.gap - self.tall; lines: root.says; room: root.says-room; gap: 16px; }
     }
     for picture[n] in [@image-url("../../assets/geese/1.png"), @image-url("../../assets/geese/2.png")]: Image {
         x: 394px + 500px * root.away;
@@ -48,7 +48,7 @@ export component NoGames inherits Rectangle {
     property <float> away: Stage.away-of(Kind.no-games);
     x: 1280px * root.away;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     background: Theme.ink;
     TouchArea { }
     Geese {
@@ -91,7 +91,7 @@ export component NoGames inherits Rectangle {
         x: 900px;
         y: 600px;
         width: 380px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("SHUT DOWN");
         fill: Theme.char(0.12);
         tapped => { root.shut-down(); }

@@ -13,6 +13,15 @@ export global Stage {
     // How far the upper screen is from its place: 0 there, 1 gone.
     in property <float> away;
 
+    // Every screen is 1280 wide. How tall it is depends on the display: 800, 768 or 750. Gameplay keeps its 800 x 600, so
+    // the row below it is what gets shorter. See src/screen.rs.
+    in property <length> tall: 800px;
+    out property <length> foot: root.tall - 600px;
+    // That row against its full height, for the lettering in it.
+    out property <float> fit: root.foot / 200px;
+    // Width of gameplay that is as tall as the screen.
+    out property <length> wide: round(root.tall * 4 / 3px) * 1px;
+
     pure public function shows(kind: Kind) -> bool {
         root.now == kind || root.other == kind
     }

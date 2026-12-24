@@ -46,7 +46,7 @@ export component Setup inherits Rectangle {
     property <int> beat;
     x: 1280px * Stage.away-of(Kind.setup);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     background: Theme.ink;
     // The two lit bars run along while Booty looks.
     Timer { interval: 120ms; running: SetupView.step == SetupStep.looking; triggered => { root.beat = mod(root.beat + 1, 8); } }
@@ -73,12 +73,12 @@ export component Setup inherits Rectangle {
         x: 0px;
         y: 600px;
         width: 900px;
-        height: 200px;
+        height: Stage.foot;
         background: Theme.pink;
-        Fitted { x: Theme.margin; y: 44px; text: @tr("LOOKING FOR IT"); room: 560px; color: Theme.white; }
+        Fitted { x: Theme.margin; y: 44px * Stage.fit; text: @tr("LOOKING FOR IT"); room: 560px * Stage.fit; color: Theme.white; }
         for n in 8: Rectangle {
             x: Theme.margin + n * 107px;
-            y: 150px;
+            y: Stage.foot - 50px * Stage.fit;
             width: n < 7 ? 95px : 103px;
             height: 16px;
             background: n == root.beat || n == mod(root.beat + 1, 8) ? Theme.white : #000000.mix(Theme.pink, 0.35);
@@ -114,7 +114,7 @@ export component Setup inherits Rectangle {
         x: 0px;
         y: 600px;
         width: 900px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("USE THIS CABINET");
         fill: Theme.yellow;
         text-color: Theme.ink;
@@ -124,7 +124,7 @@ export component Setup inherits Rectangle {
         x: 900px;
         y: 600px;
         width: 380px;
-        height: 200px;
+        height: Stage.foot;
         text: SetupView.step == SetupStep.looking ? @tr("Type its address") : @tr("Type another address");
         fill: Theme.char(0.12);
         tapped => { SetupView.type-address(); }
@@ -170,10 +170,10 @@ export component Setup inherits Rectangle {
         x: 0px;
         y: 600px;
         width: 1280px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("START");
         face: Face.wide;
-        most: 110px;
+        most: 110px * Stage.fit;
         fill: Theme.yellow;
         text-color: Theme.ink;
         tapped => { SetupView.start(); }

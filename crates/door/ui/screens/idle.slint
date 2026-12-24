@@ -13,44 +13,46 @@ export global IdleView {
 export component Idle inherits Rectangle {
     property <float> away: Stage.away-of(Kind.idle);
     property <Look> look: IdleView.look;
+    // Beside the gameplay.
+    property <length> side: 1280px - Stage.wide;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     Gameplay {
         x: 0px;
-        y: -800px * root.away;
-        width: 1067px;
-        height: 800px;
+        y: -Stage.tall * root.away;
+        width: Stage.wide;
+        height: Stage.tall;
         game: root.look.game;
         still: IdleView.still;
     }
     Rectangle {
-        x: 1067px + 213px * root.away;
+        x: Stage.wide + root.side * root.away;
         y: 0px;
-        width: 213px;
-        height: 587px;
+        width: root.side;
+        height: Stage.tall - 213px;
         background: root.look.field;
         cache-rendering-hint: Keep.pictures;
         property <bool> two: IdleView.name.length > 1;
-        property <length> size: min(108px, 480px / max(0.1, Ink.width(IdleView.name[0], Face.poster)),
-            480px / max(0.1, Ink.width(IdleView.name[1], Face.poster)));
+        property <length> size: min(108px, (Stage.tall - 320px) / max(0.1, Ink.width(IdleView.name[0], Face.poster)),
+            (Stage.tall - 320px) / max(0.1, Ink.width(IdleView.name[1], Face.poster)));
         property <length> tall: self.size * Theme.cap;
         for line[n] in IdleView.name: Down {
-            x: 106.5px + (parent.two ? 8px + parent.tall - n * (parent.tall + 16px) : parent.tall / 2);
+            x: root.side / 2 + (parent.two ? 8px + parent.tall - n * (parent.tall + 16px) : parent.tall / 2);
             y: Theme.margin;
             text: line;
             face: Face.poster;
             size: parent.size;
             color: root.look.text-color;
         }
-        Words { x: Theme.margin; y: 543.7px; text: @tr("Pick a game"); color: root.look.text-color; }
+        Words { x: Theme.margin; y: parent.height - 43.3px; text: @tr("Pick a game"); color: root.look.text-color; }
     }
     Rectangle {
-        x: 1067px + 213px * root.away;
-        y: 587px;
-        width: 213px;
+        x: Stage.wide + root.side * root.away;
+        y: Stage.tall - 213px;
+        width: root.side;
         height: 213px;
         background: Theme.ink;
-        Image { x: 24px; y: 28.8px; width: 165px; height: 155.5px; source: @image-url("@booty/../assets/booty.png"); }
+        Image { x: (root.side - self.width) / 2; y: 28.8px; width: 165px; height: 155.5px; source: @image-url("@booty/../assets/booty.png"); }
     }
 }

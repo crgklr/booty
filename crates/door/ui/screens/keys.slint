@@ -28,17 +28,17 @@ component Key inherits Block {
 export component Address inherits Rectangle {
     property <float> away: Stage.away-of(Kind.address);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     Rectangle {
         x: -480px * root.away;
         y: 0px;
         width: 480px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.ink;
         Down { x: 48px + 30px * Theme.cap; y: Theme.margin; text: @tr("CABINET ADDRESS"); face: Face.poster; size: 60px; color: Theme.white; }
-        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
+        Image { x: 8px; y: 600px + (Stage.foot - self.height) / 2; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
         for part[n] in KeysView.parts: box := Block {
             property <bool> hot: n == KeysView.part;
             x: 96px;
@@ -57,12 +57,12 @@ export component Address inherits Rectangle {
                 background: Theme.pink;
             }
         }
-        Button { x: 96px; y: 600px; width: 192px; height: 200px; text: @tr("Cancel"); size: 36px; fill: Theme.char(0.12); tapped => { KeysView.cancel(); } }
+        Button { x: 96px; y: 600px; width: 192px; height: Stage.foot; text: @tr("Cancel"); size: 36px; fill: Theme.char(0.12); tapped => { KeysView.cancel(); } }
         Button {
             x: 288px;
             y: 600px;
             width: 192px;
-            height: 200px;
+            height: Stage.foot;
             text: @tr("Save");
             size: 36px;
             enabled: KeysView.complete;
@@ -75,9 +75,9 @@ export component Address inherits Rectangle {
         property <int> column: mod(n, 3);
         property <int> line: floor(n / 3);
         x: (self.column == 0 ? 480px : self.column == 1 ? 747px : 1013px) + 800px * root.away;
-        y: self.line * 200px;
+        y: self.line * Stage.tall / 4;
         width: self.column == 1 ? 266px : 267px;
-        height: 200px;
+        height: Stage.tall / 4;
         if key != "": Key { letter: key; size: 120px; fill: Theme.char(0.10 + 0.07 * mod(parent.line + parent.column, 2)); tapped => { KeysView.key(key); } }
         if key == "": Button {
             text: n == 9 ? @tr("Next") : @tr("Erase");
@@ -93,34 +93,34 @@ export component Address inherits Rectangle {
 export component NameKeys inherits Rectangle {
     property <float> away: Stage.away-of(Kind.name);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     Rectangle {
         x: 0px;
-        y: -300px * root.away;
+        y: -self.height * root.away;
         width: 1280px;
-        height: 300px;
+        height: Stage.tall - 500px;
         Rectangle {
             x: 0px;
             width: 896px;
             background: Theme.white;
             property <length> size: min(150px, 800px / max(0.1, Ink.width(KeysView.text, Face.poster)));
-            Words { x: Theme.margin; y: 40px; text: @tr("Cabinet name"); }
-            Words { x: Theme.margin; y: 122px; text: KeysView.text; face: Face.poster; size: parent.size; }
+            Words { x: Theme.margin; y: 40px * Stage.fit; text: @tr("Cabinet name"); }
+            Words { x: Theme.margin; y: parent.height - 178px; text: KeysView.text; face: Face.poster; size: parent.size; }
             Rectangle {
                 x: Theme.margin + (KeysView.text == "" ? 0px : Ink.width(KeysView.text, Face.poster) * parent.size + 14px);
-                y: 112px;
+                y: parent.height - 188px;
                 width: 8px;
                 height: parent.size * Theme.cap + 20px;
                 background: Theme.pink;
             }
         }
-        Button { x: 896px; width: 192px; height: 300px; text: @tr("Cancel"); size: 36px; fill: Theme.char(0.24); tapped => { KeysView.cancel(); } }
+        Button { x: 896px; width: 192px; height: parent.height; text: @tr("Cancel"); size: 36px; fill: Theme.char(0.24); tapped => { KeysView.cancel(); } }
         Button {
             x: 1088px;
             width: 192px;
-            height: 300px;
+            height: parent.height;
             text: @tr("Save");
             size: 36px;
             enabled: KeysView.complete;
@@ -131,7 +131,7 @@ export component NameKeys inherits Rectangle {
     }
     Rectangle {
         x: 0px;
-        y: 300px + 500px * root.away;
+        y: Stage.tall - 500px * (1 - root.away);
         width: 1280px;
         height: 500px;
         background: Theme.ink;
@@ -172,19 +172,19 @@ export component PickOne inherits Rectangle {
     in property <int> pages;
     callback turn-page;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     background: Theme.ink.with-alpha(1 - root.away);
     TouchArea { }
     for cover[n] in PickView.covers: spot := Block {
-        property <length> top: round(floor(n / 5) * 800 / 3) * 1px;
+        property <length> top: round(floor(n / 5) * Stage.tall / 3px) * 1px;
         x: mod(n, 5) * 200px + 1280px * min(1, root.away * (1 + n * 0.06));
         y: self.top;
         width: 200px;
-        height: round((floor(n / 5) + 1) * 800 / 3) * 1px - self.top;
+        height: round((floor(n / 5) + 1) * Stage.tall / 3px) * 1px - self.top;
         fill: Theme.char(0.10 + 0.07 * mod(n, 2));
         tapped => { PickView.pick(n); }
-        Image { x: 0px; y: 0px; width: 200px; height: parent.height; source: cover; }
+        Image { x: 0px; y: 0px; width: 200px; height: parent.height; source: cover; image-fit: ImageFit.cover; }
         if cover.width == 0: Rectangle {
             for line[i] in Ink.name-lines(root.titles[n]): Words { x: 16px; y: 24px + i * 44px; text: line; face: Face.poster; size: min(48px, 168px / max(0.1, Ink.width(line, Face.poster))); color: spot.now-color; }
         }
@@ -193,11 +193,11 @@ export component PickOne inherits Rectangle {
         x: 1000px + 280px * root.away;
         y: 0px;
         width: 280px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.pink;
         heading := Poster { x: Theme.margin; y: 32px; lines: [@tr("PICK"), @tr("A GAME")]; room: 232px; color: Theme.white; }
         Paragraph { x: Theme.margin; y: heading.y + heading.tall + 14px; text: @tr("It loads each time the cabinet turns on."); room: 232px; color: Theme.white; }
         if root.pages > 1: Button { y: 440px; height: 160px; text: @tr("More games"); fill: Theme.step(Theme.pink, Theme.white, 1); tapped => { root.turn-page(); } }
-        Button { y: 600px; height: 200px; text: @tr("Back"); fill: Theme.char(0.12); tapped => { PickView.back(); } }
+        Button { y: 600px; height: Stage.foot; text: @tr("Back"); fill: Theme.char(0.12); tapped => { PickView.back(); } }
     }
 }

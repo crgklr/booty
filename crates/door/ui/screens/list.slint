@@ -38,6 +38,10 @@ export global ListView {
     in property <image> gap;
     in property <int> gap-column: -1;
     in property <int> gap-rows;
+    // Eight rows, and the letters below them.
+    out property <length> row: floor((Stage.tall - 94px) / 8px) * 1px;
+    // One of four blocks in the left column.
+    out property <length> quarter: Stage.tall / 4;
     callback home;
     callback system;
     callback open(int, length, length);
@@ -53,13 +57,13 @@ component RowBlock inherits Block {
     property <length> second: root.entry.rest == "" ? 0px : min(26px, root.room / max(0.1, Ink.width(root.entry.rest, Face.detail)));
     property <length> tall: root.size * Theme.cap + (root.entry.rest == "" ? 0px : 11px + root.second * Theme.cap);
     width: 540px;
-    height: 88px;
+    height: ListView.row;
     fill: root.entry.field;
     text-color: root.entry.text-color;
-    Image { x: 0px; y: 0px; width: 88px; height: 88px; source: root.entry.picture; }
+    Image { x: 0px; y: 0px; width: ListView.row; height: ListView.row; source: root.entry.picture; }
     Words {
         x: 108px;
-        y: (88px - root.tall) / 2;
+        y: (ListView.row - root.tall) / 2;
         text: root.entry.main;
         face: Face.poster;
         size: root.size;
@@ -67,25 +71,25 @@ component RowBlock inherits Block {
     }
     if root.entry.rest != "": Words {
         x: 108px;
-        y: (88px - root.tall) / 2 + root.size * Theme.cap + 11px;
+        y: (ListView.row - root.tall) / 2 + root.size * Theme.cap + 11px;
         text: root.entry.rest;
         face: Face.detail;
         size: root.second;
         color: root.now-color;
     }
-    if ListView.whole: Rectangle { x: 520px; y: 0px; width: 4px; height: 88px; background: Theme.ink; }
-    if ListView.whole: Rectangle { x: 524px; y: 0px; width: 16px; height: 88px; background: root.entry.system; }
+    if ListView.whole: Rectangle { x: 520px; y: 0px; width: 4px; height: ListView.row; background: Theme.ink; }
+    if ListView.whole: Rectangle { x: 524px; y: 0px; width: 16px; height: ListView.row; background: root.entry.system; }
 }
 
 // The left column inside one system: large counts.
 component Tall inherits Block {
     in property <SideBlock> side;
-    height: 200px;
+    height: ListView.quarter;
     width: 200px;
-    Words { x: 100px; y: 46px; text: root.side.count; face: Face.poster; size: 64px / Theme.cap; side: Side.center; color: root.now-color; }
+    Words { x: 100px; y: 46px + (root.height - 200px) / 2; text: root.side.count; face: Face.poster; size: 64px / Theme.cap; side: Side.center; color: root.now-color; }
     Words {
         x: 100px;
-        y: 142px;
+        y: 142px + (root.height - 200px) / 2;
         text: root.side.label;
         face: Face.label;
         size: min(30px, 176px / max(0.1, Ink.width(root.side.label, Face.label)));
@@ -98,41 +102,41 @@ component Tall inherits Block {
 component Flat inherits Block {
     in property <SideBlock> side;
     in property <bool> first;
-    height: 88px;
+    height: ListView.row;
     width: 200px;
-    if root.first: Words { x: Theme.margin; y: 44px - 15px * Theme.cap; text: root.side.label; face: Face.label; size: min(30px, 96px / max(0.1, Ink.width(root.side.label, Face.label))); color: root.now-color; }
-    if root.first: Words { x: 176px; y: 44px - 18px * Theme.cap; text: root.side.count; face: Face.label; size: 36px; side: Side.right; color: root.now-color; }
-    if !root.first: Words { x: Theme.margin; y: 18px; text: root.side.label; face: Face.poster; size: min(34px, 152px / max(0.1, Ink.width(root.side.label, Face.poster))); color: root.now-color; }
-    if !root.first: Words { x: Theme.margin; y: 52px; text: root.side.count; face: Face.label; color: root.now-color; }
+    if root.first: Words { x: Theme.margin; y: ListView.row / 2 - 15px * Theme.cap; text: root.side.label; face: Face.label; size: min(30px, 96px / max(0.1, Ink.width(root.side.label, Face.label))); color: root.now-color; }
+    if root.first: Words { x: 176px; y: ListView.row / 2 - 18px * Theme.cap; text: root.side.count; face: Face.label; size: 36px; side: Side.right; color: root.now-color; }
+    if !root.first: Words { x: Theme.margin; y: ListView.row / 2 - 26px; text: root.side.label; face: Face.poster; size: min(34px, 152px / max(0.1, Ink.width(root.side.label, Face.poster))); color: root.now-color; }
+    if !root.first: Words { x: Theme.margin; y: ListView.row / 2 + 8px; text: root.side.count; face: Face.label; color: root.now-color; }
 }
 
 export component List inherits Rectangle {
     property <float> away: Stage.away-of(Kind.list);
     property <length> bar-x: ListView.whole ? 0px : 200px;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     Rectangle {
         x: 200px + 1080px * root.away;
         y: 0px;
         width: 1080px;
-        height: 800px;
+        height: Stage.tall;
         background: ListView.whole ? Theme.char(0.10) : ListView.fill;
         if !ListView.picking && ListView.gap-column >= 0: Image {
             x: ListView.gap-column * 540px;
-            y: (8 - ListView.gap-rows) * 88px;
+            y: (8 - ListView.gap-rows) * ListView.row;
             width: 540px;
-            height: ListView.gap-rows * 88px;
+            height: ListView.gap-rows * ListView.row;
             source: ListView.gap;
             image-fit: cover;
         }
         if !ListView.picking: Rectangle {
             for row[n] in ListView.rows: Rectangle {
                 x: floor(n / 8) * 540px;
-                y: mod(n, 8) * 88px;
+                y: mod(n, 8) * ListView.row;
                 width: 540px;
-                height: 88px;
+                height: ListView.row;
                 if row.game >= 0: RowBlock {
                     x: 0px;
                     y: 0px;
@@ -148,32 +152,32 @@ export component List inherits Rectangle {
         x: -200px * root.away;
         y: 0px;
         width: 200px;
-        height: ListView.whole ? 704px : 800px;
+        height: ListView.whole ? 8 * ListView.row : Stage.tall;
         background: Theme.ink;
         Booty {
             x: 0px;
             y: 0px;
             width: 200px;
-            height: ListView.whole ? 176px : 200px;
+            height: ListView.whole ? 2 * ListView.row : ListView.quarter;
             logo: ListView.whole ? 140px : 144px;
             tapped => { ListView.home(); }
         }
         if !ListView.whole: painting := Block {
-            y: 200px;
-            height: 200px;
+            y: ListView.quarter;
+            height: ListView.quarter;
             fill: ListView.fill;
             tapped => { ListView.system(); }
-            Image { width: 200px; height: 200px; source: ListView.painting; }
+            Image { width: 200px; height: parent.height; image-fit: cover; source: ListView.painting; }
         }
         for side[n] in ListView.whole ? [] : ListView.sides: Tall {
-            y: 400px + n * 200px;
+            y: (n + 2) * ListView.quarter;
             side: side;
             fill: n == ListView.side ? Theme.white : side.fill;
             text-color: n == ListView.side ? Theme.ink : side.text-color;
             tapped => { ListView.pick-side(n); }
         }
         for side[n] in ListView.whole ? ListView.sides : []: Flat {
-            y: 176px + n * 88px;
+            y: 2 * ListView.row + n * ListView.row;
             side: side;
             first: n == 0;
             fill: n == ListView.side ? Theme.white : side.fill;
@@ -183,14 +187,14 @@ export component List inherits Rectangle {
     }
     if !ListView.picking: Rectangle {
         x: root.bar-x;
-        y: 704px + 96px * root.away;
+        y: 8 * ListView.row + self.height * root.away;
         width: 1280px - root.bar-x;
-        height: 96px;
+        height: Stage.tall - 8 * ListView.row;
         background: Theme.ink;
         for letter[n] in ListView.letters: Button {
             x: round(parent.width * n / ListView.letters.length / 1px) * 1px;
             width: round(parent.width * (n + 1) / ListView.letters.length / 1px) * 1px - self.x;
-            height: 96px;
+            height: parent.height;
             text: letter.label;
             edge: 8px;
             size: ListView.whole ? (letter.label.character-count < 4 ? 40px : 30px) : 44px;
@@ -203,7 +207,7 @@ export component List inherits Rectangle {
         x: 200px;
         y: 0px;
         width: 1080px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.ink;
         TouchArea { }
         for tile[n] in ListView.kinds: Block {

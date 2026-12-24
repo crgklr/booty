@@ -1,4 +1,5 @@
 import { Theme, Face } from "@booty/theme.slint";
+import { Stage } from "../stage.slint";
 import { Words, Side } from "@booty/words.slint";
 
 export component Splash inherits Rectangle {
@@ -8,15 +9,17 @@ export component Splash inherits Rectangle {
     // 0 while the splash holds; 1 once Home has covered it.
     in property <float> leaving;
     callback skip;
+    // What this screen lacks of 800.
+    property <length> short: 800px - Stage.tall;
 
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     background: Theme.splash-yellow;
     clip: true;
 
     Rectangle {
         x: 335px;
-        y: 60px;
+        y: 60px - root.short / 2;
         width: 610px;
         height: 607px;
         Image {
@@ -31,7 +34,7 @@ export component Splash inherits Rectangle {
     }
     Image {
         x: 41px;
-        y: 37px;
+        y: 37px - root.short / 5;
         // Home's own logo takes its place.
         visible: root.leaving == 0;
         source: @image-url("../../assets/wordmark.png");
@@ -40,7 +43,7 @@ export component Splash inherits Rectangle {
     // The words drop out of the way first, so Home never slides over them.
     Words {
         x: 640px;
-        y: 706px + 29px * Theme.above-cap + 94px * min(1, root.leaving * 5);
+        y: 706px - root.short * 0.75 + 29px * Theme.above-cap + 94px * min(1, root.leaving * 5);
         opacity: root.line-opacity;
         visible: root.line-opacity > 0;
         text: @tr("A NETBOOT LOADER FOR NAOMI ARCADE SYSTEMS BY CRAIG KELLER");

@@ -144,7 +144,7 @@ impl App {
         let view = door.global::<IdleView>();
         view.set_look(self.look(n));
         view.set_name(lines(self.ink.name_lines(&name)));
-        view.set_still(self.first_frame(n, 1067, 800));
+        view.set_still(self.first_frame(n, screen::wide() as u32, screen::tall() as u32));
     }
 
     /// The clip of this game has begun.
@@ -157,6 +157,6 @@ impl App {
 
     pub(super) fn idle_reel(&self) -> Option<Reel> {
         let games = if self.rest.has_clips { self.rest.games.clone() } else { Vec::new() };
-        Some(Reel { games, at: self.rest.at, width: 1067, height: 800 })
+        Some(Reel { games, at: self.rest.at, width: screen::wide() as u32, height: screen::tall() as u32 })
     }
 }

@@ -53,7 +53,7 @@ pub fn connect(door: &Door) {
     view.on_play(|| {
         with_app(|app| {
             if let Some(n) = app.page_game() {
-                app.play(n, Rect::new(800.0, 600.0, 480.0, 200.0));
+                app.play(n, Rect::new(800.0, 600.0, 480.0, screen::foot()));
             }
         });
     });
@@ -63,7 +63,7 @@ pub fn connect(door: &Door) {
     view.on_play(|| {
         with_app(|app| {
             if let Some(game) = app.page.asked.take() {
-                app.send(game, Rect::new(640.0, 600.0, 640.0, 200.0));
+                app.send(game, Rect::new(640.0, 600.0, 640.0, screen::foot()));
             }
         });
     });

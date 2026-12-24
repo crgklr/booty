@@ -1,7 +1,10 @@
 //! Two moves that carry one screen into the next: PLAY slamming across to become the loading meter, and a cover
 //! growing into its game.
 
-use crate::motion::{Clock, Feel, Spring};
+use crate::{
+    motion::{Clock, Feel, Spring},
+    screen,
+};
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -24,9 +27,11 @@ impl Rect {
 }
 
 /// The meter: a column at the right edge that fills from the bottom.
-const LEFT: f32 = 1067.0;
-const WIDTH: f32 = 213.0;
-const TALL: f32 = 680.0;
+fn column() -> Rect {
+    Rect::new(screen::wide(), 0.0, 1280.0 - screen::wide(), screen::tall() - CANCEL)
+}
+/// Height of the button below it.
+const CANCEL: f32 = 120.0;
 /// PLAY crosses the screen, then drops into the meter.
 const ACROSS: f32 = 0.13;
 const DROP: f32 = 0.26;
@@ -74,8 +79,9 @@ impl Meter {
     }
 
     pub fn fill(&self) -> Rect {
-        let height = TALL * (self.level.at / 100.0).clamp(0.0, 1.0);
-        let column = Rect::new(LEFT, TALL - height, WIDTH, height);
+        let whole = column();
+        let height = whole.height * (self.level.at / 100.0).clamp(0.0, 1.0);
+        let column = Rect { y: whole.height - height, height, ..whole };
         let Some((play, since)) = self.slam else { return column };
         let across = Rect::new(0.0, play.y, 1280.0, play.height);
         if since < ACROSS {

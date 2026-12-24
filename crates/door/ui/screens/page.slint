@@ -122,9 +122,9 @@ export component Page inherits Rectangle {
     property <color> edge: Theme.tone(root.look.field, root.look.text-color, 0.30);
     property <color> middle: Theme.tone(root.look.field, root.look.text-color, 0.18);
     // The bottom row follows a little behind the card.
-    property <length> row-y: 600px + 200px * min(1, root.away * 1.3);
+    property <length> row-y: 600px + Stage.foot * min(1, root.away * 1.3);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
 
     // Touches never reach the screen being left.
@@ -172,7 +172,7 @@ export component Page inherits Rectangle {
         x: 0px;
         y: root.row-y;
         width: 200px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("Back");
         fill: root.edge;
         text-color: root.look.text-color;
@@ -183,7 +183,7 @@ export component Page inherits Rectangle {
         y: root.row-y;
         // A game with no options leaves their place to the heart.
         width: PageView.sheets > 0 ? 300px : 600px;
-        height: 200px;
+        height: Stage.foot;
         fill: root.middle;
         text-color: root.look.text-color;
         tapped => { PageView.like(); }
@@ -194,14 +194,14 @@ export component Page inherits Rectangle {
         animate beat { duration: 260ms; easing: ease-out-back; }
         Heart {
             x: like.start + 24px;
-            y: 102px;
+            y: Stage.foot / 2 + 2px;
             scale: 2.0 * (PageView.favorite ? 0.6 + 0.4 * like.beat : 1);
             color: like.now-color;
             full: PageView.favorite;
         }
         Words {
             x: like.start + 62px;
-            y: 100px - 20px * Theme.cap;
+            y: Stage.foot / 2 - 20px * Theme.cap;
             text: @tr("Favorite");
             face: Face.label;
             size: 40px;
@@ -212,7 +212,7 @@ export component Page inherits Rectangle {
         x: 500px;
         y: root.row-y;
         width: 300px;
-        height: 200px;
+        height: Stage.foot;
         // With more than one sheet it leads through them, and back.
         property <bool> leads: PageView.turned && PageView.sheets > 1;
         text: !self.leads ? @tr("Options") : PageView.sheet < PageView.sheets ? @tr("More") : @tr("Done");
@@ -227,10 +227,10 @@ export component Page inherits Rectangle {
         x: 800px;
         y: root.row-y;
         width: 480px;
-        height: 200px;
+        height: Stage.foot;
         text: PageView.needs == "" ? @tr("PLAY") : PageView.needs;
         face: PageView.needs == "" ? Face.wide : Face.poster;
-        most: 99px;
+        most: 99px * Stage.fit;
         enabled: PageView.needs == "";
         fill: PageView.needs == "" ? root.look.accent : Theme.ink;
         text-color: PageView.needs == "" ? root.look.accent-text : Theme.white;

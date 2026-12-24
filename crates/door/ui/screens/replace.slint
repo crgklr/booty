@@ -19,24 +19,24 @@ export component Replace inherits Rectangle {
     property <float> away: Stage.away-of(Kind.replace);
     property <string> play: @tr("PLAY {}", ReplaceView.name.to-uppercase());
     // Both answers are set in the size the longer one needs.
-    property <length> most: min(92px, 592px / max(0.1, Ink.width(root.play, Face.poster)) * Theme.cap);
+    property <length> most: min(92px * Stage.fit, 592px / max(0.1, Ink.width(root.play, Face.poster)) * Theme.cap);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     Rectangle {
         x: -640px * root.away;
         y: 0px;
         width: 640px;
-        height: 800px;
+        height: Stage.tall;
         Image { x: 0px; y: 0px; width: 640px; height: 600px; source: ReplaceView.old-art; }
         BigButton {
             y: 600px;
-            height: 200px;
+            height: Stage.foot;
             text: @tr("KEEP PLAYING");
             more: ReplaceView.old.title;
             most: root.most;
-            gap: 42px;
+            gap: 42px * Stage.fit;
             fill: ReplaceView.old.field;
             text-color: ReplaceView.old.text-color;
             tapped => { ReplaceView.keep(); }
@@ -46,15 +46,15 @@ export component Replace inherits Rectangle {
         x: 640px + 640px * root.away;
         y: 0px;
         width: 640px;
-        height: 800px;
+        height: Stage.tall;
         Image { x: 0px; y: 0px; width: 640px; height: 600px; source: ReplaceView.new-art; }
         BigButton {
             y: 600px;
-            height: 200px;
+            height: Stage.foot;
             text: root.play;
             more: @tr("This ends {}.", ReplaceView.old.title);
             most: root.most;
-            gap: 42px;
+            gap: 42px * Stage.fit;
             fill: ReplaceView.new.accent;
             text-color: ReplaceView.new.accent-text;
             tapped => { ReplaceView.play(); }

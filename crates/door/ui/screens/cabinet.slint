@@ -33,9 +33,9 @@ export global CabinetView {
     // Large, such as "64%". Empty while there is nothing to count.
     in property <string> count;
     in property <[string]> note;
-    in property <length> fill-x: 1067px;
+    in property <length> fill-x: Stage.wide;
     in property <length> fill-y;
-    in property <length> fill-width: 213px;
+    in property <length> fill-width: 1280px - Stage.wide;
     in property <length> fill-height;
     // The slam is over and the numbers may show.
     in property <bool> settled: true;
@@ -64,10 +64,10 @@ component Meter inherits Rectangle {
     property <bool> inside: root.level > 190px;
     in property <length> level;
     property <color> words: root.inside ? root.look.accent-text : root.look.text-color;
-    property <length> number: min(165px / max(0.1, Ink.width(CabinetView.count, Face.poster)), 140px);
+    property <length> number: min((root.width - 48px) / max(0.1, Ink.width(CabinetView.count, Face.poster)), 140px);
     property <length> number-tall: CabinetView.count == "" ? 0px : self.number * Theme.cap + 26px;
     property <length> tall: self.number-tall + CabinetView.note.length * 34px;
-    property <length> top: root.inside ? 680px - root.level + Theme.margin : 680px - root.level - Theme.margin - self.tall;
+    property <length> top: root.inside ? root.height - root.level + Theme.margin : root.height - root.level - Theme.margin - self.tall;
     Rectangle {
         x: 0px;
         y: root.top;
@@ -94,7 +94,7 @@ component Meter inherits Rectangle {
     if CabinetView.busy: Rectangle {
         for n in 4: Rectangle {
             x: Theme.margin + n * 42px;
-            y: 664px;
+            y: root.height - 16px;
             width: 36px;
             height: 8px;
             property <color> under: root.level > 16px ? root.look.accent : root.look.field;
@@ -107,13 +107,13 @@ component Meter inherits Rectangle {
 component Loading inherits Rectangle {
     property <Look> look: CabinetView.look;
     background: Theme.ink;
-    Gameplay { x: 0px; y: 0px; width: 1067px; height: 800px; game: root.look.game; still: CabinetView.still; }
+    Gameplay { x: 0px; y: 0px; width: Stage.wide; height: Stage.tall; game: root.look.game; still: CabinetView.still; }
     TouchArea { clicked => { CabinetView.leave(); } }
-    Rectangle { x: 1067px; y: 0px; width: 213px; height: 680px; background: Theme.tone(root.look.field, Theme.white, root.look.text-color == Theme.white ? 0.35 : 0); }
+    Rectangle { x: Stage.wide; y: 0px; width: 1280px - Stage.wide; height: Stage.tall - 120px; background: Theme.tone(root.look.field, Theme.white, root.look.text-color == Theme.white ? 0.35 : 0); }
     Button {
-        x: 1067px;
-        y: 680px;
-        width: 213px;
+        x: Stage.wide;
+        y: Stage.tall - 120px;
+        width: 1280px - Stage.wide;
         height: 120px;
         text: @tr("Cancel");
         fill: Theme.ink;
@@ -136,13 +136,13 @@ component Loading inherits Rectangle {
             color: root.look.accent-text;
         }
     }
-    if CabinetView.settled: Meter { x: 1067px; y: 0px; width: 213px; height: 680px; level: CabinetView.fill-height; }
+    if CabinetView.settled: Meter { x: Stage.wide; y: 0px; width: 1280px - Stage.wide; height: Stage.tall - 120px; level: CabinetView.fill-height; }
 }
 
 component Playing inherits Rectangle {
     background: Theme.ink;
     TouchArea { }
-    Image { x: 0px; y: 0px; width: 600px; height: 800px; source: CabinetView.flyer; }
+    Image { x: 0px; y: 0px; width: 600px; height: Stage.tall; source: CabinetView.flyer; image-fit: cover; }
     property <length> free: 600px - eyes.tall - up.tall - Theme.margin;
     eyes := Fitted { x: 624px; y: root.free / 2; text: @tr("large words while a game is played, first line" => "EYES"); room: 632px; color: Theme.white; }
     up := Fitted {
@@ -157,15 +157,15 @@ component Playing inherits Rectangle {
         x: 600px;
         y: 600px;
         width: 680px;
-        height: 200px;
+        height: Stage.foot;
         fill: CabinetView.look.field;
         text-color: CabinetView.look.text-color;
         tapped => { CabinetView.change-game(); }
-        Fitted { x: Theme.margin; y: 36px; text: @tr("CHANGE GAME"); room: 632px; color: change.now-color; }
+        Fitted { x: Theme.margin; y: 36px * Stage.fit; text: @tr("CHANGE GAME"); room: 632px * Stage.fit; color: change.now-color; }
         // A long name gets smaller letters.
         Fitted {
             x: Theme.margin;
-            y: 146px;
+            y: Stage.foot - 54px * Stage.fit;
             text: @tr("{} is on the cabinet.", CabinetView.look.title);
             room: 632px;
             largest: Theme.body-size;
@@ -206,10 +206,10 @@ component Canceled inherits Rectangle {
         x: 0px;
         y: 600px;
         width: 640px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("PUT IT BACK");
         more: CabinetView.old.title;
-        most: 76px;
+        most: 76px * Stage.fit;
         fill: CabinetView.old.field;
         text-color: CabinetView.old.text-color;
         tapped => { CabinetView.act(Act.put-back); }
@@ -225,10 +225,10 @@ component Canceled inherits Rectangle {
         x: root.two ? 640px : 0px;
         y: 600px;
         width: 1280px - self.x;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("SEND IT AGAIN");
         more: CabinetView.look.title;
-        most: 76px;
+        most: 76px * Stage.fit;
         fill: CabinetView.look.accent;
         text-color: CabinetView.look.accent-text;
         tapped => { CabinetView.act(Act.again); }
@@ -259,7 +259,7 @@ component Trouble inherits Rectangle {
         x: 900px;
         y: 600px;
         width: 380px;
-        height: 200px;
+        height: Stage.foot;
         text: root.actions[0].text;
         fill: Theme.char(0.12);
         tapped => { CabinetView.act(root.actions[0].act); }
@@ -268,7 +268,7 @@ component Trouble inherits Rectangle {
         x: 900px;
         y: 600px;
         width: 380px;
-        height: 200px;
+        height: Stage.foot;
         text: root.actions[0].text.to-uppercase();
         fill: root.layout == TroubleLayout.geese ? Theme.red : root.look.accent;
         text-color: root.layout == TroubleLayout.geese ? Theme.white : root.look.accent-text;
@@ -286,9 +286,9 @@ component Trouble inherits Rectangle {
         x: 0px;
         y: 0px;
         width: 900px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.yellow;
-        property <length> floor: root.actions.length > 2 ? 600px : 800px;
+        property <length> floor: root.actions.length > 2 ? 600px : Stage.tall;
         Poster { x: Theme.margin; y: 40px; lines: CabinetView.title; room: 852px; gap: 28px; }
         words := Paragraph {
             x: Theme.margin;
@@ -302,10 +302,10 @@ component Trouble inherits Rectangle {
             x: 0px;
             y: 600px;
             width: 900px;
-            height: 200px;
+            height: Stage.foot;
             text: root.actions[2].text;
             more: root.actions[2].more;
-            most: 76px;
+            most: 76px * Stage.fit;
             fill: Theme.char(0.14);
             tapped => { CabinetView.act(root.actions[2].act); }
         }
@@ -314,10 +314,10 @@ component Trouble inherits Rectangle {
         x: 0px;
         y: 0px;
         width: 900px;
-        height: 800px;
+        height: Stage.tall;
         background: Theme.yellow;
         Poster { x: Theme.margin; y: 40px; lines: CabinetView.title; room: 852px; largest: 175px; gap: 26px; }
-        Paragraph { x: Theme.margin; y: 754px - self.tall; text: CabinetView.text[0]; room: 852px; size: 34px; }
+        Paragraph { x: Theme.margin; y: Stage.tall - 46px - self.tall; text: CabinetView.text[0]; room: 852px; size: 34px; }
     }
     if root.layout == TroubleLayout.geese: Geese {
         x: 0px;
@@ -359,7 +359,7 @@ component Trouble inherits Rectangle {
             x: 0px;
             y: 600px;
             width: 200px;
-            height: 200px;
+            height: Stage.foot;
             text: root.actions[1].text;
             fill: Theme.char(0.12);
             tapped => { CabinetView.act(root.actions[1].act); }
@@ -368,7 +368,7 @@ component Trouble inherits Rectangle {
             x: 200px;
             y: 600px;
             width: 600px;
-            height: 200px;
+            height: Stage.foot;
             text: root.actions[2].text;
             fill: Theme.char(0.20);
             tapped => { CabinetView.act(root.actions[2].act); }
@@ -377,7 +377,7 @@ component Trouble inherits Rectangle {
             x: 800px;
             y: 600px;
             width: 480px;
-            height: 200px;
+            height: Stage.foot;
             text: root.actions[0].text;
             fill: root.look.field;
             text-color: root.look.text-color;
@@ -389,13 +389,13 @@ component Trouble inherits Rectangle {
 export component Cabinet inherits Rectangle {
     property <float> away: Stage.away-of(Kind.cabinet);
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     Rectangle {
         // Loading has its own entrance, on the back of PLAY.
         x: CabinetView.scene == CabinetScene.loading && Stage.now == Kind.cabinet ? 0px : 1280px * root.away;
         width: 1280px;
-        height: 800px;
+        height: Stage.tall;
         if CabinetView.scene == CabinetScene.loading: Loading { }
         if CabinetView.scene == CabinetScene.playing: Playing { }
         if CabinetView.scene == CabinetScene.canceled: Canceled { }
@@ -414,14 +414,14 @@ export component CancelQuestion inherits Rectangle {
     callback keep;
     callback stop;
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     clip: true;
     TouchArea { }
     Gameplay {
         x: 0px;
         y: 0px;
-        width: 1067px - 267px * (1 - root.away);
-        height: 800px - 200px * (1 - root.away);
+        width: Stage.wide - (Stage.wide - 800px) * (1 - root.away);
+        height: Stage.tall - Stage.foot * (1 - root.away);
         game: root.look.game;
         still: CabinetView.still;
     }
@@ -450,22 +450,22 @@ export component CancelQuestion inherits Rectangle {
     }
     BigButton {
         x: 0px;
-        y: 600px + 200px * root.away;
+        y: 600px + Stage.foot * root.away;
         width: 800px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("KEEP LOADING");
-        most: 84px;
+        most: 84px * Stage.fit;
         fill: root.look.field;
         text-color: root.look.text-color;
         tapped => { root.keep(); }
     }
     BigButton {
         x: 800px;
-        y: 600px + 200px * min(1, root.away * 1.3);
+        y: 600px + Stage.foot * min(1, root.away * 1.3);
         width: 480px;
-        height: 200px;
+        height: Stage.foot;
         text: @tr("CANCEL IT");
-        most: 84px;
+        most: 84px * Stage.fit;
         fill: Theme.ink;
         tapped => { root.stop(); }
     }

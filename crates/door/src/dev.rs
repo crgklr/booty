@@ -12,6 +12,7 @@
 //! | `BOOTY_DEV_TROUBLE` | How its sends end: a problem's name, `connection_lost@64` to get that far, or `refuse:cannot_reach` |
 //! | `BOOTY_DEV_LINE` | Stands in for the one line on every game's page |
 //! | `BOOTY_DEV_PLAIN` | Set to anything, still blocks are drawn anew for every frame instead of being kept |
+//! | `BOOTY_DEV_SIZE` | The display to pretend, such as `1024x600`. Set `SLINT_SCALE_FACTOR` to match, as `tools/look.sh` does |
 //! | `BOOTY_DEV_SCREEN` | A screen to open at once; see `app/jump.rs` |
 
 #[cfg(not(debug_assertions))]
@@ -337,6 +338,12 @@ pub enum Jump {
     Arriving(f32),
     /// A screen and what it shows, such as `shelf`, `all`, `146`.
     Open(Vec<String>),
+}
+
+pub fn size() -> Option<slint::PhysicalSize> {
+    let text = env::var("BOOTY_DEV_SIZE").ok()?;
+    let (width, height) = text.split_once('x')?;
+    Some(slint::PhysicalSize::new(width.parse().ok()?, height.parse().ok()?))
 }
 
 pub fn jump() -> anyhow::Result<Option<Jump>> {

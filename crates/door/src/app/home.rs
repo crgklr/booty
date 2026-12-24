@@ -220,7 +220,9 @@ impl App {
 
     /// The reel fills the height below the painting, at 4:3.
     fn reel_size(&self) -> (u32, u32) {
-        if trip::strip(self.state.as_ref()).is_some() { (267, 200) } else { (384, 288) }
+        let strip = if trip::strip(self.state.as_ref()).is_some() { 88.0 } else { 0.0 };
+        let height = screen::tall() - 512.0 - strip;
+        ((height * 4.0 / 3.0).round() as u32, height as u32)
     }
 
     pub(super) fn show_strip(&mut self) {

@@ -32,7 +32,7 @@ An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
 
 Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, from a Raspberry Pi 3 Model B.
 
-- **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen.
+- **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen. Booty also draws for 1024x600 and 800x480 touchscreens, which nobody has tried on real ones yet.
 - **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and smaller screens.
 - **The Booty app is in testing.** It made its first real SD card on December 23, 2026, on Linux. It needs more testing on Mac and Windows.
 - **Nothing to download yet,** neither the app nor a ready-made SD card. You can build both from the code.

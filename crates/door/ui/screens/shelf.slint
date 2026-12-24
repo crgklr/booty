@@ -1,5 +1,6 @@
 import { Theme, Ink, Face, Keep } from "@booty/theme.slint";
 import { Words, Down, Side, PlayWords } from "@booty/words.slint";
+import { Stage } from "../stage.slint";
 import { Gameplay } from "../parts/gameplay.slint";
 
 export struct BookFace {
@@ -90,15 +91,15 @@ component Book inherits Rectangle {
         x: 96px - root.turned;
         y: 0px;
         width: 800px;
-        height: 800px;
+        height: Stage.tall;
         property <color> now-color: root.more-flash > 0.5 ? Theme.ink : root.face.text-color;
         property <bool> two: root.face.rest-caps != "";
-        property <length> size: min(self.two ? 64px : 100px,
+        property <length> size: min((self.two ? 64px : 100px) * Stage.fit,
             552px / max(0.1, Ink.width(root.face.main-caps, Face.poster)),
             552px / max(0.1, Ink.width(root.face.rest-caps, Face.poster)));
         property <length> line: self.size * Theme.cap;
-        property <length> tall: self.line + (self.two ? self.line + 16px : 0px) + 24px + Theme.body-size * Theme.cap;
-        property <length> top: (200px - self.tall) / 2;
+        property <length> tall: self.line + (self.two ? self.line + 16px * Stage.fit : 0px) + 24px * Stage.fit + Theme.body-size * Theme.cap;
+        property <length> top: (Stage.foot - self.tall) / 2;
         property <length> facts-y: self.top + self.tall - Theme.body-size * Theme.cap;
         Gameplay {
             x: 0px;
@@ -113,7 +114,7 @@ component Book inherits Rectangle {
             x: 0px;
             y: 600px;
             width: 800px;
-            height: 200px;
+            height: Stage.foot;
             cache-rendering-hint: Keep.pictures && !root.flashing;
             background: root.background;
             Words {
@@ -126,7 +127,7 @@ component Book inherits Rectangle {
             }
             if book.two: Words {
                 x: Theme.margin;
-                y: book.top + book.line + 16px;
+                y: book.top + book.line + 16px * Stage.fit;
                 text: root.face.rest-caps;
                 face: Face.poster;
                 size: book.size;
@@ -149,11 +150,11 @@ component Book inherits Rectangle {
                 x: 600px;
                 y: 0px;
                 width: 200px;
-                height: 200px;
+                height: Stage.foot;
                 background: Theme.white.mix(root.face.needs == "" ? root.face.accent : Theme.ink, root.play-flash);
                 PlayWords {
                     x: 100px;
-                    y: 100px;
+                    y: Stage.foot / 2;
                     room: 152px;
                     needs: root.face.needs;
                     color: root.play-flash > 0.5 ? Theme.ink : root.face.needs == "" ? root.face.accent-text : Theme.white;
@@ -165,7 +166,7 @@ component Book inherits Rectangle {
         x: (min(root.width, 96px) - 96px) / 2 - root.turned;
         y: 0px;
         width: 96px;
-        height: 800px;
+        height: Stage.tall;
         // Kept like the row. Without a color of its own the kept picture would end where the unturned title does.
         cache-rendering-hint: Keep.pictures && !root.flashing;
         background: root.background;
@@ -179,7 +180,7 @@ component Book inherits Rectangle {
             x: 0px;
             y: 600px;
             width: 96px;
-            height: 200px;
+            height: Stage.foot;
             source: root.face.foot;
         }
     }
@@ -200,13 +201,13 @@ export component Shelf inherits Rectangle {
     callback touched(kind: PointerEventKind, x: length, y: length);
 
     width: 1280px;
-    height: 800px;
+    height: Stage.tall;
     background: root.passing ? transparent : Theme.ink;
     clip: true;
 
     for face[n] in root.faces: Book {
         y: 0px;
-        height: 800px;
+        height: Stage.tall;
         visible: face.game >= 0 && self.x < 1280px && self.x + self.width > 0px;
         face: face;
         place: root.places[n];
@@ -216,7 +217,7 @@ export component Shelf inherits Rectangle {
         x: root.back-x;
         y: 0px;
         width: 96px;
-        height: 800px;
+        height: Stage.tall;
         property <float> flash: root.lit == Lit.back ? 1 : 0;
         animate flash { duration: root.lit == Lit.back ? 0ms : 110ms; }
         background: Theme.white.mix(Theme.ink, self.flash);
@@ -226,7 +227,7 @@ export component Shelf inherits Rectangle {
             main: root.title;
             color: parent.flash > 0.5 ? Theme.ink : Theme.white;
         }
-        Image { x: 8px; y: 662.3px; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
+        Image { x: 8px; y: 600px + (Stage.foot - self.height) / 2; width: 80px; height: 75.4px; source: @image-url("@booty/../assets/booty.png"); }
     }
     TouchArea {
         pointer-event(event) => { root.touched(event.kind, self.mouse-x, self.mouse-y); }

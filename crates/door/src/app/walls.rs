@@ -42,7 +42,7 @@ pub fn connect(door: &Door) {
     view.on_play(|| {
         with_app(|app| {
             if let Some(&n) = app.stock.favorites.first() {
-                app.play(n, Rect::new(700.0, 600.0, 300.0, 200.0));
+                app.play(n, Rect::new(700.0, 600.0, 300.0, screen::foot()));
             }
         });
     });
@@ -134,8 +134,8 @@ impl App {
         for &n in &favorites {
             let Some(page) = self.stock.games.get(n) else { continue };
             let (name, colors) = (page.game.main_title.clone(), page.game.colors);
-            let foot = page.game.foot.as_ref().map(|p| Cut::of(p, width.max(60), 400));
-            let bare = self.detail(page.game.system, width.max(60), 400);
+            let foot = page.game.foot.as_ref().map(|p| Cut::of(p, width.max(60), screen::tall() as u32 - 400));
+            let bare = self.detail(page.game.system, width.max(60), screen::tall() as u32 - 400);
             let mut lines = self.ink.name_lines(&name).into_iter();
             spines.push(Spine {
                 game: n as i32,
