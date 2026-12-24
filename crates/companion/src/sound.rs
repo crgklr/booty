@@ -1,5 +1,4 @@
-//! The menu sounds. They are Booty's own and are made by `tools/make_sounds.py`. A build can take others
-//! instead, see `build.rs`.
+//! The menu sounds. Craig chose five of them, and `tools/make_sounds.py` makes drop and trouble.
 //!
 //! A thread of its own holds the way to the speakers, because opening one takes a moment. It is let go of when nothing
 //! has been heard for a while, so that an app nobody touches costs nothing, and the next sound finds the speakers that
@@ -48,13 +47,13 @@ const FADE: f32 = 0.985;
 
 fn file(sound: Sound) -> &'static [u8] {
     match sound {
-        Sound::Move => include_bytes!(env!("BOOTY_SOUND_MOVE")),
-        Sound::Choose => include_bytes!(env!("BOOTY_SOUND_CHOOSE")),
-        Sound::Back => include_bytes!(env!("BOOTY_SOUND_BACK")),
-        Sound::Drop => include_bytes!(env!("BOOTY_SOUND_DROP")),
-        Sound::Land => include_bytes!(env!("BOOTY_SOUND_LAND")),
-        Sound::Ready => include_bytes!(env!("BOOTY_SOUND_READY")),
-        Sound::Trouble => include_bytes!(env!("BOOTY_SOUND_TROUBLE")),
+        Sound::Move => include_bytes!("../sounds/move.wav"),
+        Sound::Choose => include_bytes!("../sounds/choose.wav"),
+        Sound::Back => include_bytes!("../sounds/back.wav"),
+        Sound::Drop => include_bytes!("../sounds/drop.wav"),
+        Sound::Land => include_bytes!("../sounds/land.wav"),
+        Sound::Ready => include_bytes!("../sounds/ready.wav"),
+        Sound::Trouble => include_bytes!("../sounds/trouble.wav"),
     }
 }
 

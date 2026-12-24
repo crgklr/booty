@@ -89,6 +89,6 @@ If nothing happens, start it in a terminal and read what it says. It needs `fuse
 
 ## Sounds
 
-`crates/companion/src/sound.rs` plays them and `tools/make_sounds.py` makes them. They are Booty's own. `BOOTY_SOUNDS=<folder>` at build
-time takes the files that are in that folder instead (`move.wav`, `choose.wav`, `back.wav`, `drop.wav`, `land.wav`, `ready.wav`,
-`trouble.wav`; one channel, 16 bits, 44100 Hz). A computer without speakers has no sounds and no trouble. About has the switch.
+`crates/companion/src/sound.rs` plays the files in `crates/companion/sounds` (one channel, 16 bits, 44100 Hz). Craig chose `move`,
+`choose`, `back`, `land` and `ready`; `tools/make_sounds.py` makes `drop` and `trouble` out of those. A computer without speakers has no sounds
+and no trouble. About has the switch.
