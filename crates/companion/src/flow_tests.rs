@@ -196,7 +196,9 @@ fn games_are_copied_and_then_their_art_comes() {
     // Dropped during that: it waits its turn.
     assert!(flow.drop_files(files(&["b.bin"])).is_empty());
     let report = AddReport { added: vec![added("a")], ..Default::default() };
-    assert_eq!(news(&mut flow, News::Added(report.clone(), shelf(3), None)), [Order::Add(files(&["b.bin"]))]);
+    let orders = news(&mut flow, News::Added(report.clone(), shelf(3), None));
+    assert_eq!(orders, [Order::Add(files(&["b.bin"])), Order::Art]);
+    assert!(news(&mut flow, News::ArtDone(ArtReport::default(), done(3), None)).is_empty());
     assert_eq!(news(&mut flow, News::Added(report, shelf(4), None)), [Order::Art]);
     let end = ArtReport { stopped: vec![Stopped::DayUsedUp(booty_outfit::Limit::Requests)], ..Default::default() };
     assert!(news(&mut flow, News::ArtDone(end, shelf(4), None)).is_empty(), "it is not asked for again");
@@ -204,18 +206,63 @@ fn games_are_copied_and_then_their_art_comes() {
 }
 
 #[test]
-fn a_drop_during_the_art_comes_first_and_the_art_goes_on_after_it() {
+fn games_and_art_come_at_the_same_time() {
     let mut flow = on_the_shelf(2);
-    flow.drop_files(files(&["a.bin"]));
-    let report = AddReport { added: vec![added("a")], ..Default::default() };
-    assert_eq!(news(&mut flow, News::Added(report, shelf(3), None)), [Order::Art]);
-    assert_eq!(flow.drop_files(files(&["b.bin"])), [Order::Stop]);
-    assert!(flow.drop_files(files(&["c.bin"])).is_empty());
+    let coming =
+        |title: &str| News::Art(ArtStep::Coming { title: title.into(), done: 0, of: 9, bytes: 5, total: 9 }, None);
+    flow.drop_files(files(&["a.bin", "b.bin"]));
+    news(&mut flow, News::Adding(AddStep::Reading { file: "a.bin".into(), done: 0, of: 2 }, None));
+    // The first is there, and its art starts while the second is copied.
+    assert_eq!(news(&mut flow, News::Adding(AddStep::Added(added("a")), Some(shelf(3)))), [Order::Art]);
+    assert!(news(&mut flow, coming("a")).is_empty());
+    assert!(matches!(card_of(&flow).work, Work::Copying { .. }), "the copying is what is shown");
+    assert!(flow.eject().is_empty(), "not while copying");
+    // One at a time: the art of the second is asked for when that of the first has ended.
+    assert!(news(&mut flow, News::Adding(AddStep::Added(added("b")), Some(shelf(4)))).is_empty());
+    let report = AddReport { added: vec![added("a"), added("b")], ..Default::default() };
+    assert!(news(&mut flow, News::Added(report, shelf(4), None)).is_empty());
+    assert!(matches!(&card_of(&flow).work, Work::Art { title, bytes: 5, .. } if title == "a"));
+    assert_eq!(news(&mut flow, News::ArtDone(ArtReport::default(), shelf(4), None)), [Order::Art]);
+    assert_eq!(flow.take_added(), None);
+    // Another drop does not stop it.
+    assert_eq!(flow.drop_files(files(&["c.bin"])), [Order::Add(files(&["c.bin"]))]);
+    assert_eq!(flow.stop(), [Order::StopAdding]);
+    let end = AddReport { stopped: Some(Stopped::Cancelled), ..Default::default() };
+    assert!(news(&mut flow, News::Added(end, shelf(4), None)).is_empty());
+    assert!(matches!(card_of(&flow).work, Work::Art { .. }) && !card_of(&flow).stopping);
+    assert!(news(&mut flow, News::ArtDone(ArtReport::default(), done(4), None)).is_empty());
+    assert_eq!((flow.take_added(), &card_of(&flow).work), (Some(2), &Work::Resting));
+}
+
+#[test]
+fn art_that_ends_early_waits_for_the_end_of_the_copying() {
+    let mut flow = on_the_shelf(2);
+    flow.drop_files(files(&["a.bin", "b.bin", "c.bin"]));
+    assert_eq!(news(&mut flow, News::Adding(AddStep::Added(added("a")), Some(shelf(3)))), [Order::Art]);
+    // The games still to come need the room.
     let end = ArtReport { stopped: vec![Stopped::Cancelled], ..Default::default() };
-    let orders = news(&mut flow, News::ArtDone(end, shelf(3), None));
-    assert_eq!(orders, [Order::Add(files(&["b.bin", "c.bin"]))]);
-    let nothing = AddReport { refused: vec![refused("b", Refused::NotAGame)], ..Default::default() };
-    assert_eq!(news(&mut flow, News::Added(nothing, shelf(3), None)), [Order::Art]);
+    assert!(news(&mut flow, News::ArtDone(end, shelf(3), None)).is_empty());
+    assert!(news(&mut flow, News::Adding(AddStep::Added(added("b")), Some(shelf(4)))).is_empty());
+    let report = AddReport { added: vec![added("a"), added("b"), added("c")], ..Default::default() };
+    assert_eq!(news(&mut flow, News::Added(report, shelf(5), None)), [Order::Art]);
+}
+
+#[test]
+fn closing_and_pulling_out_end_both() {
+    for pulled in [false, true] {
+        let mut flow = on_the_shelf(2);
+        flow.drop_files(files(&["a.bin", "b.bin"]));
+        news(&mut flow, News::Adding(AddStep::Added(added("a")), Some(shelf(3))));
+        let orders = if pulled { news(&mut flow, News::Drives(vec![])) } else { flow.close() };
+        assert_eq!(orders, [Order::Stop]);
+        let (one, other) = (
+            News::Added(AddReport { stopped: Some(Stopped::Cancelled), ..Default::default() }, shelf(3), None),
+            News::ArtDone(ArtReport { stopped: vec![Stopped::Cancelled], ..Default::default() }, shelf(3), None),
+        );
+        assert!(news(&mut flow, one).is_empty());
+        assert_eq!(news(&mut flow, other), if pulled { vec![] } else { vec![Order::Quit] });
+        assert_eq!(flow.scene, if pulled { Scene::Pulled } else { Scene::Shelf });
+    }
 }
 
 #[test]
@@ -287,10 +334,9 @@ fn added_games_are_news_once_and_when_their_art_is_there() {
     flow.drop_files(files(&["a.bin", "b.bin"]));
     assert_eq!(news(&mut flow, News::Added(report(&["a", "b"]), shelf(4), None)), [Order::Art]);
     assert_eq!(flow.take_added(), None, "the art is still coming");
-    // More of them stop the art, and it goes on after that.
-    assert_eq!(flow.drop_files(files(&["c.bin"])), [Order::Stop]);
-    let stopped = ArtReport { stopped: vec![Stopped::Cancelled], ..Default::default() };
-    news(&mut flow, News::ArtDone(stopped, shelf(4), None));
+    // One more, while the art comes.
+    assert_eq!(flow.drop_files(files(&["c.bin"])), [Order::Add(files(&["c.bin"]))]);
+    assert!(news(&mut flow, News::ArtDone(ArtReport::default(), done(4), None)).is_empty());
     assert_eq!(news(&mut flow, News::Added(report(&["c"]), shelf(5), None)), [Order::Art]);
     assert!(news(&mut flow, News::ArtDone(ArtReport::default(), done(5), None)).is_empty());
     assert_eq!((flow.take_added(), flow.take_added()), (Some(3), None));

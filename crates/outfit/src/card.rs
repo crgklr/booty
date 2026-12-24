@@ -13,7 +13,10 @@ use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 /// What the app brings.
@@ -36,7 +39,13 @@ pub struct Card {
     skipped: Mutex<Vec<String>>,
     /// Art that will not come. It is asked for again the next time the SD card is opened.
     given_up: Mutex<HashSet<PathBuf>>,
-    busy: Mutex<()>,
+    /// Held while games are copied, and while art is fetched. Both can go on at once.
+    adding: Mutex<()>,
+    fetching: Mutex<()>,
+    /// Held from a scan until the shelf shows it, so that an older look never replaces a newer one.
+    looking: Mutex<()>,
+    /// What the games on their way still need. Art leaves that much free.
+    reserved: AtomicU64,
 }
 
 enum End {
@@ -84,11 +93,15 @@ impl Card {
             shelf: Mutex::default(),
             skipped: Mutex::default(),
             given_up: Mutex::default(),
-            busy: Mutex::default(),
+            adding: Mutex::default(),
+            fetching: Mutex::default(),
+            looking: Mutex::default(),
+            reserved: AtomicU64::new(0),
         })
     }
 
     fn look(&self, step: &mut dyn FnMut(ScanStep)) -> Result<(), CardProblem> {
+        let _turn = held(&self.looking);
         let report = self.library.scan(&RomReader, step).map_err(|ScanError(error)| self.drive.problem(&error))?;
         *held(&self.skipped) = report.skipped;
         self.refresh();
@@ -220,6 +233,7 @@ struct Progress<'a> {
     /// Of the files before this one.
     written: u64,
     total: u64,
+    reserved: &'a AtomicU64,
 }
 
 fn copy(
@@ -241,6 +255,7 @@ fn copy(
             return Err(End::Stopped(Stopped::Cancelled));
         }
         let (written, total) = (so_far.written + into.written(), so_far.total);
+        so_far.reserved.store(total.saturating_sub(written), Ordering::Relaxed);
         (so_far.step)(AddStep::Copying { title: title.into(), done: so_far.done, of: so_far.of, written, total });
         let mut from = &mut *from;
         let count = drive::fill(&mut from, &mut piece).map_err(|_| End::Refused(bad.clone()))?;
@@ -269,7 +284,7 @@ impl Outfit for Card {
     }
 
     fn scan(&self, cancel: &Cancel, step: &mut dyn FnMut(ScanStep)) -> Result<Shelf, Stopped> {
-        let _turn = held(&self.busy);
+        let _turns = (held(&self.adding), held(&self.fetching));
         if cancel.is_cancelled() {
             return Err(Stopped::Cancelled);
         }
@@ -278,10 +293,17 @@ impl Outfit for Card {
     }
 
     fn add(&self, dropped: &[PathBuf], cancel: &Cancel, step: &mut dyn FnMut(AddStep)) -> AddReport {
-        let _turn = held(&self.busy);
+        let _turn = held(&self.adding);
         let mut report = AddReport::default();
+        // Room for the games, unless art is coming at this moment.
+        if let Ok(_turn) = self.fetching.try_lock()
+            && let Err(problem) = self.drive.clear_leftovers(self.drive.art())
+        {
+            report.stopped = Some(problem.into());
+            return report;
+        }
         // What is there has to be known, or a file could be added twice.
-        if let Err(problem) = self.drive.clear_leftovers().and_then(|()| self.look(&mut |_| {})) {
+        if let Err(problem) = self.drive.clear_leftovers(self.drive.games()).and_then(|()| self.look(&mut |_| {})) {
             report.stopped = Some(problem.into());
             return report;
         }
@@ -295,7 +317,7 @@ impl Outfit for Card {
         }
         step(AddStep::Found(found.iter().map(|new| booty_library::title_of(&new.filename)).collect()));
         let total = found.iter().map(|new| new.size).sum();
-        let mut so_far = Progress { step, done: 0, of: found.len(), written: 0, total };
+        let mut so_far = Progress { step, done: 0, of: found.len(), written: 0, total, reserved: &self.reserved };
         for new in &found {
             if cancel.is_cancelled() {
                 report.stopped = Some(Stopped::Cancelled);
@@ -320,6 +342,7 @@ impl Outfit for Card {
             }
             so_far.done += 1;
         }
+        self.reserved.store(0, Ordering::Relaxed);
         if cancel.is_cancelled() {
             report.stopped = Some(Stopped::Cancelled);
         }
@@ -327,8 +350,8 @@ impl Outfit for Card {
     }
 
     fn fetch_art(&self, login: Option<&Login>, cancel: &Cancel, step: &mut dyn FnMut(ArtStep)) -> ArtReport {
-        let _turn = held(&self.busy);
-        if let Err(problem) = self.drive.clear_leftovers().and_then(|()| self.look(&mut |_| {})) {
+        let _turn = held(&self.fetching);
+        if let Err(problem) = self.drive.clear_leftovers(self.drive.art()).and_then(|()| self.look(&mut |_| {})) {
             return ArtReport { stopped: vec![problem.into()], ..ArtReport::default() };
         }
         let games = self.shelf().games;
@@ -339,6 +362,7 @@ impl Outfit for Card {
             site: &self.site,
             pictures: &self.pictures,
             cancel,
+            reserved: &self.reserved,
             give_up: &|path| {
                 held(&self.given_up).insert(path.to_path_buf());
             },
@@ -352,6 +376,7 @@ impl Outfit for Card {
         let mut report = fetching.run(jobs, login, step);
         // If the SD card is gone, what was there last is still worth showing.
         if self.look(&mut |_| {}).is_err() {
+            let _turn = held(&self.looking);
             self.refresh();
         }
         report.wanted = self.wanted();
@@ -360,6 +385,11 @@ impl Outfit for Card {
 }
 
 impl Card {
+    #[cfg(test)]
+    pub(crate) fn reserve(&self, bytes: u64) {
+        self.reserved.store(bytes, Ordering::Relaxed);
+    }
+
     fn wanted(&self) -> ArtWanted {
         held(&self.shelf).wanted
     }

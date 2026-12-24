@@ -68,7 +68,8 @@ pub struct Card {
     /// How long one small step takes. Zero in tests.
     pace: Duration,
     shelf: Mutex<Shelf>,
-    busy: Mutex<()>,
+    adding: Mutex<()>,
+    fetching: Mutex<()>,
 }
 
 impl Card {
@@ -79,15 +80,21 @@ impl Card {
             shelf.games.push(known(game, if n < games.div_ceil(2) { FILES } else { 0 }));
         }
         count(&mut shelf);
-        Self { folder: folder.into(), pace, shelf: Mutex::new(shelf), busy: Mutex::default() }
+        Self {
+            folder: folder.into(),
+            pace,
+            shelf: Mutex::new(shelf),
+            adding: Mutex::default(),
+            fetching: Mutex::default(),
+        }
     }
 
     fn held(&self) -> MutexGuard<'_, Shelf> {
         self.shelf.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn turn(&self) -> MutexGuard<'_, ()> {
-        self.busy.lock().unwrap_or_else(PoisonError::into_inner)
+    fn turn(what: &Mutex<()>) -> MutexGuard<'_, ()> {
+        what.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn add_one(&self, name: &str, n: usize, of: usize, cancel: &Cancel, step: &mut dyn FnMut(AddStep)) -> One {
@@ -175,7 +182,7 @@ impl Outfit for Card {
     }
 
     fn scan(&self, cancel: &Cancel, step: &mut dyn FnMut(ScanStep)) -> Result<Shelf, Stopped> {
-        let _turn = self.turn();
+        let _turns = (Self::turn(&self.adding), Self::turn(&self.fetching));
         let of = self.held().games.len();
         for done in 0..of {
             if cancel.is_cancelled() {
@@ -189,7 +196,7 @@ impl Outfit for Card {
     }
 
     fn add(&self, dropped: &[PathBuf], cancel: &Cancel, step: &mut dyn FnMut(AddStep)) -> AddReport {
-        let _turn = self.turn();
+        let _turn = Self::turn(&self.adding);
         let mut report = AddReport::default();
         step(AddStep::Looking { found: dropped.len() });
         let name = |path: &PathBuf| booty_library::title_of(&path.file_name().unwrap_or_default().to_string_lossy());
@@ -215,7 +222,7 @@ impl Outfit for Card {
     }
 
     fn fetch_art(&self, login: Option<&Login>, cancel: &Cancel, step: &mut dyn FnMut(ArtStep)) -> ArtReport {
-        let _turn = self.turn();
+        let _turn = Self::turn(&self.fetching);
         let mut report = ArtReport::default();
         let name = login.map(|l| l.name().to_owned());
         let name = name.as_deref();

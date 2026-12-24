@@ -12,7 +12,8 @@ use std::{
 
 /// One opened SD card. The real one is `Card`; [`crate::pretend::Card`] acts it out.
 ///
-/// Calls may come from any thread. `scan`, `add` and `fetch_art` wait for one another; the rest never wait for them.
+/// Calls may come from any thread. `add` and `fetch_art` can go on at the same time. Two of the same wait for one
+/// another, and `scan` waits for both; the rest never wait.
 /// `step` is always called on the thread that made the call.
 pub trait Outfit: Send + Sync {
     /// The drive's folder, as given to `open`.

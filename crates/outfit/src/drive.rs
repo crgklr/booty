@@ -64,15 +64,16 @@ impl Drive {
         }
     }
 
-    /// Removes what an earlier copy or download left unfinished. Only Booty's own.
-    pub fn clear_leftovers(&self) -> Result<(), CardProblem> {
-        let mut folders = vec![self.games(), self.art()];
+    /// Removes what an earlier copy or download left unfinished in Games or in Art. Only Booty's own, and only while
+    /// nothing is being written there.
+    pub fn clear_leftovers(&self, folder: PathBuf) -> Result<(), CardProblem> {
+        let mut folders = vec![folder];
         while let Some(folder) = folders.pop() {
             let Ok(entries) = fs::read_dir(&folder) else { continue };
             for entry in entries.flatten() {
                 let leftover = entry.file_name().to_string_lossy().starts_with(LEFTOVER);
                 match entry.file_type() {
-                    Ok(kind) if kind.is_dir() && folder == self.art() => folders.push(entry.path()),
+                    Ok(kind) if kind.is_dir() && folder.starts_with(self.art()) => folders.push(entry.path()),
                     Ok(kind) if kind.is_file() && leftover => {
                         fs::remove_file(entry.path()).map_err(|error| self.problem(&error))?;
                     }
@@ -251,7 +252,8 @@ mod tests {
         fs::write(games.join(".booty-part-1-1"), "x").unwrap();
         fs::write(art.join(".booty-part-1-2"), "x").unwrap();
         fs::write(games.join(".DS_Store"), "x").unwrap();
-        drive.clear_leftovers().unwrap();
+        drive.clear_leftovers(drive.games()).unwrap();
+        drive.clear_leftovers(drive.art()).unwrap();
         assert_eq!((fs::read_dir(&art).unwrap().count(), fs::read_dir(&games).unwrap().count()), (1, 1));
         assert_eq!(free_name(&art, "b.bin"), "b.bin");
         fs::write(art.join("b.bin"), "x").unwrap();

@@ -5,8 +5,8 @@ use super::{
     server::{Reply, Server, game_facts, user},
 };
 use crate::{
-    ArtFile, ArtProblem, ArtReport, ArtStep, ArtWanted, Cancel, Card, CardProblem, Limit, Login, LoginProblem, Outfit,
-    Site, Stopped,
+    AddStep, ArtFile, ArtProblem, ArtReport, ArtStep, ArtWanted, Cancel, Card, CardProblem, Limit, Login, LoginProblem,
+    Outfit, Site, Stopped,
     screenscraper::{Developer, ScreenScraper},
 };
 use std::{
@@ -301,6 +301,32 @@ fn an_sd_card_pulled_out_ends_it_and_the_rest_comes_later() {
     shop.desk.put_in();
     let report = fetch(&card);
     assert_eq!((report.got, report.stopped, shop.art()), (2, vec![], ALL.map(String::from).to_vec()));
+}
+
+#[test]
+fn art_comes_while_games_are_copied_and_leaves_them_their_room() {
+    let shop = Shop::new();
+    let card = shop.card();
+    // A game on its way is not taken for a leftover, and its art comes before it is there.
+    let new = shop.desk.drop("beta.bin", &game("BETA", 3_000_000, 0));
+    let mut art = None;
+    let report = card.add(&[new], &Cancel::new(), &mut |step| {
+        if matches!(step, AddStep::Copying { written: 1.., .. }) && art.is_none() {
+            art = Some(std::thread::scope(|scope| scope.spawn(|| fetch(&card)).join().unwrap()));
+        }
+    });
+    assert_eq!((report.added.len(), report.stopped), (1, None));
+    let art = art.unwrap();
+    assert_eq!((art.got, art.stopped), (5, vec![]));
+    assert_eq!((shop.art(), card.shelf().games.len()), (ALL.map(String::from).to_vec(), 2));
+    // Nothing is taken from what a game still needs.
+    let shop = Shop::new();
+    let card = shop.card();
+    card.reserve(u64::MAX);
+    let report = fetch(&card);
+    assert_eq!((report.got, report.stopped), (0, vec![Stopped::Cancelled]));
+    card.reserve(0);
+    assert_eq!(fetch(&card).got, 5);
 }
 
 #[test]

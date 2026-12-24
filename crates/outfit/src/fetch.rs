@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Condvar, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, RecvTimeoutError, Sender},
     },
     thread,
@@ -52,6 +52,8 @@ pub(crate) struct Fetching<'a> {
     pub site: &'a ScreenScraper,
     pub pictures: &'a str,
     pub cancel: &'a Cancel,
+    /// Room on the SD card that is spoken for.
+    pub reserved: &'a AtomicU64,
     pub give_up: &'a dyn Fn(&Path),
     pub game_done: &'a dyn Fn(),
 }
@@ -255,6 +257,7 @@ struct Shared<'a> {
     drive: &'a Drive,
     agent: Agent,
     pictures: &'a str,
+    reserved: &'a AtomicU64,
     /// Set when everything has to end: cancelled, or the SD card failed.
     halt: Cancel,
 }
@@ -277,7 +280,8 @@ impl Fetching<'_> {
     pub fn run(&self, jobs: Vec<Job>, login: Option<&Login>, step: &mut dyn FnMut(ArtStep)) -> ArtReport {
         let mut report = ArtReport::default();
         let halt = Cancel::new();
-        let shared = Shared { drive: self.drive, agent: agent(&halt), pictures: self.pictures, halt };
+        let shared =
+            Shared { drive: self.drive, agent: agent(&halt), pictures: self.pictures, reserved: self.reserved, halt };
         let (stills, jobs): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|job| job.only_still);
         let (site, pictures): (VecDeque<Job>, VecDeque<Job>) =
             jobs.into_iter().partition(|job| matches!(job.art.from, ArtFrom::ScreenScraper { .. }));
@@ -541,8 +545,13 @@ impl Shared<'_> {
         counted: &mut u64,
     ) -> Result<Option<bool>, Failure> {
         let art = &job.art;
-        if self.drive.space()?.free < art.bytes {
+        let free = self.drive.space()?.free;
+        if free < art.bytes {
             return Err(CardProblem::Full.into());
+        }
+        // The games come first. When they are there, whoever asked can ask again.
+        if free - art.bytes < self.reserved.load(Ordering::Relaxed) {
+            return Err(Refusal::Stop(Stopped::Cancelled).into());
         }
         let mut from: Box<dyn Read> = match (&art.from, session) {
             (ArtFrom::Igdb { image, cover }, _) => {

@@ -37,6 +37,8 @@ pub struct Desk {
     shared: Arc<Shared>,
     job: Option<Job>,
     cancel: Cancel,
+    /// Of the copying alone. Art can come at the same time.
+    adding: Cancel,
     /// Threads that have a file on the SD card open, and are about to close it.
     leaving: Vec<JoinHandle<()>>,
     _watch: Watch,
@@ -46,6 +48,8 @@ pub struct Desk {
 struct Shared {
     card: Mutex<Option<(booty_cardmaker::Card, Arc<dyn Outfit>)>>,
     login: Mutex<Option<Login>>,
+    /// Held from a look at the shelf until it is sent. Copying and art both send it, and an older one must not come last.
+    shelf: Mutex<()>,
 }
 
 fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -71,7 +75,17 @@ impl Desk {
             }
             tell(ALWAYS, News::Known(name));
         });
-        Self { world, send, round: 1, shared, job: None, cancel: Cancel::new(), leaving: Vec::new(), _watch: watch }
+        Self {
+            world,
+            send,
+            round: 1,
+            shared,
+            job: None,
+            cancel: Cancel::new(),
+            adding: Cancel::new(),
+            leaving: Vec::new(),
+            _watch: watch,
+        }
     }
 
     /// Whether news of this round is about the SD card that is open now.
@@ -92,8 +106,10 @@ impl Desk {
             Order::Open(drive) => self.open(drive),
             Order::Add(files) => self.add(files),
             Order::Art => self.art(),
+            Order::StopAdding => self.adding.cancel(),
             Order::Stop => {
                 self.cancel.cancel();
+                self.adding.cancel();
                 if let Some(job) = &self.job {
                     job.cancel();
                 }
@@ -202,30 +218,33 @@ impl Desk {
         });
     }
 
-    /// The open SD card, for a piece of work that can be stopped.
-    fn begin(&mut self) -> Option<(Arc<dyn Outfit>, Cancel)> {
-        self.cancel = Cancel::new();
-        let outfit = held(&self.shared.card).as_ref().map(|(_, outfit)| outfit.clone())?;
-        Some((outfit, self.cancel.clone()))
+    fn outfit(&self) -> Option<Arc<dyn Outfit>> {
+        held(&self.shared.card).as_ref().map(|(_, outfit)| outfit.clone())
     }
 
     fn add(&mut self, files: Vec<PathBuf>) {
-        let Some((outfit, cancel)) = self.begin() else { return };
-        let tell = self.teller();
+        let Some(outfit) = self.outfit() else { return };
+        self.adding = Cancel::new();
+        let (tell, shared, cancel) = (self.teller(), self.shared.clone(), self.adding.clone());
         thread::spawn(move || {
             let report = outfit.add(&files, &cancel, &mut |step| {
+                let _turn = held(&shared.shelf);
                 let shelf = matches!(step, AddStep::Added(_)).then(|| outfit.shelf());
                 tell(News::Adding(step, shelf));
             });
+            let _turn = held(&shared.shelf);
             tell(News::Added(report, outfit.shelf(), outfit.space().ok()));
         });
     }
 
     fn art(&mut self) {
-        let Some((outfit, cancel)) = self.begin() else { return };
-        let (tell, login) = (self.teller(), held(&self.shared.login).clone());
+        let Some(outfit) = self.outfit() else { return };
+        self.cancel = Cancel::new();
+        let (tell, shared, cancel) = (self.teller(), self.shared.clone(), self.cancel.clone());
+        let login = held(&shared.login).clone();
         thread::spawn(move || {
             let report = outfit.fetch_art(login.as_ref(), &cancel, &mut |step| {
+                let _turn = held(&shared.shelf);
                 let shelf = matches!(step, ArtStep::Got { .. } | ArtStep::GameDone { .. }).then(|| outfit.shelf());
                 tell(News::Art(step, shelf));
             });
@@ -235,6 +254,7 @@ impl Desk {
             for why in report.stopped.iter().filter(|why| **why != Stopped::Cancelled) {
                 log::warn!("the art stopped: {why}");
             }
+            let _turn = held(&shared.shelf);
             tell(News::ArtDone(report, outfit.shelf(), outfit.space().ok()));
         });
     }

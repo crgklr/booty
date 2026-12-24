@@ -55,6 +55,8 @@ pub enum Order {
     Open(Drive),
     Add(Vec<PathBuf>),
     Art,
+    /// Ends the copying. Art goes on.
+    StopAdding,
     /// Whatever is going on. Its news still comes.
     Stop,
     Eject(DriveId),
@@ -164,6 +166,10 @@ pub struct Card {
     resumed: bool,
     /// The art was asked for since the last new game. What did not come will not come now.
     asked_for_art: bool,
+    /// How far the art is that comes while games are copied. `work` is the copying then.
+    behind: Option<Work>,
+    /// The art ended early, and it is no use to ask again before the copying has ended.
+    art_waits: bool,
     /// Added since that was last said. It is said when nothing is left to do for them.
     added: usize,
     then: Then,
@@ -196,6 +202,7 @@ pub struct Flow {
     seen_no_art: bool,
     closing: bool,
     pace: Pace,
+    art_pace: Pace,
 }
 
 type Orders = Vec<Order>;
@@ -216,6 +223,7 @@ impl Flow {
             seen_no_art: false,
             closing: false,
             pace: Pace::default(),
+            art_pace: Pace::default(),
         }
     }
 
@@ -287,16 +295,16 @@ impl Flow {
                 }
                 return self.work_ended();
             }
-            News::Adding(step, shelf) => self.adding(step, shelf, now),
+            News::Adding(step, shelf) => return self.adding(step, shelf, now),
             News::Added(report, shelf, space) => return self.added(report, shelf, space),
             News::Art(step, shelf) => {
-                let Some(card) = working(&mut self.card) else { return Vec::new() };
+                let Some(card) = self.card.as_mut().filter(|card| card.art_comes()) else { return Vec::new() };
                 if let Some(shelf) = shelf {
                     card.shelf = shelf;
                 }
                 if let ArtStep::Coming { title, bytes, total, .. } = step {
-                    let left = self.pace.left(now, bytes, total);
-                    card.work = Work::Art { title, bytes, total, left };
+                    let left = self.art_pace.left(now, bytes, total);
+                    *card.behind.as_mut().unwrap_or(&mut card.work) = Work::Art { title, bytes, total, left };
                 }
             }
             News::ArtDone(report, shelf, space) => return self.art_done(report, shelf, space),
@@ -538,6 +546,8 @@ impl Flow {
             names: Vec::new(),
             waiting: 0,
             asked_for_art: false,
+            behind: None,
+            art_waits: false,
             added: 0,
             then: Then::CarryOn,
         });
@@ -561,19 +571,21 @@ impl Flow {
         (added > 0 && !matches!(card.notice, Some(Notice::Full { .. } | Notice::Other(_)))).then_some(added)
     }
 
+    /// The scan or the copying has ended. Art that came meanwhile is what is seen now.
     fn work_ended(&mut self) -> Orders {
         if let Some(card) = &mut self.card {
-            card.work = Work::Resting;
-            card.stopping = false;
+            card.work = card.behind.take().unwrap_or(Work::Resting);
+            card.art_waits = false;
+            card.stopping &= card.work != Work::Resting && (card.then != Then::CarryOn || self.closing);
         }
         self.carry_on()
     }
 
-    /// Starts the next piece of work on the open SD card, if there is one and nothing is going on.
+    /// Starts what can be done on the open SD card now. Games and art can come at the same time, all else goes alone.
     fn carry_on(&mut self) -> Orders {
         let Some(card) = &mut self.card else { return Vec::new() };
         let here = matches!(self.scene, Scene::Shelf | Scene::Ejecting);
-        if !here || card.work != Work::Resting || self.closing {
+        if !here || self.closing || (card.then != Then::CarryOn && card.work != Work::Resting) {
             return Vec::new();
         }
         match std::mem::replace(&mut card.then, Then::CarryOn) {
@@ -592,24 +604,40 @@ impl Flow {
                 return self.erase(drive);
             }
         }
-        if !card.queue.is_empty() {
+        let mut orders = Vec::new();
+        if !card.queue.is_empty() && matches!(card.work, Work::Resting | Work::Art { .. }) {
             card.batch = std::mem::take(&mut card.queue);
             card.names.clear();
             card.waiting = card.batch.len();
             card.notice = None;
             let of = card.batch.len();
-            card.work = Work::Copying { title: String::new(), done: 0, of, written: 0, total: 0, left: None };
+            let copying = Work::Copying { title: String::new(), done: 0, of, written: 0, total: 0, left: None };
+            card.behind = Some(std::mem::replace(&mut card.work, copying)).filter(|work| *work != Work::Resting);
             self.pace = Pace::default();
-            return vec![Order::Add(card.batch.clone())];
+            orders.push(Order::Add(card.batch.clone()));
         }
-        if !card.asked_for_art && card.shelf.wanted.files > 0 && self.login.is_some() {
-            card.asked_for_art = true;
-            card.notice = None;
-            card.work = Work::Art { title: String::new(), bytes: 0, total: card.shelf.wanted.bytes, left: None };
-            self.pace = Pace::default();
-            return vec![Order::Art];
+        orders.extend(self.start_art());
+        orders
+    }
+
+    /// Asks for what the games that are there lack, also while others are still being copied.
+    fn start_art(&mut self) -> Option<Order> {
+        let card = self.card.as_mut()?;
+        let done = card.asked_for_art || card.art_waits || card.art_comes() || card.shelf.wanted.files == 0;
+        let leaving = card.then != Then::CarryOn || self.closing || self.scene != Scene::Shelf;
+        if done || leaving || self.login.is_none() || matches!(card.work, Work::Looking { .. }) {
+            return None;
         }
-        Vec::new()
+        card.asked_for_art = true;
+        card.notice = None;
+        let art = Work::Art { title: String::new(), bytes: 0, total: card.shelf.wanted.bytes, left: None };
+        if card.work == Work::Resting {
+            card.work = art;
+        } else {
+            card.behind = Some(art);
+        }
+        self.art_pace = Pace::default();
+        Some(Order::Art)
     }
 
     /// Something else comes first: now if nothing is going on, or as soon as that has ended.
@@ -634,18 +662,15 @@ impl Flow {
             return Vec::new();
         };
         card.queue.extend(files);
-        if matches!(card.work, Work::Art { .. }) && !card.stopping {
-            return self.first(Then::CarryOn);
-        }
         self.carry_on()
     }
 
-    fn adding(&mut self, step: AddStep, shelf: Option<Shelf>, now: Duration) {
-        let Some(card) = working(&mut self.card) else { return };
+    fn adding(&mut self, step: AddStep, shelf: Option<Shelf>, now: Duration) -> Orders {
+        let Some(card) = working(&mut self.card) else { return Vec::new() };
         if let Some(shelf) = shelf {
             card.shelf = shelf;
         }
-        let Work::Copying { title, done, of, written, total, left } = &mut card.work else { return };
+        let Work::Copying { title, done, of, written, total, left } = &mut card.work else { return Vec::new() };
         match step {
             AddStep::Copying { title: t, done: d, of: o, written: w, total: all } => {
                 *left = self.pace.left(now, w, all);
@@ -656,9 +681,12 @@ impl Flow {
                 (*title, *done, *of) = (card.names.get(d).cloned().unwrap_or_default(), d, o);
             }
             AddStep::Checking { done: d, of: o, .. } => (*done, *of) = (d, o),
-            AddStep::Looking { .. } | AddStep::Added(_) | AddStep::Refused(_) => {}
+            // Its art need not wait for the others.
+            AddStep::Added(_) => card.asked_for_art = false,
+            AddStep::Looking { .. } | AddStep::Refused(_) => {}
         }
         card.waiting = of.saturating_sub(*done);
+        self.start_art().into_iter().collect()
     }
 
     fn added(&mut self, report: AddReport, shelf: Shelf, space: Option<Space>) -> Orders {
@@ -668,7 +696,8 @@ impl Flow {
         card.space = space.or(card.space);
         if !report.added.is_empty() {
             card.added += report.added.len();
-            card.asked_for_art = false;
+            // What comes now was asked for when the last one of them was there.
+            card.asked_for_art &= card.art_comes();
         }
         let rest = card.waiting;
         let refused: Vec<Dropped> = report
@@ -716,6 +745,7 @@ impl Flow {
         self.over = None;
         let busy = card.work != Work::Resting;
         card.work = Work::Resting;
+        card.behind = None;
         card.stopping = false;
         let ejecting = card.then == Then::Eject;
         if ejecting && card.batch.is_empty() {
@@ -736,9 +766,15 @@ impl Flow {
     }
 
     fn art_done(&mut self, report: ArtReport, shelf: Shelf, space: Option<Space>) -> Orders {
-        let Some(card) = working(&mut self.card) else { return Vec::new() };
+        let Some(card) = self.card.as_mut().filter(|card| card.art_comes()) else { return Vec::new() };
         card.shelf = shelf;
         card.space = space.or(card.space);
+        let copying = card.behind.take().is_some();
+        if !copying {
+            card.work = Work::Resting;
+            card.stopping = false;
+        }
+        card.art_waits = copying && !report.stopped.is_empty();
         let games = card.shelf.games.iter().filter(|g| g.art.have < g.art.of).count();
         let mut notice = None;
         for why in report.stopped {
@@ -769,7 +805,7 @@ impl Flow {
             notice.get_or_insert(next);
         }
         card.notice = card.notice.take().or(notice);
-        self.work_ended()
+        self.carry_on()
     }
 
     /// Stops what is being copied, and leaves out what was still to come.
@@ -779,7 +815,8 @@ impl Flow {
             return Vec::new();
         }
         card.queue.clear();
-        self.first(Then::CarryOn)
+        card.stopping = true;
+        vec![Order::StopAdding]
     }
 
     pub fn eject(&mut self) -> Orders {
@@ -868,7 +905,7 @@ impl Flow {
                 }
                 if let Some(card) = &mut self.card {
                     card.notice = card.notice.take().filter(|n| *n != Notice::SignIn);
-                    card.asked_for_art = false;
+                    (card.asked_for_art, card.art_waits) = (false, false);
                 }
                 self.carry_on()
             }
@@ -930,6 +967,12 @@ impl Flow {
     fn at_rest(&self) -> bool {
         !matches!(self.scene, Scene::Making { .. } | Scene::Ejecting)
             && self.card.as_ref().is_none_or(|c| c.work == Work::Resting)
+    }
+}
+
+impl Card {
+    fn art_comes(&self) -> bool {
+        self.behind.is_some() || matches!(self.work, Work::Art { .. })
     }
 }
 
