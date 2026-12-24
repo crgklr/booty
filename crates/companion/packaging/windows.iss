@@ -34,12 +34,13 @@ Filename: "{app}\Booty.exe"; Description: "Open Booty"; Flags: nowait postinstal
 ; The app updating itself, see src/renew.rs. winget installs just as quietly, and then nothing should open.
 Filename: "{app}\Booty.exe"; Flags: nowait; Check: Reopens
 
+; Downloads that the app can get again: see src/places.rs.
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\booty"
+
+; Last: in here a line like this one is not a comment.
 [Code]
 function Reopens: Boolean;
 begin
   Result := ExpandConstant('{param:REOPEN|0}') = '1';
 end;
-
-; Downloads that the app can get again: see src/places.rs.
-[UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\booty"
