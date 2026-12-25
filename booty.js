@@ -202,6 +202,17 @@ if (!still) {
   arrive.observe(nogames);
 }
 
+// A command is copied with one press.
+for (const copy of all('.line button')) {
+  if (!navigator.clipboard) break;
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    const done = await navigator.clipboard.writeText($('code', copy.parentElement).textContent).then(() => true, () => false);
+    copy.textContent = done ? 'Copied' : 'Select it';
+    setTimeout(() => { copy.textContent = 'Copy'; }, 1600);
+  });
+}
+
 // The tour. PLAY slams across the screen, as it does in the app, and the film starts.
 const tour = $('.tour');
 const film = $('video', tour);

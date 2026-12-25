@@ -5,13 +5,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Booty: a touchscreen for your arcade cabinet</title>
+<title>Booty: netboot loader for NAOMI arcade systems</title>
 <meta name="description" content="Browse your own NAOMI, NAOMI 2, Triforce, Chihiro and Atomiswave games on a touchscreen on the cabinet’s door. Tap PLAY, and Booty sends the game to the arcade board. Free and open source.">
 <meta name="theme-color" content="#ffc917">
 <link rel="canonical" href="https://crgklr.github.io/booty/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://crgklr.github.io/booty/">
-<meta property="og:title" content="Booty: a touchscreen for your arcade cabinet">
+<meta property="og:title" content="Booty: netboot loader for NAOMI arcade systems">
 <meta property="og:description" content="Browse your own games on the cabinet’s door. Tap PLAY, and Booty sends the game to the arcade board. Free and open source.">
 <meta property="og:image" content="https://crgklr.github.io/booty/img/social.png">
 <meta property="og:image:width" content="1200">
@@ -52,7 +52,7 @@
       <a class="down" href="#about" aria-label="Scroll down"><svg viewBox="0 0 84 36" aria-hidden="true"><path d="M0 0H8.5L42 28.5L75.5 0H84L42 36Z"/></svg></a>
     </div>
     <div class="about" id="about">
-      <h1 class="lines"><span style="--w:6.167;--l:0.000">A TOUCHSCREEN</span> <span style="--w:3.682;--l:0.031">FOR YOUR</span> <span style="--w:6.506;--l:0.000">ARCADE CABINET</span></h1>
+      <h1 class="lines"><span style="--w:3.458;--l:0.031">NETBOOT</span> <span style="--w:3.800;--l:0.031">FROM THE</span> <span style="--w:5.586;--l:0.016">CABINET DOOR</span></h1>
       <div class="says">
         <p>Booty shows the games you own, with art and gameplay video. Tap PLAY, and it sends the game to the arcade board over a network cable.</p>
         <p>It runs on a Raspberry Pi, with a touchscreen on the cabinet’s door. Free and open source, by Craig Keller.</p>
@@ -63,7 +63,7 @@
       <a class="block go" href="#find">What it does</a>
       <a class="block go" href="#app">The app</a>
       <a class="block go" href="#status">Where it stands</a>
-      <a class="block code" href="https://github.com/crgklr/booty"><span class="lines"><span style="--w:4.215;--l:0.016">GET BOOTY</span></span></a>
+      <a class="block code" href="#get"><span class="lines"><span style="--w:4.215;--l:0.016">GET BOOTY</span></span></a>
       <a class="block play" href="#play" data-tour><span class="lines wide"><span style="--w:3.356;--l:0.063">PLAY</span></span><span class="more">Watch the tour</span></a>
     </nav>
   </header>
@@ -151,7 +151,7 @@
   </div>
   <div class="fact free">
     <h2 class="lines"><span style="--w:3.921;--l:0.031">FREE PLAY</span></h2>
-    <p>Turn on free play and change other options, game by game, where the game supports them.</p>
+    <p>Free play is on from the start, in every game that supports it. You can change it and other options game by game.</p>
   </div>
   <div class="fact fit">
     <h2 class="lines"><span style="--w:4.970;--l:0.000">WILL IT RUN?</span></h2>
@@ -181,6 +181,15 @@
       <li>A network cable between the two</li>
       <li>A free ScreenScraper account, for the art and video</li>
     </ul>
+    <h3>Touchscreens</h3>
+    <p>Works with Waveshare HDMI touchscreens that are capacitive and connect by USB or USB-C.</p>
+    <p>Supported resolutions:</p>
+    <ul class="sizes">
+      <li>1280 × 800</li>
+      <li>1024 × 600</li>
+      <li>800 × 480</li>
+    </ul>
+    <p>Give the touchscreen its own power if you can. Running it from the Pi’s USB port can make it go black.</p>
     <button class="block still" type="button" hidden>Stop the motion</button>
   </div>
 </section>
@@ -190,7 +199,7 @@
   <p class="side roster lines"><span style="--w:1.699;--l:0.031">MAC</span> <span style="--w:3.766;--l:0.000">WINDOWS</span> <span style="--w:2.200;--l:0.031">LINUX</span></p>
   <div class="foot">
     <h2 class="lines" id="app-title"><span style="--w:5.901;--l:0.000">THE BOOTY APP</span></h2>
-    <p>It makes the SD card for your Raspberry Pi. Drop your games on it, and it copies them over and downloads their art and gameplay video. It’s in testing, so you can’t download it yet.</p>
+    <p>It makes the SD card for your Raspberry Pi. Drop your games on it, and it copies them over and downloads their art and gameplay video.</p>
     <button class="block still" type="button" hidden>Stop the motion</button>
   </div>
 </section>
@@ -203,21 +212,49 @@
   </div>
   <div class="fact untested">
     <h3 class="lines"><span style="--w:4.523;--l:0.031">NOT TESTED</span> <span style="--w:4.855;--l:0.016">ON THE REST</span></h3>
-    <p>Booty has not been tried on NAOMI 2, Triforce, Chihiro or Atomiswave hardware, or on a Raspberry Pi 4 or 5.</p>
+    <p>Booty has not been tried on NAOMI 2, Triforce, Chihiro or Atomiswave hardware, or on a Raspberry Pi 4 or 5. Nobody has tried it on a real 1024 × 600 or 800 × 480 touchscreen yet.</p>
   </div>
   <div class="fact unmade">
-    <h3 class="lines"><span style="--w:4.122;--l:0.000">THE APP IS</span> <span style="--w:4.147;--l:0.031">IN TESTING</span></h3>
-    <p>The Booty app made its first real SD card on December 23, 2026, on Linux. It needs more testing on Mac and Windows before you can download it. Until then, the code is on GitHub.</p>
+    <h3 class="lines"><span style="--w:4.122;--l:0.000">THE APP IS</span> <span style="--w:4.467;--l:0.031">BRAND NEW</span></h3>
+    <p>The Booty app made its first real SD card on December 23, 2026, on Linux. Nobody has made one on a Mac or a Windows PC yet. If something goes wrong, <a href="https://github.com/crgklr/booty/issues">say so on GitHub</a>.</p>
   </div>
-  <!-- For the day there is a download: take away these arrows and set the address.
-  <a class="block get" href=""><span class="lines"><span style="--w:4.29;--l:0.03">DOWNLOAD</span></span><span class="more">For Mac, Windows and Linux</span></a> -->
 </section>
 
 <section class="source" aria-label="The code">
   <img class="arcade" src="img/arcade-1280.webp" srcset="img/arcade-800.webp 800w, img/arcade-1280.webp 1280w" sizes="(min-width: 900px) 70vw, 100vw" width="1280" height="800" loading="lazy" alt="Craig Keller’s picture of two rows of arcade cabinets in purple light.">
-  <p class="gratis lines"><span style="--w:1.795;--l:0.031">FREE</span> <span style="--w:2.768;--l:0.031">NO ADS</span></p>
-  <a class="block code" href="https://github.com/crgklr/booty"><span class="lines"><span style="--w:4.215;--l:0.016">GET BOOTY</span></span><span class="more">On GitHub, GPL-3.0</span></a>
+  <a class="block code" href="https://github.com/crgklr/booty"><span class="lines"><span style="--w:5.296;--l:0.016">SEE THE CODE</span></span><span class="more">On GitHub, GPL-3.0</span></a>
   <a class="block play" href="#play" data-tour><span class="lines wide"><span style="--w:3.356;--l:0.063">PLAY</span></span><span class="more">Watch the tour</span></a>
+</section>
+
+<section class="get" id="get" aria-labelledby="get-title">
+  <h2 class="lines" id="get-title"><span style="--w:4.215;--l:0.016">GET BOOTY</span></h2>
+  <div class="for mac">
+    <a class="block" href="https://github.com/crgklr/booty/releases/latest/download/Booty.dmg"><span class="lines same"><span style="--l:0.031">MAC</span></span><span class="more">Download for macOS 11 and newer</span></a>
+    <div class="how">
+      <h3>Or with Homebrew</h3>
+      <p class="line"><code>brew install <span>--cask</span> crgklr/booty/booty</code><button class="block" type="button" hidden>Copy</button></p>
+      <h3>The first time</h3>
+      <p>Your Mac says it can’t check Booty. Press Done. Then open System Settings, Privacy &amp; Security, and press Open Anyway.</p>
+    </div>
+  </div>
+  <div class="for windows">
+    <a class="block" href="https://github.com/crgklr/booty/releases/latest/download/Booty-Setup.exe"><span class="lines same"><span style="--l:0">WINDOWS</span></span><span class="more">Download for Windows 10 and 11</span></a>
+    <div class="how">
+      <!-- For the day Microsoft has taken Booty into winget: take away these arrows.
+      <h3>Or with winget</h3>
+      <p class="line"><code>winget install crgklr.Booty</code><button class="block" type="button" hidden>Copy</button></p> -->
+      <h3>The first time</h3>
+      <p>If Windows says it protected your PC, press More info, then Run anyway. When you make an SD card, it asks for permission once more.</p>
+      <p>Smart App Control, on some Windows 11 PCs, blocks Booty completely.</p>
+    </div>
+  </div>
+  <div class="for linux">
+    <a class="block" href="https://github.com/crgklr/booty/releases/latest/download/Booty-x86_64.AppImage"><span class="lines same"><span style="--l:0.031">LINUX</span></span><span class="more">Download for Ubuntu 22.04, Debian 12, Fedora 36 and newer</span></a>
+    <div class="how">
+      <h3>The first time</h3>
+      <p>Right-click the file, choose Properties, and allow it to run as a program. Then open it.</p>
+    </div>
+  </div>
 </section>
 </main>
 
