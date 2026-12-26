@@ -5,6 +5,7 @@ use crate::{
     keychain,
     release::Release,
     renew::Renew,
+    report,
 };
 use booty_cardmaker::{CardMaker, Download, Drive, Event, Job, Problem, Watch};
 use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site, Stopped};
@@ -62,10 +63,32 @@ fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// For the log: how each thing ended. Never who is signed in, and not each step of the way.
+fn note(news: &News) {
+    match news {
+        News::Newest(end) => log::info!("the newest: {end:?}"),
+        News::AppFetched(end) => log::info!("the new app: {end:?}"),
+        News::AppReplaced(end) => log::info!("the new app is in place: {end:?}"),
+        News::Reported(end) => log::info!("the report: {end:?}"),
+        News::Made(end) => log::info!("the SD card is made: {end:?}"),
+        News::Updated(end) => log::info!("the SD card is updated: {end:?}"),
+        News::Opened(end) => log::info!("the SD card is open: {end:?}"),
+        News::Scanned(Err(why)) => log::warn!("the SD card was not read: {why:?}"),
+        News::Added(report, ..) => log::info!("copied: {report:?}"),
+        News::ArtDone(report, ..) => log::info!("the art: {report:?}"),
+        News::SignedIn(end) => log::info!("signed in: {:?}", end.as_ref().map(|_| ())),
+        News::Ejected(end) => log::info!("ejected: {end:?}"),
+        _ => {}
+    }
+}
+
 impl Desk {
     /// `send` is called from many threads, with the round the news belongs to.
     pub fn new(world: World, send: impl Fn(u64, News) + Send + Sync + 'static) -> Self {
-        let send: Tell = Arc::new(send);
+        let send: Tell = Arc::new(move |round, news| {
+            note(&news);
+            send(round, news);
+        });
         let shared = Arc::new(Shared::default());
         let tell = send.clone();
         let watch = world.maker.watch(move |drives| {
@@ -108,6 +131,7 @@ impl Desk {
 
     /// Every order but `Quit`, which is the window's.
     pub fn take(&mut self, order: Order) {
+        log::info!("to do: {order:?}");
         match order {
             Order::Look => self.look(),
             Order::FetchApp(file) => self.fetch_app(file),
@@ -148,6 +172,19 @@ impl Desk {
                 if self.world.keychain {
                     thread::spawn(keychain::forget);
                 }
+            }
+            Order::Report(drive) => {
+                let open = held(&self.shared.card).as_ref().map(|(card, _)| card.games_drive().to_owned());
+                let tell = self.send.clone();
+                thread::spawn(move || {
+                    let end = report::save(open.or(drive).as_deref()).inspect(|file| {
+                        // It is there all the same, and the key says where.
+                        if let Err(why) = report::show(file) {
+                            log::warn!("cannot show the report: {why}");
+                        }
+                    });
+                    tell(ALWAYS, News::Reported(end.map(drop).map_err(|why| why.to_string())));
+                });
             }
             Order::Quit => {}
         }

@@ -3,7 +3,7 @@
 use crate::{
     clip::{Clip, Wanted},
     desk::{Desk, World},
-    flow::{Failure, Flow, News, Notice, Order, Over, Renewal, Scene, Work},
+    flow::{Failure, Flow, News, Notice, Order, Over, Renewal, Report, Scene, Work},
     opening,
     pace::minutes_and_seconds,
     places,
@@ -465,6 +465,12 @@ impl App {
                 view.set_signed_in(matches!(self.flow.login, Some(Some(_))));
                 view.set_has_card(self.flow.can_start_over());
                 view.set_sounds(self.sounds.on());
+                view.set_report(match self.flow.report {
+                    Report::Resting => ReportStage::Resting,
+                    Report::Saving => ReportStage::Saving,
+                    Report::Saved => ReportStage::Saved,
+                    Report::Failed => ReportStage::Failed,
+                });
                 self.show_updates(&view);
             }
             None => {}
@@ -894,6 +900,7 @@ fn connect(window: &Companion) {
     settings.on_close(|| tell(Flow::close_over));
     settings.on_sign_out(|| act(Flow::sign_out));
     settings.on_start_over(|| act(Flow::start_over));
+    settings.on_send_report(|| act(Flow::report));
     settings.on_update_app(|| act(Flow::update_app));
     settings.on_update_booty(|| act(Flow::update));
     settings.on_switch_sounds(|| {

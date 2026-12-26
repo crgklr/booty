@@ -1,10 +1,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 fn main() -> anyhow::Result<()> {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,winit=error,booty=info")).init();
+    booty_companion::start_log();
     #[cfg(windows)]
     allow_windows_own_drawing();
-    let done = booty_companion::run();
+    let done = booty_companion::run().inspect_err(|problem| log::error!("cannot start: {problem:#}"));
     // Started from a folder there is no terminal to read, and nothing at all would seem to happen.
     #[cfg(not(target_os = "linux"))]
     if let Err(problem) = &done {

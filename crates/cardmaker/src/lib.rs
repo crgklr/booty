@@ -57,7 +57,7 @@ mod write;
 #[doc(hidden)]
 pub use os::helper;
 
-pub use drive::{Card, Drive, DriveId, Volume};
+pub use drive::{Card, Drive, DriveId, GAMES_VOLUME, Volume};
 pub use job::{Download, Event, Job, Progress, Sha256, Source, Stage, Watch};
 pub use problem::{Problem, Refusal};
 

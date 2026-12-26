@@ -11,6 +11,8 @@ export global Room {
     in property <bool> news;
     // Where the newest app is.
     out property <string> site: "https://crgklr.github.io/booty/#get";
+    // Where to say that something went wrong.
+    out property <string> problems: "https://github.com/crgklr/booty/issues/new?template=problem.yml";
     pure public function band(height: length) -> length { round(clamp(height * 0.21, 120px, 210px) / 1px) * 1px }
     // The last column: the drop zone at its narrowest, and every key at the right. Its left edge is on a whole pixel.
     pure public function last(width: length) -> length { width - round((width - clamp(width * 0.18, 160px, 260px)) / 1px) * 1px }

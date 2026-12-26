@@ -68,11 +68,13 @@ Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, f
 
 ### If something goes wrong
 
-Booty keeps a log on its SD card. It says which Pi, NetDIMM and BIOS you have, whether the Pi gets enough power, and how each game loaded.
+1. If it happened on the cabinet, press **Shut down** in Booty's settings there, wait until it says you can unplug the Pi, and put the SD card in your computer.
+2. Open the Booty app, press the black bar with the logo at the left to open its settings, then press **Report a problem**.
+3. A folder opens with `Booty report.txt` in it, and so does a form in your browser. Say what you did and what you saw, and drag the file onto the form.
 
-1. In Booty's settings, press **Shut down**, and wait until it says you can unplug the Pi.
-2. Put the SD card in a computer and open the **BOOTY GAMES** drive.
-3. [Open an issue](https://github.com/crgklr/booty/issues/new/choose), say what you did and what you saw, and attach `Booty log.txt` from the **Logs** folder.
+You need a GitHub account to send the form. The report says which computer, Pi, NetDIMM and BIOS you have, whether the Pi gets enough power, and what Booty did. It leaves out your user name, your ScreenScraper login and serial numbers. Anyone can read what you post.
+
+No Booty app at hand? The Pi's part is `Booty log.txt`, in the **Logs** folder of the **BOOTY GAMES** drive.
 
 ### Touchscreens
 

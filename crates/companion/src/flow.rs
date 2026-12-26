@@ -4,7 +4,7 @@ use crate::{
     pace::Pace,
     release::{Release, newer},
 };
-use booty_cardmaker::{Download, Drive, DriveId, Problem, Progress, Stage};
+use booty_cardmaker::{Download, Drive, DriveId, GAMES_VOLUME, Problem, Progress, Stage};
 use booty_outfit::{
     AddReport, AddStep, ArtReport, ArtStep, CardProblem, Dropped, GameKey, LoginProblem, OpenProblem, Refused,
     ScanStep, Shelf, Space, Stopped,
@@ -23,6 +23,8 @@ pub enum News {
     FetchingApp(f32),
     AppFetched(Result<PathBuf, String>),
     AppReplaced(Result<(), String>),
+    /// What there is to send is in a file, and it is shown.
+    Reported(Result<(), String>),
     Making(Progress),
     /// The SD card is made, and this is what the computer calls it now.
     Made(Result<DriveId, Problem>),
@@ -73,6 +75,8 @@ pub enum Order {
     Stop,
     Eject(DriveId),
     SignOut,
+    /// Puts what there is to send in a file. With the drives that may have the Pi's log.
+    Report(Option<PathBuf>),
     /// Everything has ended, so the window can close.
     Quit,
 }
@@ -143,6 +147,16 @@ pub enum Renewal {
     Replacing,
     Replaced,
     Failed(String),
+}
+
+/// The file someone sends when something went wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Report {
+    #[default]
+    Resting,
+    Saving,
+    Saved,
+    Failed,
 }
 
 /// On top of the scene, which goes on underneath.
@@ -221,6 +235,7 @@ pub struct Flow {
     pub login: Option<Option<String>>,
     release: Release,
     pub renewal: Renewal,
+    pub report: Report,
     /// This app can ask what the newest Booty is.
     can_look: bool,
     /// An SD card is to be made as soon as that is known.
@@ -250,6 +265,7 @@ impl Flow {
             login: None,
             release: Release::default(),
             renewal: Renewal::Resting,
+            report: Report::Resting,
             can_look,
             awaited: false,
             can_download,
@@ -362,6 +378,7 @@ impl Flow {
             News::FetchingApp(share) => self.renewal = Renewal::Fetching(share),
             News::AppFetched(end) => self.renewal = end.map_or_else(Renewal::Failed, Renewal::Fetched),
             News::AppReplaced(end) => self.renewal = end.map_or_else(Renewal::Failed, |()| Renewal::Replaced),
+            News::Reported(end) => self.report = if end.is_ok() { Report::Saved } else { Report::Failed },
             News::Making(at) => {
                 let time = self.pace.left(now, at.done, at.total);
                 if let Scene::Making { progress, left, .. } = &mut self.scene {
@@ -1079,6 +1096,17 @@ impl Flow {
 
     pub fn settings(&mut self) {
         self.over = Some(Over::Settings);
+        self.report = Report::Resting;
+    }
+
+    /// Gathers what someone needs to help. The SD card may be one that did not open.
+    pub fn report(&mut self) -> Orders {
+        if self.report == Report::Saving {
+            return Vec::new();
+        }
+        self.report = Report::Saving;
+        let mut volumes = self.drives.iter().flat_map(|drive| &drive.volumes);
+        vec![Order::Report(volumes.find(|v| v.name == GAMES_VOLUME).and_then(|v| v.mounted.clone()))]
     }
 
     pub fn see_left_out(&mut self) {

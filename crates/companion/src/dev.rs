@@ -11,7 +11,7 @@
 //! | `pick N`, `go`, `keep`, `stop`, `eject`, `update`, `over`, `renew` | the keys on the screens |
 //! | `drop FILE FILE`, `hover N` | files let go over the window, or held there |
 //! | `known NAME` | a login that was kept from last time |
-//! | `login NAME`, `settings`, `left`, `notice`, `close` | ScreenScraper, Settings, the files left out, the yellow key, back |
+//! | `login NAME`, `settings`, `report`, `left`, `notice`, `close` | ScreenScraper, Settings, its report, the files left out, the yellow key, back |
 //! | `point X`, `step N`, `turn N` | the mouse, the arrows and the wheel on the shelf |
 //! | `wait MS`, `shot FILE`, `size W H`, `quit` | |
 //!
@@ -334,6 +334,7 @@ fn perform(step: &str) -> anyhow::Result<()> {
             f.settings();
             Vec::new()
         }),
+        "report" => flow(Flow::report),
         "left" => flow(|f| {
             f.see_left_out();
             Vec::new()

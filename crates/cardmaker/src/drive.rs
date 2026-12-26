@@ -39,7 +39,7 @@ pub struct Volume {
 }
 
 pub(crate) const START_VOLUME: &str = "PI-SYSTEM";
-pub(crate) const GAMES_VOLUME: &str = "BOOTY GAMES";
+pub const GAMES_VOLUME: &str = "BOOTY GAMES";
 /// On the games drive, hidden. The image is made with it.
 pub(crate) const VERSION_FILE: &str = ".booty-version";
 

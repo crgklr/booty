@@ -6,6 +6,9 @@ import { Lead, Room } from "../parts/lead.slint";
 // How far replacing this app with a newer one is. Waiting: it is here, and goes in as soon as nothing else is going on.
 export enum AppStage { resting, fetching, waiting, failed }
 
+// The file to send when something went wrong.
+export enum ReportStage { resting, saving, saved, failed }
+
 export global SettingsView {
     // Newer versions, or nothing: of this app, and of what is on the SD card that is in.
     in property <string> new-app;
@@ -26,6 +29,8 @@ export global SettingsView {
     // A Booty SD card is in, so it can be made again from nothing.
     in property <bool> has-card;
     in property <bool> sounds;
+    in property <ReportStage> report;
+    callback send-report;
     callback close;
     callback sign-out;
     callback start-over;
@@ -114,6 +119,21 @@ export component Settings inherits Rectangle {
         size: root.size;
         side: Side.right;
         color: n == 0 ? Theme.white : Theme.char(0.72);
+    }
+    // In the last column, on top of the keys. The folder with the file opens over the page it goes to.
+    report := Key {
+        x: root.width - self.width;
+        y: root.height - root.band - self.height;
+        width: Room.last(root.width);
+        height: 56px;
+        text: SettingsView.report == ReportStage.saved ? @tr("Saved in Downloads")
+            : SettingsView.report == ReportStage.failed ? @tr("Could not save it")
+            : @tr("Report a problem");
+        size: min(22px, (self.width - 2 * Theme.margin) / max(0.1, Ink.width(@tr("Saved in Downloads"), Face.label)));
+        cue: Cue.set;
+        fill: Theme.char(0.18);
+        enabled: SettingsView.report != ReportStage.saving;
+        go => { Platform.open-url(Room.problems); SettingsView.send-report(); }
     }
     Key {
         x: Room.lead;

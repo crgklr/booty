@@ -14,7 +14,7 @@ body:
       placeholder: NAOMI, Raspberry Pi 3B, Waveshare 10.1DP-CAPLCD
   - type: textarea
     attributes:
-      label: Booty's log
+      label: Booty's report
       description: |
-        Press Shut down in Booty's settings, then put the SD card in a computer. On the BOOTY GAMES drive, open the Logs folder and drag "Booty log.txt" here.
-        If the trouble is with the Booty app, say whether you use Mac, Windows or Linux instead.
+        Drag "Booty report.txt" here. The Booty app makes it: press the black bar at the left, then Report a problem, and it is in your Downloads folder.
+        If the trouble is on the cabinet, put its SD card in the computer first.

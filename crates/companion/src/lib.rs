@@ -12,6 +12,7 @@ mod pace;
 mod places;
 mod release;
 mod renew;
+mod report;
 mod row;
 mod sound;
 mod window;
@@ -23,6 +24,8 @@ mod screens {
 }
 pub(crate) use screens::*;
 booty_ui::connect_lettering!(Ink<'_>, Face, Fit);
+
+pub use report::start_log;
 
 use booty_cardmaker::CardMaker;
 use booty_outfit::{Card, OpenProblem, Outfit, ScreenScraper, Setup};

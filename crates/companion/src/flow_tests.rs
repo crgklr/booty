@@ -524,6 +524,21 @@ fn closing_waits_for_the_work_to_end() {
 }
 
 #[test]
+fn a_report_finds_the_sd_card_that_is_in() {
+    let mut flow = on_the_shelf(2);
+    flow.settings();
+    let there = PathBuf::from("/run/media/pat/BOOTY GAMES");
+    flow.drives[0].volumes.iter_mut().for_each(|v| v.mounted = (v.name == GAMES_VOLUME).then(|| there.clone()));
+    assert_eq!(flow.report(), [Order::Report(Some(there))]);
+    assert!(flow.report().is_empty(), "one at a time");
+    news(&mut flow, News::Reported(Err("full".into())));
+    assert_eq!(flow.report, Report::Failed);
+    assert_eq!(flow.report().len(), 1, "it can be tried again");
+    news(&mut flow, News::Reported(Ok(())));
+    assert_eq!(flow.report, Report::Saved);
+}
+
+#[test]
 fn starting_over_asks_and_can_be_taken_back() {
     let mut flow = on_the_shelf(2);
     flow.settings();

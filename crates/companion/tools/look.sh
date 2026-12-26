@@ -75,6 +75,7 @@ look 8-updating BOOTY_DEV_STAGE=3000 "booty 64 5 $card; version 0.1.0; known me;
 look 9-hold-on BOOTY_DEV_PACE=3000 "booty 64 2 $card; known me; wait 8000; eject; wait 700"
 look 9-in-the-pi "booty 64 5 $card; known me; wait 5000; eject; wait 1500"
 look 10-settings "booty 64 5 $card; known me; wait 5000; settings; wait 1200"
+look 10-report HOME=/tmp/booty-report-home "booty 64 5 $card; known me; wait 5000; settings; wait 900; report; wait 1500"
 look 10-no-card "wait 900; settings; wait 1200"
 look 10-new-app BOOTY_DEV_NEW_APP=0.4.0 "booty 64 5 $card; version 0.2.0; known me; wait 5000; settings; wait 1200"
 look 10-new-booty "booty 64 5 $card; version 0.1.0; known me; wait 5000; settings; wait 1200"
