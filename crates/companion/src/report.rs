@@ -82,8 +82,8 @@ fn system() -> String {
 /// Puts the report in the Downloads folder. `games_drive` is the SD card's, if one is in.
 pub fn save(games_drive: Option<&Path>) -> io::Result<PathBuf> {
     let home = env::home_dir().ok_or_else(|| io::Error::other("this computer has no home folder"))?;
-    let downloads = home.join("Downloads");
-    let file = if downloads.is_dir() { downloads } else { home.clone() }.join(NAME);
+    let downloads = dirs::download_dir().filter(|folder| folder.is_dir());
+    let file = downloads.unwrap_or_else(|| home.clone()).join(NAME);
     fs::write(&file, write(&places::kept(), games_drive, &home))?;
     Ok(file)
 }

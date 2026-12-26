@@ -24,6 +24,8 @@ thiserror.workspace = true
 log.workspace = true
 env_logger.workspace = true
 keyring = "4"
+# Where Downloads is: people move it, and Linux has it in their own language.
+dirs = "6"
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 cpal = "0.18.2"
 minisign-verify = "0.2"
