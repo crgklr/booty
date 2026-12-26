@@ -28,4 +28,6 @@ cp crates/ui/assets/fonts/OFL.txt "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose "$app"
 ln -s /Applications "$work/disk/Applications"
-hdiutil create -volname Booty -srcfolder "$work/disk" -format UDZO -ov "$out/Booty.dmg"
+# Its own guess at the size can be too small. What stays empty is packed to nothing.
+size=$(($(du -sm "$work/disk" | cut -f1) + 64))
+hdiutil create -volname Booty -srcfolder "$work/disk" -size "${size}m" -format UDZO -ov "$out/Booty.dmg"
