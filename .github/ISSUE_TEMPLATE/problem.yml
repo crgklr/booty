@@ -1,0 +1,20 @@
+name: Something went wrong
+description: Booty on the Pi, or the Booty app, did not do what it should
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw. Name the game, if it was one.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Your hardware
+      description: Arcade board, Raspberry Pi and touchscreen
+      placeholder: NAOMI, Raspberry Pi 3B, Waveshare 10.1DP-CAPLCD
+  - type: textarea
+    attributes:
+      label: Booty's log
+      description: |
+        Press Shut down in Booty's settings, then put the SD card in a computer. On the BOOTY GAMES drive, open the Logs folder and drag "Booty log.txt" here.
+        If the trouble is with the Booty app, say whether you use Mac, Windows or Linux instead.

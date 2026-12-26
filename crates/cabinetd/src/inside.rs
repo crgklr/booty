@@ -1,5 +1,5 @@
-//! What a running game itself says, for the log: which region it runs in and who can be picked. Only in a test start,
-//! because a game has to answer the NetDIMM for this, and what each of them does with the question is not known yet.
+//! What a running game itself says, for the log: which region it runs in and who can be picked. A game has to answer
+//! the NetDIMM for this, and not every one may.
 
 use booty_netdimm::PeekPoke::{self, Byte, Long, Short};
 

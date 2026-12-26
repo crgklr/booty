@@ -148,54 +148,47 @@ impl Job {
         let is_loaded = matches!(outcome, Outcome::Loaded { .. });
         report(JobEvent::Finished(outcome));
         if is_loaded {
-            self.look_at_bios();
-            if self.config.look_inside {
-                self.look_inside();
-            }
+            self.look_inside();
         }
     }
 
-    /// Asks the running game what it made of its options, until another game is loaded. For the log only.
+    /// Asks the running game about the board and its options. For the log only, so that someone else can tell from it
+    /// what went wrong.
     fn look_inside(&self) {
-        let title = &self.game.title;
-        for wait in &self.config.timing.look_inside_after {
-            if self.wait(*wait).is_err() {
-                return;
-            }
-            match self.question().info() {
-                Ok(info) => log::info!("{title:?}: running, the NetDIMM says {info:X?}"),
-                Err(error) => log::info!("{title:?}: running, no answer from the NetDIMM: {}", with_cause(&error)),
-            }
-            for value in inside::values(self.game.id) {
-                if self.is_canceled() {
-                    return;
-                }
-                match self.question().peek_answer(value.at, value.size) {
-                    Ok((status, is)) => log::info!(
-                        "{title:?}: in the game, {} is {is:X}, usually {:X} (status {status})",
-                        value.name,
-                        value.usual
-                    ),
-                    Err(error) => {
-                        // A game that does not answer one question will not answer the next.
-                        log::info!("{title:?}: the game does not say {}: {}", value.name, with_cause(&error));
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    /// Which BIOS the board has, read through the running game. For the log only.
-    fn look_at_bios(&self) {
-        let title = &self.game.title;
-        if self.wait(self.config.timing.look_at_bios_after).is_err() {
+        if self.wait(self.config.timing.look_inside_after).is_err() {
             return;
         }
+        // A game that does not answer one question will not answer the next.
+        if !self.look_at_bios() {
+            return;
+        }
+        let title = &self.game.title;
+        for value in inside::values(self.game.id) {
+            if self.is_canceled() {
+                return;
+            }
+            match self.question().peek_answer(value.at, value.size) {
+                Ok((status, is)) => log::info!(
+                    "{title:?}: in the game, {} is {is:X}, usually {:X} (status {status})",
+                    value.name,
+                    value.usual
+                ),
+                Err(error) => {
+                    log::info!("{title:?}: the game does not say {}: {}", value.name, with_cause(&error));
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Which BIOS the board has, read through the running game. Returns whether the game answered.
+    fn look_at_bios(&self) -> bool {
+        let title = &self.game.title;
         let read = self.question().connection(|dimm| {
             let words = bios::VERSION.chain(bios::ENDING).step_by(4).map(|at| dimm.peek_answer(at, PeekPoke::Long));
             words.collect::<Result<Vec<_>, _>>()
         });
+        let answered = read.is_ok();
         match read {
             Ok(words) if words.iter().any(|(status, _)| *status == 0) => {
                 log::info!("{title:?}: BIOS unknown, the game reads nothing");
@@ -209,6 +202,7 @@ impl Job {
             Err(_) if self.is_canceled() => {}
             Err(error) => log::info!("{title:?}: BIOS unknown, the game does not answer: {}", with_cause(&error)),
         }
+        answered
     }
 
     fn is_canceled(&self) -> bool {

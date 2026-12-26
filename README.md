@@ -55,7 +55,7 @@ Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, f
 
 - **Tested on real hardware:** one NAOMI, one Raspberry Pi 3 and one 10-inch 1280x800 touchscreen, with version 0.3.5. Booty also draws for 1024x600 and 800x480 touchscreens, which nobody has tried on real ones yet.
 - **Not tested yet:** NAOMI 2, Atomiswave, Triforce and Chihiro hardware, the Raspberry Pi 4 and 5, and real 1024x600 and 800x480 touchscreens.
-- **The Booty app is new.** It has made real SD cards on Linux. Nobody has made one on a Mac or a Windows PC yet. If something goes wrong, [open an issue](https://github.com/crgklr/booty/issues).
+- **The Booty app is new.** It has made real SD cards on Linux. Nobody has made one on a Mac or a Windows PC yet. If something goes wrong, [open an issue](https://github.com/crgklr/booty/issues/new/choose).
 
 ## What you need
 
@@ -65,6 +65,14 @@ Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, f
 - An SD card of 16 GB or more
 - Your own game files
 - A free ScreenScraper account, for the art and video
+
+### If something goes wrong
+
+Booty keeps a log on its SD card. It says which Pi, NetDIMM and BIOS you have, whether the Pi gets enough power, and how each game loaded.
+
+1. In Booty's settings, press **Shut down**, and wait until it says you can unplug the Pi.
+2. Put the SD card in a computer and open the **BOOTY GAMES** drive.
+3. [Open an issue](https://github.com/crgklr/booty/issues/new/choose), say what you did and what you saw, and attach `Booty log.txt` from the **Logs** folder.
 
 ### Touchscreens
 

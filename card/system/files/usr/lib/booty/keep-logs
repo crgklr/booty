@@ -5,8 +5,24 @@ most=262144
 [ ! -e /run/booty-test.env ] || most=4194304
 logs=/data/system/logs
 mkdir -p "$logs"
+
+# Weak power is the usual trouble with a Pi, and the log would not say so. Only what changed, or every look would be a write.
+power=$(vcgencmd get_throttled 2>&1)
+if [ "$power" != "$(cat /run/booty-power 2>/dev/null)" ]; then
+  echo "$power" >/run/booty-power
+  bits=$(printf '%d' "${power#throttled=}" 2>/dev/null) || bits=
+  said="unknown"
+  if [ -n "$bits" ]; then
+    said="good"
+    [ $((bits & 0x10000)) = 0 ] || said="was too low since the start"
+    [ $((bits & 0x1)) = 0 ] || said="TOO LOW NOW: the Pi needs a better power supply or cable"
+  fi
+  echo "power: $said ($power, $(vcgencmd measure_temp 2>&1))"
+fi
+
 file=$logs/$(printf 'start-%06d.txt' "$(cat /run/booty-start)")
-journalctl -b -q --no-pager -o short-monotonic | tail -c $most >"$logs/new.tmp"
+# People post these, so half of each network address is left out.
+journalctl -b -q --no-pager -o short-monotonic | sed -E "s/(([0-9a-f]{2}:){3})([0-9a-f]{2}:){2}[0-9a-f]{2}/\\1xx:xx:xx/gI" | tail -c $most >"$logs/new.tmp"
 if cmp -s "$logs/new.tmp" "$file"; then
   rm "$logs/new.tmp"
 else
