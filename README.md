@@ -68,17 +68,41 @@ Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, f
 
 ### Touchscreens
 
-Works with Waveshare HDMI touchscreens that are **capacitive** and connect by USB or USB-C.
+Works with Waveshare HDMI touchscreens that are **capacitive** and connect by USB or USB-C. Booty picks the right resolution by itself.
 
-Supported resolutions:
+Only the 10.1DP-CAPLCD has been tested. The others should work, because they connect the same way and have a resolution Booty supports, but nobody has tried them yet. If you do, [say how it went](https://github.com/crgklr/booty/issues).
 
-- 1280 × 800
-- 1024 × 600
-- 800 × 480
+**1280 × 800**
 
-Give the touchscreen its own power if you can. Running it from the Pi's USB port can make it go black.
+| Screen | Size | Price (2026) | Notes |
+|---|---|---|---|
+| [10.1DP-CAPLCD](https://www.waveshare.com/10.1dp-caplcd.htm) | 10.1" | $78.99 | **Tested** |
+| [10.1HP-CAPLCD Monitor](https://www.waveshare.com/10.1hp-caplcd-monitor.htm) | 10.1" | $96.99 | Metal case |
+| [10.1inch HDMI LCD (B)](https://www.waveshare.com/10.1inch-hdmi-lcd-b-with-case.htm) | 10.1" | $110.99 | Case and stand |
+| [8DP-CAPLCD](https://www.waveshare.com/8dp-caplcd.htm) | 8" | $73.99 |  |
+| [8HP-CAPLCD Monitor](https://www.waveshare.com/8hp-caplcd-monitor.htm) | 8" | $93.99 | Metal case |
+| [7EP-CAPLCD](https://www.waveshare.com/7ep-caplcd.htm) | 7" | $78.99 |  |
+| [7EP-CAPLCD Monitor](https://www.waveshare.com/7ep-caplcd-monitor.htm) | 7" | $88.99 | Metal case |
 
-Booty picks the right resolution by itself. Check the name before you buy: Waveshare's resistive screens are called nearly the same, and touch does not work on them.
+**1024 × 600**
+
+| Screen | Size | Price (2026) | Notes |
+|---|---|---|---|
+| [10.1inch HDMI LCD (E)](https://www.waveshare.com/10.1inch-hdmi-lcd-e.htm) | 10.1" | $92.99 |  |
+| [7HP-CAPQLED](https://www.waveshare.com/7hp-capqled.htm) | 7" | $62.99 |  |
+| [7inch HDMI LCD (H)](https://www.waveshare.com/7inch-hdmi-lcd-h.htm) | 7" | $47.99 |  |
+| [7inch HDMI LCD (H) with case](https://www.waveshare.com/7inch-hdmi-lcd-h-with-case.htm) | 7" | $53.99 | Case |
+| [5DP-CAPLCD-H or 5DP-CAPLCD-B](https://www.waveshare.com/5dp-caplcd.htm) | 5" | $46.99 to $54.99 | Not the G on the same page; that one is resistive |
+
+**800 × 480**
+
+| Screen | Size | Price (2026) | Notes |
+|---|---|---|---|
+| [5inch HDMI LCD (H)](https://www.waveshare.com/5inch-hdmi-lcd-h.htm) | 5" | $52.99 | Not the slimmed-down V4 |
+
+Give the touchscreen its own 5V power. Running it from the Pi's USB port can make it go black.
+
+Check the name before you buy: Waveshare's resistive screens are called nearly the same, and touch does not work on them.
 
 **No games, game art or gameplay video are included, and Booty does not download games.**
 
