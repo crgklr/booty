@@ -72,7 +72,7 @@ Booty is early. On December 22, 2026, it sent its first games to a real NAOMI, f
 2. Open the Booty app, press the black bar with the logo at the left to open its settings, then press **Report a problem**.
 3. A folder opens with `Booty report.txt` in it, and so does a form in your browser. Say what you did and what you saw, and drag the file onto the form.
 
-You need a GitHub account to send the form. The report says which computer, Pi, NetDIMM and BIOS you have, whether the Pi gets enough power, and what Booty did. It leaves out your user name, your ScreenScraper login and serial numbers. Anyone can read what you post.
+You need a GitHub account to send the form. The report says which computer, Pi and NetDIMM you have, and what Booty did. It leaves out your user name, your ScreenScraper login and serial numbers. Anyone can read what you post.
 
 No Booty app at hand? The Pi's part is `Booty log.txt`, in the **Logs** folder of the **BOOTY GAMES** drive.
 
