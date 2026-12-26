@@ -674,13 +674,14 @@ dependencies = [
 
 [[package]]
 name = "booty-cabinetd"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "anyhow",
  "booty-library",
  "booty-netdimm",
  "booty-proto",
  "booty-rom",
+ "crc32fast",
  "env_logger",
  "log",
  "serde",
@@ -697,7 +698,7 @@ version = "0.1.0"
 
 [[package]]
 name = "booty-cardmaker"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "booty-card",
  "fatfs",
@@ -744,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "booty-door"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "anyhow",
  "booty-library",
@@ -766,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "booty-library"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "booty-proto",
  "booty-rom",
@@ -781,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "booty-netdimm"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "des",
  "flate2",
@@ -793,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "booty-outfit"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "booty-library",
  "booty-proto",
@@ -813,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "booty-proto"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -821,7 +822,7 @@ dependencies = [
 
 [[package]]
 name = "booty-rom"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "crc32fast",
  "serde_json",
@@ -831,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "booty-ui"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "anyhow",
  "booty-library",

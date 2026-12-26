@@ -1,14 +1,14 @@
 //! One send from start to finish, on its own thread: prepare, send, restart, check. Knows nothing of requests or
 //! screens; it only reports what happens.
 
-use crate::{Config, inside, link::Patient, prepare::Image};
-use booty_netdimm::{CrcStatus, Error, Info, NetDimm, SendOptions, Settings, Target};
+use crate::{Config, bios, inside, link::Patient, prepare::Image};
+use booty_netdimm::{CrcStatus, Error, Info, NetDimm, PeekPoke, SendOptions, Settings, Target};
 use booty_proto::{Cabinet, Game, Problem, System};
 use std::{
     collections::VecDeque,
     error::Error as _,
     io,
-    ops::ControlFlow,
+    ops::{ControlFlow, Range},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -181,6 +181,57 @@ impl Job {
                 }
             }
         }
+        self.look_at_bios();
+    }
+
+    /// Reads the board's BIOS chip through the running game: first what tells the most, then all of it.
+    fn look_at_bios(&self) {
+        let title = &self.game.title;
+        for (name, place) in bios::TELLING {
+            let Some(data) = self.read_bios(place) else { return };
+            log::info!("{title:?}: BIOS {name}: {:?} {data:02X?}", bios::readable(&data));
+            if name == "copyright line" {
+                log::info!("{title:?}: BIOS is region free: {}", bios::is_region_free(&data));
+            }
+        }
+        let start = Instant::now();
+        let Some(chip) = self.read_bios(0..self.config.timing.bios_bytes) else { return };
+        log::info!("{title:?}: BIOS read in {:.0} s: {}", start.elapsed().as_secs_f64(), bios::describe(&chip));
+        for text in bios::texts(&chip) {
+            log::info!("{title:?}: BIOS says {text:?}");
+        }
+    }
+
+    /// `None` when another game is sent, or this one does not answer.
+    fn read_bios(&self, place: Range<u32>) -> Option<Vec<u8>> {
+        let title = &self.game.title;
+        let mut data = Vec::with_capacity(place.len());
+        for from in place.clone().step_by(bios::PIECE as usize) {
+            let piece = from..place.end.min(from + bios::PIECE);
+            let read = self.question().connection(|dimm| {
+                piece
+                    .step_by(4)
+                    .map(|at| dimm.peek_answer(bios::START + at, PeekPoke::Long))
+                    .collect::<Result<Vec<_>, _>>()
+            });
+            match read {
+                Ok(_) if self.is_canceled() => return None,
+                Ok(words) if words.iter().all(|(status, _)| *status != 0) => {
+                    data.extend(words.iter().flat_map(|(_, word)| word.to_le_bytes()));
+                }
+                Ok(_) => {
+                    log::info!("{title:?}: BIOS cannot be read at {from:X}: the game says it read nothing");
+                    return None;
+                }
+                Err(error) => {
+                    if !self.is_canceled() {
+                        log::info!("{title:?}: BIOS cannot be read at {from:X}: {}", with_cause(&error));
+                    }
+                    return None;
+                }
+            }
+        }
+        Some(data)
     }
 
     fn is_canceled(&self) -> bool {

@@ -98,6 +98,7 @@ impl Setup {
             check_silence: Duration::from_secs(3),
             restart_limit: Duration::from_secs(3),
             look_inside_after: vec![ms(20), ms(20)],
+            bios_bytes: 4096,
             ..Timing::default()
         };
         let cabinet = Arc::new(Cabinet::start("127.0.0.1:0", behavior).unwrap());
@@ -443,8 +444,8 @@ fn a_running_game_is_asked_only_in_a_test() {
         let game = Game { id: Some(146), ..setup.game("a", 5000) };
         door.send(&game);
         door.until(|now| matches!(now, Now::Loaded { .. }));
-        // Two looks at four values, or none.
-        let expected = if look_inside { 8 } else { 0 };
+        // Two looks at four values, then the BIOS: 160 bytes that tell the most, and here 4096 for the whole.
+        let expected = if look_inside { 8 + (160 + 4096) / 4 } else { 0 };
         let start = std::time::Instant::now();
         while count(&setup, PEEK) < expected && start.elapsed() < LONG {
             std::thread::sleep(ms(10));
