@@ -1,11 +1,11 @@
 untrusted comment: signature from minisign secret key
-RURf4+E0lkJawQja3bFiDBouYzuwl/9MRYtP6pgFHQlxlWPzL4xtX4eecsVEK5dcdQSR47lrQuMFW8xBpthX4Qr/w+0Q8weCvgA=
+RURf4+E0lkJawcd7MS/n9H6k4wp9NjeIH28x/16u/D+inHGUIaygfkdArE4BViql3zQcDuf1tu/32ZHpTqx45URsqg8Enx7m7A8=
 trusted comment: newest
-ehv/ogS7RKLurXI0iYw/MHOVBmce3No2XtQJIViv6ulkDnOV2A3bfPDxktudVbY61EtLvom8Bjzv3eU/jaz8AA==
-booty 0.3.5
+jr5nFGejJoXNXttpB431Gl1IjMOKLoPOW8h/63GMlgV1gcya3UJcmYyEHCvacs3dkzggCvYhEr2UWLSeBJbEAQ==
+booty 0.3.7
 app 0.3.0
-image 676d4e105c4fc659ebe4615d9b99e2c3e3df3a36e74d0ba87df9008acd7adcd2 https://github.com/crgklr/booty/releases/download/sd-0.3.5/booty-0.3.5.img.xz
-update 428766dc4347c7b10cccfce87abf2480dadbe8f7da5cd583136ab075712ad6e2 https://github.com/crgklr/booty/releases/download/sd-0.3.5/Booty-0.3.5.booty
+image c124d05bf17863ec7c6df62e92a68b05adfb7eac32da1f6dc0be1211ac20cf68 https://github.com/crgklr/booty/releases/download/sd-0.3.7/booty-0.3.7.img.xz
+update f5c966a7d8724c342f1016e4c062ca88a4ed0c42744e363554c7722d973afebd https://github.com/crgklr/booty/releases/download/sd-0.3.7/Booty-0.3.7.booty
 newest-app 0.3.1
 linux 9f5a3cc29417148656d379fc032e179d91a3e56151f91c39fcc7ea82323c45ce https://github.com/crgklr/booty/releases/download/v0.3.1/Booty-x86_64.AppImage
 mac e8194ec830d55145129e3882906d10f624a08ef057ec150f35fb1678991e2cff https://github.com/crgklr/booty/releases/download/v0.3.1/Booty.dmg
