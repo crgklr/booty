@@ -68,8 +68,8 @@ pub struct Timing {
     pub restart_limit: Duration,
     /// When to look inside a running game: this long after it was loaded, and then this long after the look before.
     pub look_inside_after: Vec<Duration>,
-    /// How much of the BIOS chip to read after that. The whole of it is 2 MB and takes about 20 minutes.
-    pub bios_bytes: u32,
+    /// When to look which BIOS the board has: this long after a game was loaded, so that it has started.
+    pub look_at_bios_after: Duration,
 }
 
 impl Default for Timing {
@@ -89,7 +89,7 @@ impl Default for Timing {
             check_limit: Duration::from_secs(5 * 60),
             restart_limit: Duration::from_secs(15),
             look_inside_after: vec![Duration::from_secs(45), Duration::from_secs(120)],
-            bios_bytes: 0x20_0000,
+            look_at_bios_after: Duration::from_secs(30),
         }
     }
 }

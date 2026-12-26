@@ -681,7 +681,6 @@ dependencies = [
  "booty-netdimm",
  "booty-proto",
  "booty-rom",
- "crc32fast",
  "env_logger",
  "log",
  "serde",

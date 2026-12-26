@@ -8,7 +8,7 @@ use std::{
     collections::VecDeque,
     error::Error as _,
     io,
-    ops::{ControlFlow, Range},
+    ops::ControlFlow,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -147,8 +147,11 @@ impl Job {
         log::info!("{title:?}: {outcome:X?} after {:.1} s", start.elapsed().as_secs_f64());
         let is_loaded = matches!(outcome, Outcome::Loaded { .. });
         report(JobEvent::Finished(outcome));
-        if is_loaded && self.config.look_inside {
-            self.look_inside();
+        if is_loaded {
+            self.look_at_bios();
+            if self.config.look_inside {
+                self.look_inside();
+            }
         }
     }
 
@@ -181,57 +184,31 @@ impl Job {
                 }
             }
         }
-        self.look_at_bios();
     }
 
-    /// Reads the board's BIOS chip through the running game: first what tells the most, then all of it.
+    /// Which BIOS the board has, read through the running game. For the log only.
     fn look_at_bios(&self) {
         let title = &self.game.title;
-        for (name, place) in bios::TELLING {
-            let Some(data) = self.read_bios(place) else { return };
-            log::info!("{title:?}: BIOS {name}: {:?} {data:02X?}", bios::readable(&data));
-            if name == "copyright line" {
-                log::info!("{title:?}: BIOS is region free: {}", bios::is_region_free(&data));
+        if self.wait(self.config.timing.look_at_bios_after).is_err() {
+            return;
+        }
+        let read = self.question().connection(|dimm| {
+            let words = bios::VERSION.chain(bios::ENDING).step_by(4).map(|at| dimm.peek_answer(at, PeekPoke::Long));
+            words.collect::<Result<Vec<_>, _>>()
+        });
+        match read {
+            Ok(words) if words.iter().any(|(status, _)| *status == 0) => {
+                log::info!("{title:?}: BIOS unknown, the game reads nothing");
             }
-        }
-        let start = Instant::now();
-        let Some(chip) = self.read_bios(0..self.config.timing.bios_bytes) else { return };
-        log::info!("{title:?}: BIOS read in {:.0} s: {}", start.elapsed().as_secs_f64(), bios::describe(&chip));
-        for text in bios::texts(&chip) {
-            log::info!("{title:?}: BIOS says {text:?}");
-        }
-    }
-
-    /// `None` when another game is sent, or this one does not answer.
-    fn read_bios(&self, place: Range<u32>) -> Option<Vec<u8>> {
-        let title = &self.game.title;
-        let mut data = Vec::with_capacity(place.len());
-        for from in place.clone().step_by(bios::PIECE as usize) {
-            let piece = from..place.end.min(from + bios::PIECE);
-            let read = self.question().connection(|dimm| {
-                piece
-                    .step_by(4)
-                    .map(|at| dimm.peek_answer(bios::START + at, PeekPoke::Long))
-                    .collect::<Result<Vec<_>, _>>()
-            });
-            match read {
-                Ok(_) if self.is_canceled() => return None,
-                Ok(words) if words.iter().all(|(status, _)| *status != 0) => {
-                    data.extend(words.iter().flat_map(|(_, word)| word.to_le_bytes()));
-                }
-                Ok(_) => {
-                    log::info!("{title:?}: BIOS cannot be read at {from:X}: the game says it read nothing");
-                    return None;
-                }
-                Err(error) => {
-                    if !self.is_canceled() {
-                        log::info!("{title:?}: BIOS cannot be read at {from:X}: {}", with_cause(&error));
-                    }
-                    return None;
-                }
+            Ok(words) => {
+                let read: Vec<u8> = words.iter().flat_map(|(_, word)| word.to_le_bytes()).collect();
+                let (version, ending) = read.split_at(bios::VERSION.len());
+                let is_naomi_2 = self.cabinet.system == System::Naomi2;
+                log::info!("{title:?}: BIOS {}", bios::describe(version, ending, is_naomi_2));
             }
+            Err(_) if self.is_canceled() => {}
+            Err(error) => log::info!("{title:?}: BIOS unknown, the game does not answer: {}", with_cause(&error)),
         }
-        Some(data)
     }
 
     fn is_canceled(&self) -> bool {

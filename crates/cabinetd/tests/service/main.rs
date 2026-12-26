@@ -98,7 +98,8 @@ impl Setup {
             check_silence: Duration::from_secs(3),
             restart_limit: Duration::from_secs(3),
             look_inside_after: vec![ms(20), ms(20)],
-            bios_bytes: 4096,
+            // Only the test about it waits for that.
+            look_at_bios_after: Duration::from_secs(600),
             ..Timing::default()
         };
         let cabinet = Arc::new(Cabinet::start("127.0.0.1:0", behavior).unwrap());
@@ -275,7 +276,7 @@ fn from_nothing_to_a_loaded_game() {
     let held = setup.cabinet.game().unwrap();
     assert!(held.running && held.size == 12_000_000);
 
-    // While it runs: pings, and nothing else.
+    // While it runs: pings, and nothing else until the look at the BIOS.
     let before = setup.cabinet.seen().len();
     thread::sleep(ms(200));
     assert_eq!(setup.cabinet.seen().len(), before);
@@ -435,17 +436,18 @@ fn power_on_loading_and_the_state_survive_power_cuts() {
 const PEEK: u8 = 0x10;
 
 #[test]
-fn a_running_game_is_asked_only_in_a_test() {
+fn a_running_game_is_asked_for_the_bios_and_in_a_test_for_more() {
     for look_inside in [false, true] {
         let mut setup = Setup::new(Behavior::default());
         setup.look_inside = look_inside;
+        setup.timing.look_at_bios_after = ms(20);
         setup.start();
         let mut door = setup.door();
         let game = Game { id: Some(146), ..setup.game("a", 5000) };
         door.send(&game);
         door.until(|now| matches!(now, Now::Loaded { .. }));
-        // Two looks at four values, then the BIOS: 160 bytes that tell the most, and here 4096 for the whole.
-        let expected = if look_inside { 8 + (160 + 4096) / 4 } else { 0 };
+        // The BIOS's version and ending for everyone, and in a test two looks at four values.
+        let expected = 14 + if look_inside { 8 } else { 0 };
         let start = std::time::Instant::now();
         while count(&setup, PEEK) < expected && start.elapsed() < LONG {
             std::thread::sleep(ms(10));

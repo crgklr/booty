@@ -1,128 +1,86 @@
-//! Which BIOS chip the board has, for the log. A running game reads it for the NetDIMM, four bytes at a time.
+//! Which BIOS the board has, for the log. A running game reads it for the NetDIMM, four bytes at a time.
+//!
+//! Where the version is comes from the notes in MAME's src/mame/sega/naomi.cpp, and was checked in the two region free
+//! ones below.
 
 use std::ops::Range;
 
 /// Where the board sees its BIOS chip, past the cache.
-pub(crate) const START: u32 = 0xA000_0000;
-/// Read in one connection. The timer for cabinets without a key chip needs its turn in between.
-pub(crate) const PIECE: u32 = 512;
-const SIZE: u32 = 0x20_0000;
+const START: u32 = 0xA000_0000;
+/// "NAOMI BOOT ROM", "2002 07/08" and "1.8-", each with zeros after it.
+pub(crate) const VERSION: Range<u32> = START + 0x1F_FD60..START + 0x1F_FD90;
+/// The last bytes of the chip, most of them a checksum of the rest.
+pub(crate) const ENDING: Range<u32> = START + 0x1F_FFF8..START + 0x20_0000;
 
-/// The places that tell the most, read first: the start, the line a region free BIOS has changed, and the checksum
-/// Sega keeps at the end.
-pub(crate) const TELLING: [(&str, Range<u32>); 3] =
-    [("start", 0..0x40), ("copyright line", 0x1F_FD00..0x1F_FD40), ("end", SIZE - 0x20..SIZE)];
-
-/// Checksums of whole chips, from MAME's list (src/mame/sega/naomi.cpp).
-const KNOWN: &[(u32, &str)] = &[
-    (0xD489_5685, "NAOMI epr-21576h (Japan)"),
-    (0xD2A1_C6BF, "NAOMI epr-21576g (Japan)"),
-    (0x08C0_ADD7, "NAOMI epr-21576e (Japan)"),
-    (0x3B2A_FA7B, "NAOMI epr-21576d (Japan)"),
-    (0x755A_6E07, "NAOMI epr-21576b (Japan)"),
-    (0xCEDF_E439, "NAOMI epr-21576a (Japan)"),
-    (0x9DAD_3495, "NAOMI epr-21576 (Japan)"),
-    (0x7B45_2946, "NAOMI epr-21578h (Export)"),
-    (0x5541_3214, "NAOMI epr-21578g (Export)"),
-    (0x628A_27FD, "NAOMI epr-21578f (Export)"),
-    (0x087F_09A3, "NAOMI epr-21578e (Export)"),
-    (0xDFD5_F42A, "NAOMI epr-21578d (Export)"),
-    (0x6C9A_AD83, "NAOMI epr-21578a (Export)"),
-    (0xFDF1_7452, "NAOMI epr-21577h (USA)"),
-    (0x25F6_4AF7, "NAOMI epr-21577g (USA)"),
-    (0xCF36_E97B, "NAOMI epr-21577e (USA)"),
-    (0x60DD_CBBE, "NAOMI epr-21577d (USA)"),
-    (0x969D_C491, "NAOMI epr-21577a (USA)"),
-    (0x3351_3691, "NAOMI epr-21579d (Korea)"),
-    (0x71F9_C918, "NAOMI epr-21579 (Korea)"),
-    (0xDE7C_FDB0, "NAOMI Dev BIOS v1.10"),
-    (0x309A_196A, "NAOMI Dev BIOS (Nov 1998)"),
-    (0x58E1_7C23, "NAOMI Development ROM Board"),
-    (0xCCE0_1F1F, "NAOMI epr-21576h (multi-region hack)"),
-    (0x5B28_F868, "NAOMI Dev Naomi Boot 2491"),
-    (0x46DB_E90F, "NAOMI epr-21580a (Australia)"),
-    (0x297E_A6ED, "NAOMI 2 epr-23605c (Japan)"),
-    (0x3A32_42D4, "NAOMI 2 epr-23605b (Japan)"),
-    (0x7BC3_FC2D, "NAOMI 2 epr-23605a (Japan)"),
-    (0x5731_E446, "NAOMI 2 epr-23605 (Japan)"),
-    (0x6EF1_DD8E, "NAOMI 2 epr-23608c (Export)"),
-    (0xA554_B1E3, "NAOMI 2 epr-23608b (Export)"),
-    (0xE8F8_84D1, "NAOMI 2 epr-23608a (Export)"),
-    (0x929C_C3A6, "NAOMI 2 epr-23608 (Export)"),
-    (0x750E_254B, "NAOMI 2 epr-23607c (USA)"),
-    (0xF308_C5E9, "NAOMI 2 epr-23607b (USA)"),
-    (0x2B55_ADD2, "NAOMI 2 epr-23607 (USA)"),
-    (0x99E3_751F, "NAOMI 2 epr-23609b (Korea)"),
-    (0xDE8E_1267, "NAOMI 2 epr-23610b (Australia)"),
-    (0x353F_DBCD, "NAOMI 2 epr-23605c (multi-region hack)"),
+/// BIOSes someone changed, by their ending. Nothing in the version tells them from Sega's.
+const CHANGED: [([u8; 8], &str); 2] = [
+    ([0x0D, 0xB9, 0x8C, 0xA4, 0xD7, 0xEF, 0xD6, 0x8F], "region free, Mathieulh's of 2020 for the NAOMI"),
+    ([0x0D, 0xB9, 0xE1, 0xCD, 0xFB, 0xFB, 0x3E, 0x28], "region free, Mathieulh's of 2020 for the NAOMI 2"),
 ];
 
-/// Sega's own BIOS has its copyright here. Any other text turns on the region switches, which is how the region free
-/// ones are made.
-pub(crate) fn is_region_free(line: &[u8]) -> bool {
-    !readable(line).starts_with("COPYRIGHT") && !readable(&swapped(line)).starts_with("COPYRIGHT")
-}
+/// The letter on the label of Sega's chip, for the NAOMI and the NAOMI 2.
+const LETTERS: [(&str, &str, &str); 8] = [
+    ("1.10", "A", ""),
+    ("1.20", "B", ""),
+    ("1.30", "C", ""),
+    ("1.40", "D", ""),
+    ("1.50", "E", "with no letter"),
+    ("1.60", "F", "A"),
+    ("1.70", "G", "B"),
+    ("1.8", "H", "C"),
+];
 
-/// What a whole chip is. MAME's files hold every two bytes in the order of the chip, which may not be the board's.
-pub(crate) fn describe(chip: &[u8]) -> String {
-    let sums = [crc32fast::hash(chip), crc32fast::hash(&swapped(chip))];
-    let name = KNOWN.iter().find(|(sum, _)| sums.contains(sum)).map_or("not one MAME knows", |(_, name)| name);
-    format!("{name} (checksum {:08X}, or {:08X} with its bytes swapped)", sums[0], sums[1])
-}
-
-/// Lines of text that may give a version.
-pub(crate) fn texts(chip: &[u8]) -> Vec<String> {
+pub(crate) fn describe(version: &[u8], ending: &[u8], is_naomi_2: bool) -> String {
     let is_text = |byte: &u8| byte.is_ascii_graphic() || *byte == b' ';
-    let find = |chip: &[u8]| -> Vec<String> {
-        let lines = chip.split(|byte| !is_text(byte)).filter(|line| line.len() >= 8);
-        let lines = lines.map(|line| String::from_utf8_lossy(line).trim().to_owned());
-        let telling = ["BOOT ROM", "COPYRIGHT", "NAOMIHAT", "VERSION", "MULTI"];
-        let mut found: Vec<String> =
-            lines.filter(|line| telling.iter().any(|word| line.to_uppercase().contains(word))).collect();
-        found.dedup();
-        found.truncate(20);
-        found
-    };
-    let found = find(chip);
-    if found.is_empty() { find(&swapped(chip)) } else { found }
-}
-
-/// Text as it is, anything else as a dot.
-pub(crate) fn readable(data: &[u8]) -> String {
-    data.iter().map(|byte| if (b' '..=b'~').contains(byte) { char::from(*byte) } else { '.' }).collect()
-}
-
-fn swapped(data: &[u8]) -> Vec<u8> {
-    data.chunks(2).flat_map(|pair| pair.iter().rev().copied()).collect()
+    let words = version.split(|byte| !is_text(byte)).filter(|word| !word.is_empty());
+    let text = words.map(|word| String::from_utf8_lossy(word).trim().to_owned()).collect::<Vec<_>>().join(" ");
+    let number = text.rsplit(' ').next().unwrap_or_default();
+    let letter = LETTERS.iter().find(|(known, ..)| text.contains("BOOT ROM") && number.starts_with(known));
+    let letter = letter.map(|(_, naomi, naomi_2)| if is_naomi_2 { *naomi_2 } else { *naomi });
+    let letter =
+        letter.filter(|letter| !letter.is_empty()).map_or(String::new(), |letter| format!(", revision {letter}"));
+    let changed = CHANGED.iter().find(|(known, _)| known == ending);
+    let changed = changed.map_or(String::new(), |(_, name)| format!(", {name}"));
+    format!("{text:?}{letter}{changed} (ends in {ending:02X?})")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const LATEST: &[u8] = b"NAOMI BOOT ROM\0\x002002 07/08\0\x001.8-\0\0\0\0";
+
     #[test]
-    fn segas_own_bios_is_told_from_a_region_free_one() {
-        let line = b"COPYRIGHT (C) SEGA ENTERPRISES,LTD";
-        assert!(!is_region_free(line));
-        assert!(!is_region_free(&swapped(line)));
-        assert!(is_region_free(&[0xFF; 64]));
+    fn a_region_free_bios_is_named() {
+        let (ending, _) = CHANGED[0];
+        let name = describe(LATEST, &ending, false);
+        assert!(name.starts_with(
+            r#""NAOMI BOOT ROM 2002 07/08 1.8-", revision H, region free, Mathieulh's of 2020 for the NAOMI (ends"#
+        ));
     }
 
     #[test]
-    fn versions_are_found_in_either_byte_order() {
-        let mut chip = vec![0; 100];
-        chip.extend(b"NAOMI BOOT ROM 2001 09/10  1.70.");
-        chip.extend([0; 20]);
-        assert_eq!(texts(&chip), ["NAOMI BOOT ROM 2001 09/10  1.70."]);
-        assert_eq!(texts(&swapped(&chip)), ["NAOMI BOOT ROM 2001 09/10  1.70."]);
-        assert!(describe(&chip).starts_with("not one MAME knows"));
+    fn the_same_version_has_another_letter_on_a_naomi_2() {
+        assert!(describe(LATEST, &[0; 8], true).starts_with(r#""NAOMI BOOT ROM 2002 07/08 1.8-", revision C (ends"#));
     }
 
     #[test]
-    fn no_two_known_chips_share_a_checksum() {
-        let mut sums: Vec<u32> = KNOWN.iter().map(|(sum, _)| *sum).collect();
-        sums.sort_unstable();
-        sums.dedup();
-        assert_eq!(sums.len(), KNOWN.len());
+    fn an_unknown_one_claims_nothing() {
+        assert_eq!(describe(&[0; 48], &[1, 2], false), r#""" (ends in [01, 02])"#);
+        assert_eq!(describe(b"HELLO 1.70", &[], false), r#""HELLO 1.70" (ends in [])"#);
+    }
+
+    /// `BOOTY_BIOS_FILES`: the two real files, first the NAOMI's.
+    #[test]
+    #[ignore = "needs BIOS files, which are not ours to share"]
+    fn the_real_ones_are_named() {
+        let files = std::env::var("BOOTY_BIOS_FILES").unwrap();
+        for (file, is_naomi_2) in files.split(':').zip([false, true]) {
+            let chip = std::fs::read(file).unwrap();
+            let part = |range: Range<u32>| &chip[(range.start - START) as usize..(range.end - START) as usize];
+            let name = describe(part(VERSION), part(ENDING), is_naomi_2);
+            println!("{name}");
+            assert!(name.contains("region free") && name.contains("revision"));
+        }
     }
 }
