@@ -48,7 +48,7 @@ struct Source {
 }
 
 impl Library {
-    /// By catalog number: everything the door shows when it is there, and nothing it never shows. The most visible first.
+    /// By catalog number: everything the door shows when it is there and that can be downloaded. The most visible first.
     pub fn art(&self) -> Result<HashMap<i64, Vec<Art>>, CatalogError> {
         let sources = sources(&self.places.catalog)?;
         let mut all: HashMap<i64, Vec<Art>> = HashMap::new();
@@ -95,16 +95,21 @@ fn sources(catalog: &std::path::Path) -> rusqlite::Result<HashMap<PathBuf, Sourc
     let rows = query.query_map([], |r| {
         let path = catalog::inside_media(&r.get::<_, String>(0)?).map_err(|_| catalog::bad(0, "path"))?;
         let bytes = r.get::<_, i64>(4)?.try_into().map_err(|_| catalog::bad(4, "size"))?;
-        Ok((path, Source { from: from(r)?, bytes, sha1: r.get(5)? }))
+        let sha1 = r.get(5)?;
+        Ok(from(r)?.map(|from| (path, Source { from, bytes, sha1 })))
     })?;
-    rows.collect()
+    rows.filter_map(Result::transpose).collect()
 }
 
-fn from(r: &Row) -> rusqlite::Result<ArtFrom> {
+/// `None`: it was made here, and there is nowhere to download it.
+fn from(r: &Row) -> rusqlite::Result<Option<ArtFrom>> {
     let (source, id): (String, String) = (r.get(1)?, r.get(2)?);
+    if source == "home made" {
+        return Ok(None);
+    }
     if source.starts_with("igdb") {
-        return Ok(ArtFrom::Igdb { image: id, cover: r.get::<_, String>(3)? == "cover" });
+        return Ok(Some(ArtFrom::Igdb { image: id, cover: r.get::<_, String>(3)? == "cover" }));
     }
     let (game, media) = id.split_once('/').filter(|_| source == "screenscraper").ok_or(catalog::bad(1, "source"))?;
-    Ok(ArtFrom::ScreenScraper { platform: r.get(6)?, game: game.into(), media: media.into() })
+    Ok(Some(ArtFrom::ScreenScraper { platform: r.get(6)?, game: game.into(), media: media.into() }))
 }

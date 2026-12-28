@@ -13,7 +13,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 
 ## Decided
 
-- The catalog of all 173 games ships with the app and in the SD card image. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
+- The catalog of all 174 games ships with the app and in the SD card image. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
 - No games, art or video ship with anything. The app never downloads games and never says where to find them.
 - Each person signs in with their own free ScreenScraper account. Threads, quotas and "closed" answers from ScreenScraper are obeyed. IGDB pictures come from their public image addresses, with no key.
 - Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Every build that a person gets has it: getting the art is what the app is for. Only builds for tests go without, and they say that they are for testing.

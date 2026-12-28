@@ -8,6 +8,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// Ultimate Marvel vs. Capcom 2, whose art goes onto the SD card by hand.
+const ULTIMATE: i64 = 261;
 const REGION: booty_proto::Region = booty_proto::Region::Japan;
 
 fn shipped() -> PathBuf {
@@ -27,16 +29,33 @@ impl ReadInside for Lines {
 }
 
 #[test]
-fn it_opens_and_every_picture_has_a_source() {
+fn it_opens_and_every_picture_has_a_source_or_was_made_here() {
     let data = tempfile::tempdir().unwrap();
     let place = data.path().to_path_buf();
     let library =
         Library::open(Places { catalog: shipped(), media: place.clone(), games: place.clone(), data: place }).unwrap();
     let art = library.art().unwrap();
-    assert_eq!(art.len(), 173);
+    assert_eq!(art.len(), 174);
+    let homeless: Vec<i64> = art.iter().filter(|(_, art)| art.is_empty()).map(|(id, _)| *id).collect();
+    assert_eq!(homeless, [ULTIMATE]);
     let all: Vec<&Art> = art.values().flatten().collect();
     assert!(all.iter().all(|a| a.bytes > 0 && a.sha1.len() == 40 && a.width > 0 && a.height > 0));
     assert!(all.iter().filter_map(|a| a.clip.as_ref()).all(|clip| clip.poster.is_some() && clip.start < clip.end));
+}
+
+/// The home-made Ultimate and the game it is made from are told apart by what is written inside, whatever the files are called.
+#[test]
+fn ultimate_and_the_original_are_two_games() {
+    let dir = tempfile::tempdir().unwrap();
+    let place = dir.path().to_path_buf();
+    fs::write(place.join("a.bin"), "ULTIMATE MVSC2\nBUM2").unwrap();
+    fs::write(place.join("b.bin"), "MARVEL VS CAPCOM2  JAPAN\nBBG0").unwrap();
+    let library =
+        Library::open(Places { catalog: shipped(), media: place.clone(), games: place.clone(), data: place }).unwrap();
+    library.scan(&Lines, |_| {}).unwrap();
+    let games: BTreeSet<_> = library.games(&Filter::default()).iter().map(|g| format!("{:?}", g.key)).collect();
+    let both = [ULTIMATE, 146].map(|id| format!("{:?}", GameKey::Catalog(id)));
+    assert_eq!(games, both.into());
 }
 
 /// Every clue in the working catalog, as a file, gives the same shelf and the same pages with both.
