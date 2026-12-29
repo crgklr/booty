@@ -7,6 +7,7 @@ mod desk;
 mod dev;
 mod flow;
 mod keychain;
+mod newer_games;
 mod opening;
 mod pace;
 mod places;
@@ -51,6 +52,7 @@ fn world() -> desk::World {
             let setup = Setup { catalog, cache: places::kept().join("SD cards") };
             Ok(Arc::new(Card::open(folder, &setup)?) as Arc<dyn Outfit>)
         }),
+        newer_games: newer_games::address().map(|address| Arc::new(move || newer_games::look(address)) as _),
         newest: release::address().map(|address| Arc::new(move || release::look(address)) as _),
         renew: renew::Installed::find(places::kept().join("downloads")).map(|app| Arc::new(app) as _),
         keychain: true,

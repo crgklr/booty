@@ -20,6 +20,7 @@ env:
   RELEASE: ${{ github.event_name == 'push' }}
   # Where a new version of the app learns what the newest Booty for SD cards is. No other build can make an SD card.
   BOOTY_NEWEST_URL: ${{ github.event_name == 'push' && 'https://crgklr.github.io/booty/newest.txt' || '' }}
+  BOOTY_GAMES_URL: ${{ github.event_name == 'push' && 'https://crgklr.github.io/booty-media/games.txt' || '' }}
 
 jobs:
   # Before anything takes long.

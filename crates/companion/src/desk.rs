@@ -8,7 +8,7 @@ use crate::{
     report,
 };
 use booty_cardmaker::{CardMaker, Download, Drive, Event, Job, Problem, Watch};
-use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Site, Stopped};
+use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Shelf, Site, Stopped};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -26,6 +26,8 @@ pub struct World {
     pub site: Arc<dyn Site>,
     /// Opens the games drive that is at this folder.
     pub open: Arc<Open>,
+    /// Asks for a newer list of games. `true`: there is one now, and `open` uses it from then on.
+    pub newer_games: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     /// Asks what the newest Booty is. Without it, this app has nothing to write.
     pub newest: Option<Arc<Look>>,
     /// Without it, this app cannot replace itself.
@@ -286,7 +288,22 @@ impl Desk {
             };
             *held(&shared.card) = Some((card.clone(), outfit.clone()));
             tell(News::Opened(Ok(Opened { space: outfit.space().ok(), version: card.version() })));
-            let end = outfit.scan(&cancel, &mut |step| tell(News::Scanning(step, outfit.shelf())));
+            let mut end = outfit.scan(&cancel, &mut |step| tell(News::Scanning(step, outfit.shelf())));
+            let lacking = end.as_ref().is_ok_and(lacks_art) && !cancel.is_cancelled();
+            if lacking && world.newer_games.as_ref().is_some_and(|look| look()) {
+                match (world.open)(card.games_drive()) {
+                    Ok(again) => {
+                        let mut open = held(&shared.card);
+                        // Meanwhile it may be gone, or another one may be open.
+                        if open.as_ref().is_some_and(|(_, now)| Arc::ptr_eq(now, &outfit)) {
+                            *open = Some((card, again.clone()));
+                            drop(open);
+                            end = again.scan(&cancel, &mut |_| {});
+                        }
+                    }
+                    Err(why) => log::warn!("the SD card stays with the older list of games: {why:?}"),
+                }
+            }
             tell(News::Scanned(end));
         });
     }
@@ -331,6 +348,11 @@ impl Desk {
             tell(News::ArtDone(report, outfit.shelf(), outfit.space().ok()));
         });
     }
+}
+
+/// Whether a newer list of games could help: a game has no art to look for, or not all of it is there.
+fn lacks_art(shelf: &Shelf) -> bool {
+    shelf.games.iter().any(|game| game.art.of == 0 || game.art.have < game.art.of)
 }
 
 /// News that is about no SD card in particular.

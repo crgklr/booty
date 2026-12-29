@@ -7,7 +7,7 @@
 Everything the programs read is listed in KEEP. Whatever is not listed does not ship: notes on where a value came from,
 values that were not chosen, doubts to look into, trailers.
 """
-import json, os, pathlib, re, sqlite3, sys, tempfile
+import datetime, json, os, pathlib, re, sqlite3, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get('BOOTY_ROOT', pathlib.Path.home() / 'Code/booty-next'))
@@ -94,6 +94,12 @@ def private(db, raw):
     return found
 
 
+def number(path):
+    """Tells a newer list from an older one: the day, and which one of that day. The app compares it with the list on the site."""
+    db = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    return db.execute('PRAGMA application_id').fetchone()[0]
+
+
 def content(path):
     db = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
     return list(db.iterdump())
@@ -107,10 +113,14 @@ def main():
     with tempfile.TemporaryDirectory(dir=HERE) as folder:
         new = pathlib.Path(folder) / 'booty.db'
         make(working, new)
-        same = out.exists() and content(new) == content(out)
+        same = out.exists() and content(new) == content(out) and number(out) > 0
         if check:
             sys.exit(0 if same else 'catalog/booty.db is out of date: run catalog/make.py')
         if not same:
+            today = int(datetime.date.today().strftime('%Y%m%d')) * 100 + 1
+            db = sqlite3.connect(new)
+            db.execute(f'PRAGMA application_id={max(today, number(out) + 1 if out.exists() else 0)}')
+            db.close()
             new.chmod(0o644)
             new.replace(out)
     print(f'{out}: {out.stat().st_size} bytes, {"as it was" if same else "new"}')

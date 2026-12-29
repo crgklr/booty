@@ -1,12 +1,24 @@
 //! Folders on this computer.
 
+use booty_library::list_number;
 use std::{env, fs, io, path::PathBuf};
 
 /// It ships inside the program, so it can never be missing or of another version.
 const CATALOG: &[u8] = include_bytes!("../../../catalog/booty.db");
 
-/// Puts the catalog where the database can open it, and gives its place. Reads and writes, so not for the drawing thread.
+/// A newer one than that, if there has been one. See [`crate::newer_games`].
+pub const NEWER: &str = "newer booty.db";
+
+/// The newest catalog on this computer. Reads and writes, so not for the drawing thread.
 pub fn catalog() -> io::Result<PathBuf> {
+    let (own, newer) = (own_catalog()?, kept().join(NEWER));
+    // A new version of the app can bring a newer one than the last that was downloaded.
+    let better = list_number(&newer).is_some_and(|number| Some(number) > list_number(&own));
+    Ok(if better { newer } else { own })
+}
+
+/// Puts the app's own where the database can open it.
+fn own_catalog() -> io::Result<PathBuf> {
     let file = kept().join("booty.db");
     if fs::read(&file).is_ok_and(|there| there == CATALOG) {
         return Ok(file);

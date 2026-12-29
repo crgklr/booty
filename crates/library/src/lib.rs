@@ -18,7 +18,7 @@ mod rom_reader;
 pub use art::{Art, ArtClip, ArtFrom};
 pub use booty_proto::{Options, System};
 pub use booty_rom::OwnSetting;
-pub use catalog::CatalogError;
+pub use catalog::{CatalogError, list_number};
 pub use folder::{ScanError, ScanReport, ScanStep, title_of};
 pub use letters::{LetterGroup, letter_groups};
 pub use library::{FREE_PLAY, Library, Places, Recognized};

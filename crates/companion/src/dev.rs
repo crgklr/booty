@@ -222,8 +222,8 @@ pub fn world() -> anyhow::Result<Option<World>> {
     let there = |name: &str| env::var_os(name).is_some();
     let site: Arc<dyn Site> =
         if there("BOOTY_DEV_NO_SITE") { Arc::new(pretend::NoSite) } else { Arc::new(pretend::Site) };
-    let real = there("BOOTY_DEV_REAL")
-        .then(|| Setup { catalog: crate::places::catalog().unwrap_or_default(), cache: folder.join("cache") });
+    let real = there("BOOTY_DEV_REAL").then(|| folder.join("cache"));
+    let newer_games = real.is_some().then(crate::newer_games::address).flatten();
     let big = there("BOOTY_DEV_BIG");
     let file =
         |name: &str| Download { from: Source::Web(format!("https://example.com/{name}")), sha256: Sha256([0; 32]) };
@@ -244,10 +244,14 @@ pub fn world() -> anyhow::Result<Option<World>> {
                 _ if big => {
                     Arc::new(Staged::big(folder).map_err(|e| OpenProblem::Catalog(e.to_string()))?) as Arc<dyn Outfit>
                 }
-                Some(setup) => Arc::new(Staged::real(folder, setup, pace)?),
+                Some(cache) => {
+                    let catalog = crate::places::catalog().map_err(|e| OpenProblem::Catalog(e.to_string()))?;
+                    Arc::new(Staged::real(folder, &Setup { catalog, cache: cache.clone() }, pace)?)
+                }
                 None => Arc::new(pretend::Card::new(folder, count.load(Ordering::Relaxed), pace)),
             })
         }),
+        newer_games: newer_games.map(|address| Arc::new(move || crate::newer_games::look(address)) as _),
         newest: (!there("BOOTY_DEV_NO_IMAGE")).then(|| Arc::new(move || known.clone()) as _),
         renew: (!there("BOOTY_DEV_NO_RENEW")).then(|| Arc::new(PretendApp) as _),
         keychain: false,

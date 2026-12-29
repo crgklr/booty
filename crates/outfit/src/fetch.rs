@@ -23,7 +23,23 @@ use std::{
 };
 use ureq::Agent;
 
-pub(crate) const IGDB: &str = "https://images.igdb.com/igdb/image/upload/";
+/// Where pictures are that need no login.
+#[derive(Debug, Clone)]
+pub(crate) struct Pictures {
+    pub igdb: String,
+    /// Booty's own.
+    pub booty: String,
+}
+
+impl Default for Pictures {
+    fn default() -> Self {
+        Self {
+            igdb: "https://images.igdb.com/igdb/image/upload/".into(),
+            booty: "https://crgklr.github.io/booty-media/art/".into(),
+        }
+    }
+}
+
 const IGDB_AT_ONCE: usize = 4;
 /// Whatever ScreenScraper allows, more than this only makes the SD card slower.
 const MOST_AT_ONCE: u32 = 6;
@@ -50,7 +66,7 @@ pub(crate) struct Job {
 pub(crate) struct Fetching<'a> {
     pub drive: &'a Drive,
     pub site: &'a ScreenScraper,
-    pub pictures: &'a str,
+    pub pictures: &'a Pictures,
     pub cancel: &'a Cancel,
     /// Room on the SD card that is spoken for.
     pub reserved: &'a AtomicU64,
@@ -221,8 +237,8 @@ impl Line {
     fn put_off(&self, turn: &Turn, why: ArtProblem) -> bool {
         let rounds = match (&turn.job.art.from, why) {
             (_, ArtProblem::Changed) => 0,
-            // Its server is a cache in many places, and one of them can be wrong for a moment.
-            (ArtFrom::Igdb { .. }, _) => LATER.len(),
+            // Their servers are caches in many places, and one of them can be wrong for a moment.
+            (ArtFrom::Igdb { .. } | ArtFrom::Booty { .. }, _) => LATER.len(),
             (ArtFrom::ScreenScraper { .. }, ArtProblem::NoAnswer) => LATER.len(),
             // Each request is one of the person's day, and a miss counts more.
             (ArtFrom::ScreenScraper { .. }, ArtProblem::Damaged) => 1,
@@ -256,7 +272,7 @@ impl From<CardProblem> for Trouble {
 struct Shared<'a> {
     drive: &'a Drive,
     agent: Agent,
-    pictures: &'a str,
+    pictures: &'a Pictures,
     reserved: &'a AtomicU64,
     /// Set when everything has to end: cancelled, or the SD card failed.
     halt: Cancel,
@@ -556,8 +572,9 @@ impl Shared<'_> {
         let mut from: Box<dyn Read> = match (&art.from, session) {
             (ArtFrom::Igdb { image, cover }, _) => {
                 let size = if *cover { "t_cover_big_2x" } else { "t_1080p" };
-                Box::new(picture(&self.agent, &format!("{}{size}/{image}.jpg", self.pictures))?)
+                Box::new(picture(&self.agent, &format!("{}{size}/{image}.jpg", self.pictures.igdb))?)
             }
+            (ArtFrom::Booty { file }, _) => Box::new(picture(&self.agent, &format!("{}{file}", self.pictures.booty))?),
             (ArtFrom::ScreenScraper { platform, game, media }, Some(session)) => {
                 Box::new(session.media(platform, game, media, art.clip.is_some())?)
             }
@@ -607,6 +624,7 @@ impl Shared<'_> {
                         return Ok(None);
                     }
                 }
+                ArtFrom::Booty { .. } => return Ok(None),
                 ArtFrom::ScreenScraper { game, media, .. } => {
                     let Some(session) = session else { return Ok(None) };
                     seat.take();

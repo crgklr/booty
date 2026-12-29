@@ -28,8 +28,19 @@ pub struct Art {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArtFrom {
-    Igdb { image: String, cover: bool },
-    ScreenScraper { platform: String, game: String, media: String },
+    Igdb {
+        image: String,
+        cover: bool,
+    },
+    ScreenScraper {
+        platform: String,
+        game: String,
+        media: String,
+    },
+    /// Made for Booty, for a game that no site has. Kept where Booty's own pictures are.
+    Booty {
+        file: String,
+    },
 }
 
 /// The part of a clip that is played, and the still that goes with it.
@@ -96,20 +107,20 @@ fn sources(catalog: &std::path::Path) -> rusqlite::Result<HashMap<PathBuf, Sourc
         let path = catalog::inside_media(&r.get::<_, String>(0)?).map_err(|_| catalog::bad(0, "path"))?;
         let bytes = r.get::<_, i64>(4)?.try_into().map_err(|_| catalog::bad(4, "size"))?;
         let sha1 = r.get(5)?;
-        Ok(from(r)?.map(|from| (path, Source { from, bytes, sha1 })))
+        Ok((path, Source { from: from(r)?, bytes, sha1 }))
     })?;
-    rows.filter_map(Result::transpose).collect()
+    rows.collect()
 }
 
-/// `None`: it was made here, and there is nowhere to download it.
-fn from(r: &Row) -> rusqlite::Result<Option<ArtFrom>> {
+fn from(r: &Row) -> rusqlite::Result<ArtFrom> {
     let (source, id): (String, String) = (r.get(1)?, r.get(2)?);
     if source == "home made" {
-        return Ok(None);
+        catalog::inside_media(&format!("media/{id}")).map_err(|_| catalog::bad(2, "file"))?;
+        return Ok(ArtFrom::Booty { file: id });
     }
     if source.starts_with("igdb") {
-        return Ok(Some(ArtFrom::Igdb { image: id, cover: r.get::<_, String>(3)? == "cover" }));
+        return Ok(ArtFrom::Igdb { image: id, cover: r.get::<_, String>(3)? == "cover" });
     }
     let (game, media) = id.split_once('/').filter(|_| source == "screenscraper").ok_or(catalog::bad(1, "source"))?;
-    Ok(Some(ArtFrom::ScreenScraper { platform: r.get(6)?, game: game.into(), media: media.into() }))
+    Ok(ArtFrom::ScreenScraper { platform: r.get(6)?, game: game.into(), media: media.into() })
 }

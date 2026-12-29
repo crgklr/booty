@@ -23,7 +23,7 @@ use booty_cardmaker::{Download, Problem, Source};
 use minisign_verify::{PublicKey, Signature};
 use std::{fs, io::Read, time::Duration};
 
-const KEY: &str = "RWRf4+E0lkJawcEwQz1jYMvtvKLSeEPVAIB53GLCmkb/9IjzFR1v6yDd";
+pub(crate) const KEY: &str = "RWRf4+E0lkJawcEwQz1jYMvtvKLSeEPVAIB53GLCmkb/9IjzFR1v6yDd";
 /// Signed along with the file. Updates have their version here, so none can be taken for this file.
 const PURPOSE: &str = "newest";
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -47,11 +47,15 @@ pub fn address() -> Option<&'static str> {
 }
 
 pub fn look(address: &str) -> Result<Release, Problem> {
-    let text = match file_here(address) {
-        Some(path) => fs::read_to_string(path).map_err(|e| Problem::FileUnreadable(e.to_string()))?,
-        None => get(address)?,
-    };
-    read(&text, KEY, env!("CARGO_PKG_VERSION")).ok_or(Problem::FileDamaged)
+    read(&text(address)?, KEY, env!("CARGO_PKG_VERSION")).ok_or(Problem::FileDamaged)
+}
+
+/// A small file on the internet, or on this computer.
+pub(crate) fn text(address: &str) -> Result<String, Problem> {
+    match file_here(address) {
+        Some(path) => fs::read_to_string(path).map_err(|e| Problem::FileUnreadable(e.to_string())),
+        None => get(address),
+    }
 }
 
 fn get(address: &str) -> Result<String, Problem> {
@@ -62,7 +66,7 @@ fn get(address: &str) -> Result<String, Problem> {
         .build()
         .into();
     let mut answer = agent.get(address).call().map_err(|e| {
-        log::warn!("the newest Booty is not known: {e}");
+        log::warn!("{address}: {e}");
         Problem::Offline
     })?;
     if answer.status() != 200 {
@@ -73,16 +77,24 @@ fn get(address: &str) -> Result<String, Problem> {
     Ok(text)
 }
 
-/// `None` if it is not signed with `key`, or lacks something. `app` is the version of this one.
-fn read(text: &str, key: &str, app: &str) -> Option<Release> {
+/// What a signed file says: a minisign signature, four lines, and then that. `None` if it is not signed with `key` for `purpose`.
+pub(crate) fn signed<'a>(text: &'a str, key: &str, purpose: &str) -> Option<&'a str> {
     let (at, _) = text.match_indices('\n').nth(3)?;
     let (signature, told) = text.split_at(at + 1);
     let signature = Signature::decode(signature).ok()?;
     PublicKey::from_base64(key).ok()?.verify(told.as_bytes(), &signature, false).ok()?;
-    if signature.trusted_comment() != PURPOSE {
-        return None;
-    }
-    let line = |name| told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' '));
+    (signature.trusted_comment() == purpose).then_some(told)
+}
+
+/// What comes after `name` on its line.
+pub(crate) fn line<'a>(told: &'a str, name: &str) -> Option<&'a str> {
+    told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
+}
+
+/// `None` if it is not signed with `key`, or lacks something. `app` is the version of this one.
+fn read(text: &str, key: &str, app: &str) -> Option<Release> {
+    let told = signed(text, key, PURPOSE)?;
+    let line = |name| line(told, name);
     let version = line("booty")?.to_owned();
     let newest = line("newest-app").filter(|newest| newer(newest, Some(app)));
     let newest = newest.map(|newest| (newest.to_owned(), line(SYSTEM).and_then(download)));
@@ -96,7 +108,7 @@ fn read(text: &str, key: &str, app: &str) -> Option<Release> {
 }
 
 /// A checksum and an address: `https://`, or `file:///` to try a Booty on the computer it was built on.
-fn download(line: &str) -> Option<Download> {
+pub(crate) fn download(line: &str) -> Option<Download> {
     let (sha256, address) = line.split_once(' ')?;
     let from = match file_here(address) {
         Some(path) => Source::File(path.into()),

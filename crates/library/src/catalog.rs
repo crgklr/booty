@@ -17,6 +17,14 @@ use std::{
 
 const VERSION: i64 = 3;
 
+/// The number of a list of games, higher for one that was made later. `None`: this Booty cannot use it.
+pub fn list_number(path: &Path) -> Option<i64> {
+    Catalog::open(path).ok()?;
+    let db =
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).ok()?;
+    db.query_row("PRAGMA application_id", [], |r| r.get(0)).ok()
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
     #[error("the catalog could not be read: {0}")]

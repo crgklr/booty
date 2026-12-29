@@ -13,7 +13,7 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 
 ## Decided
 
-- The catalog of all 174 games ships with the app and in the SD card image. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
+- The catalog of all 174 games ships with the app and in the SD card image. Each time an SD card is opened that has a game without its art, the app asks the site for a newer catalog and then gets the art that is still lacking, so that a game or a picture added later needs no new version of the app. The Pi keeps the one it came with until its next update. ScreenScraper's content is CC BY-NC-SA 4.0 and IGDB's FAQ allows storing and serving its data. Both are credited where people see it.
 - No games, art or video ship with anything. The app never downloads games and never says where to find them.
 - Each person signs in with their own free ScreenScraper account. Threads, quotas and "closed" answers from ScreenScraper are obeyed. IGDB pictures come from their public image addresses, with no key.
 - Booty's ScreenScraper developer login is given to release builds from outside (`BOOTY_SS_DEVID`, `BOOTY_SS_DEVPASSWORD`). It is never in git, a log, an error message or a test. Every build that a person gets has it: getting the art is what the app is for. Only builds for tests go without, and they say that they are for testing.
@@ -35,6 +35,8 @@ Files dragged onto the SD card by hand work too: the app finds games there that 
 ## Building it
 
 A release is told these when it is built, from outside: `BOOTY_NEWEST_URL` and ScreenScraper's two above. The first is the address of a small signed file that names the newest Booty for SD cards, the newest version of this app, their addresses and their checksums (`src/release.rs`). The app reads it when it opens and each time an SD card is opened. Without the address it says that there is nothing to write. To try a release where it was made, that address and those in the file may be `file:///` and a path on this computer. The catalog is inside the program.
+
+`BOOTY_GAMES_URL` is the address of another signed file, which names the newest catalog (`src/newer_games.rs`). `catalog/make.py` gives each changed catalog a higher number. Craig's `publish_games.sh` puts it and Booty's own art (games that neither IGDB nor ScreenScraper has) on `booty-media`.
 
 The app replaces itself with a newer one when the person asks for it in Settings (`src/renew.rs`): the AppImage, the app on a Mac, or through the installer on Windows. It waits until no SD card is being worked on. Where it cannot, it opens the site.
 

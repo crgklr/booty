@@ -34,7 +34,7 @@ pub struct Card {
     /// By catalog number.
     art: HashMap<i64, Vec<Art>>,
     site: ScreenScraper,
-    pictures: String,
+    pictures: fetch::Pictures,
     shelf: Mutex<Shelf>,
     skipped: Mutex<Vec<String>>,
     /// Art that will not come. It is asked for again the next time the SD card is opened.
@@ -62,14 +62,14 @@ impl From<CardProblem> for End {
 impl Card {
     /// Opens the SD card whose BOOTY GAMES drive is at `folder`. Quick: it reads no games until [`Outfit::scan`].
     pub fn open(folder: &Path, setup: &Setup) -> Result<Self, OpenProblem> {
-        Self::open_with(folder, setup, ScreenScraper::new(), fetch::IGDB.into())
+        Self::open_with(folder, setup, ScreenScraper::new(), fetch::Pictures::default())
     }
 
     pub(crate) fn open_with(
         folder: &Path,
         setup: &Setup,
         site: ScreenScraper,
-        pictures: String,
+        pictures: fetch::Pictures,
     ) -> Result<Self, OpenProblem> {
         let drive = Drive::at(folder).ok_or(OpenProblem::NotBooty)?;
         let bad = |error: CatalogError| OpenProblem::Catalog(error.to_string());

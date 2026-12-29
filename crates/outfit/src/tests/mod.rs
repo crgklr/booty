@@ -7,6 +7,7 @@ mod server;
 
 use crate::{
     Card, Outfit, Setup,
+    fetch::Pictures,
     screenscraper::{Developer, ScreenScraper},
 };
 use rusqlite::Connection;
@@ -118,7 +119,8 @@ impl Desk {
         let developer = Developer { id: DEVELOPER.into(), password: DEVELOPER_PASSWORD.into() };
         let setup = Setup { catalog: self.at("booty.db"), cache: self.at("cache") };
         let site = ScreenScraper::at(&format!("{server}api2/"), Some(developer));
-        Card::open_with(folder, &setup, site, format!("{server}igdb/")).unwrap()
+        let pictures = Pictures { igdb: format!("{server}igdb/"), booty: format!("{server}art/") };
+        Card::open_with(folder, &setup, site, pictures).unwrap()
     }
 
     fn games(&self) -> Vec<String> {

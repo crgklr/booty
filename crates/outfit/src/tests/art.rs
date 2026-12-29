@@ -67,6 +67,23 @@ fn fetch(card: &Card) -> ArtReport {
     card.fetch_art(Some(&login()), &Cancel::new(), &mut |_| {})
 }
 
+/// A game no site has: its pictures are Booty's own.
+#[test]
+fn bootys_own_art_comes_too_and_must_be_the_very_file() {
+    let shop = Shop::new();
+    let (own, other) = (png(300, 150, 4), png(300, 150, 5));
+    shop.desk.has_art(1, "marquee", "ours/right.png", ("home made", "ours/right.png"), (300, 150), &own);
+    shop.desk.has_art(1, "flyer", "ours/wrong.png", ("home made", "ours/wrong.png"), (300, 150), &own);
+    shop.server.on("/art/ours/right.png", [Reply::File(own)]);
+    shop.server.on("/art/ours/wrong.png", [Reply::File(other)]);
+    let card = shop.card();
+    card.scan(&Cancel::new(), &mut |_| {}).unwrap();
+    fetch(&card);
+    let art = shop.art();
+    assert!(art.contains(&"ours/right.png".to_owned()), "{art:?}");
+    assert!(!art.iter().any(|name| name.contains("wrong")), "{art:?}");
+}
+
 #[test]
 fn everything_for_the_games_there_and_nothing_else() {
     let shop = Shop::new();

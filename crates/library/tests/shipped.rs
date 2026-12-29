@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Ultimate Marvel vs. Capcom 2, whose art goes onto the SD card by hand.
+/// Ultimate Marvel vs. Capcom 2, whose art is Booty's own.
 const ULTIMATE: i64 = 261;
 const REGION: booty_proto::Region = booty_proto::Region::Japan;
 
@@ -29,15 +29,17 @@ impl ReadInside for Lines {
 }
 
 #[test]
-fn it_opens_and_every_picture_has_a_source_or_was_made_here() {
+fn it_opens_and_every_game_has_art_with_a_source() {
     let data = tempfile::tempdir().unwrap();
     let place = data.path().to_path_buf();
     let library =
         Library::open(Places { catalog: shipped(), media: place.clone(), games: place.clone(), data: place }).unwrap();
     let art = library.art().unwrap();
     assert_eq!(art.len(), 174);
-    let homeless: Vec<i64> = art.iter().filter(|(_, art)| art.is_empty()).map(|(id, _)| *id).collect();
-    assert_eq!(homeless, [ULTIMATE]);
+    assert!(art.values().all(|art| !art.is_empty()));
+    let own = |art: &Art| matches!(art.from, ArtFrom::Booty { .. });
+    assert!(art.iter().all(|(id, art)| art.iter().all(|a| own(a) == (*id == ULTIMATE))));
+    assert!(list_number(&shipped()).is_some_and(|number| number > 0));
     let all: Vec<&Art> = art.values().flatten().collect();
     assert!(all.iter().all(|a| a.bytes > 0 && a.sha1.len() == 40 && a.width > 0 && a.height > 0));
     assert!(all.iter().filter_map(|a| a.clip.as_ref()).all(|clip| clip.poster.is_some() && clip.start < clip.end));
