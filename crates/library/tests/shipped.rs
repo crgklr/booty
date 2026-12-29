@@ -51,6 +51,7 @@ fn ultimate_and_the_original_are_two_games() {
     let dir = tempfile::tempdir().unwrap();
     let place = dir.path().to_path_buf();
     fs::write(place.join("a.bin"), "ULTIMATE MVSC2\nBUM2").unwrap();
+    fs::write(place.join("c.bin"), "ULTIMATE MARVEL VS. CAPCOM 2\nBUM2").unwrap();
     fs::write(place.join("b.bin"), "MARVEL VS CAPCOM2  JAPAN\nBBG0").unwrap();
     let library =
         Library::open(Places { catalog: shipped(), media: place.clone(), games: place.clone(), data: place }).unwrap();
