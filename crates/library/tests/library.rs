@@ -279,6 +279,10 @@ fn two_versions_that_look_alike_are_both_playable() {
     let (library, report) = booty.scanned();
     assert_eq!(titles(&library.games(&Filter::default())), ["1945", "The Beta"]);
     assert!(report.twice.is_empty());
+    // what tells the second one apart is only the first
+    let [second] = &report.leaning[..] else { panic!("{:?}", report.leaning) };
+    assert_eq!((&second.path, &second.key), (&booty.at("games/y.bin"), &GameKey::Catalog(5)));
+    assert_eq!((&second.others[..], &second.filenames[..]), (&[GameKey::Catalog(4)][..], &["old1945.bin".into()][..]));
     // the same file twice is one game
     fs::remove_file(booty.at("games/y.bin")).unwrap();
     booty.add("z.bin", "TWINS");

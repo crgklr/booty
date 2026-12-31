@@ -9,7 +9,8 @@ mkdir -p "$out"
 cargo build -q -p booty-companion --features dev
 export BOOTY_DEV_STAGE="${STAGE:-1000}" BOOTY_DEV_PACE="${PACE:-20}" LIBGL_ALWAYS_SOFTWARE=1
 
-Xvfb :9 -screen 0 2400x1600x24 -nolisten tcp >/dev/null 2>&1 &
+# Without -noreset the pointer goes back to the middle, over the windows, whenever none of them is open.
+Xvfb :9 -screen 0 2400x1600x24 -nolisten tcp -noreset >/dev/null 2>&1 &
 screen=$!
 trap 'kill $screen' EXIT
 export DISPLAY=:9
@@ -53,16 +54,25 @@ look 4-offline-before BOOTY_DEV_OFFLINE=1 "insert 64 $card; wait 1500; pick 0; g
 look 4-old-app BOOTY_DEV_OLD_APP=1 "insert 64 $card; wait 1500; pick 0; wait 900"
 look 4-no-image BOOTY_DEV_NO_IMAGE=1 "insert 64 $card; wait 1500; pick 0; wait 900"
 look 5-no-games "booty 64 0 $card; wait 2500"
+look 5-seven "booty 64 7 $card; known me; wait 6000"
 look 5-hover "booty 64 5 $card; known me; wait 5000; hover 3; wait 900"
 look 5-copying BOOTY_DEV_PACE=120 "booty 64 3 $card; known me; wait 2500; drop /a.bin /b.bin /c.bin; wait 7000"
 look 5-copied "booty 64 3 $card; known me; wait 2500; drop /a.bin /b.bin; wait 5000"
 look 5-open "booty 64 8 $card; known me; wait 6000; step 1; step 1; wait 900"
+look 5-pick "booty 64 8 $card; known me; wait 6000; step 1; step 1; mark 1; wait 900"
+look 5-pick-more "booty 64 8 $card; known me; wait 6000; mark 1; mark 4; mark 5; step 1; step 1; step 1; wait 900"
+look 5-pick-long "booty 64 8 $card; known me; wait 6000; mark 7; wait 900"
+look 5-falling BOOTY_DEV_PACE=400 "booty 64 8 $card; wait 7500; mark 1; mark 4; wait 400; remove; wait 130"
+look 5-removing BOOTY_DEV_PACE=400 "booty 64 8 $card; wait 7500; mark 1; mark 4; wait 400; remove; wait 2300"
+look 5-removed "booty 64 8 $card; known me; wait 6000; mark 1; mark 4; wait 400; remove; wait 2500"
 look 5-art BOOTY_DEV_PACE=60 "booty 64 8 $card; known me; wait 3500"
 look 6-sign-in-needed "booty 64 8 $card; wait 4500"
 look 6-open-and-notice "booty 64 8 $card; wait 4500; step 1; wait 900"
 look 6-tomorrow "booty 64 8 $card; known quota; wait 6000"
 look 6-offline "booty 64 8 $card; known offline; wait 3000"
 look 6-full "booty 64 3 $card; known me; wait 3000; drop /a-big.bin /b-big.bin /c-big.bin /d.bin; wait 4000"
+look 6-full-pick "booty 64 3 $card; known me; wait 3000; drop /a-big.bin /b-big.bin /c-big.bin /d.bin; wait 4000; mark 0; wait 900"
+look 6-stuck "booty 64 3 $card; known me; wait 3000; drop /unknown-stuck.bin; wait 5000; mark 3; wait 300; remove; wait 1500"
 look 6-no-art BOOTY_DEV_NO_SITE=1 "booty 64 8 $card; wait 4500"
 look 6-left-out "booty 64 3 $card; known me; wait 3000; drop /holiday-text.txt /mvsc2-there.bin /old-7z.7z /new.bin; wait 5000; left; wait 900"
 look 6-left-out-key "booty 64 3 $card; known me; wait 3000; drop /holiday-text.txt /new.bin; wait 5000"

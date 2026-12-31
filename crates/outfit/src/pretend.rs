@@ -10,6 +10,7 @@
 //! | `7z` | packed otherwise | | `away` | turned away |
 //! | `badzip`, `empty`, `unreadable` | those | | `quota` | the day is used up halfway |
 //! | `unknown` | added, not known | | `misses` | the other daily limit, halfway |
+//! | `unknown` and `stuck` | the same, and it cannot be removed | | | |
 //! | `pulled`, `full`, `locked`, `failing` | stops there | | `gone`, `changed`, `broken` | one file will not come |
 //! | anything else | added | | `pulled`, `full` | the SD card, halfway |
 //! | | | | `slow` | waits in between |
@@ -217,6 +218,31 @@ impl Outfit for Card {
                     break;
                 }
             }
+        }
+        report
+    }
+
+    fn remove(&self, games: &[GameKey], cancel: &Cancel, step: &mut dyn FnMut(Removing)) -> RemoveReport {
+        let _turns = (Self::turn(&self.adding), Self::turn(&self.fetching));
+        let mut report = RemoveReport::default();
+        for (done, key) in games.iter().enumerate() {
+            let Some(title) = self.held().games.iter().find(|g| g.key == *key).map(|g| g.title.clone()) else {
+                continue;
+            };
+            if cancel.is_cancelled() {
+                report.stopped = Some(Stopped::Cancelled);
+                break;
+            }
+            step(Removing { title, done, of: games.len() });
+            sleep(self.pace * 4);
+            if matches!(key, GameKey::File(name) if name.contains("stuck")) {
+                report.stopped = Some(CardProblem::ReadOnly.into());
+                break;
+            }
+            let mut shelf = self.held();
+            shelf.games.retain(|game| game.key != *key);
+            count(&mut shelf);
+            report.removed.push(key.clone());
         }
         report
     }
@@ -435,6 +461,19 @@ mod tests {
         let rest = run("me");
         assert_eq!((rest.stopped.len(), rest.wanted), (0, ArtWanted::default()));
         assert_eq!(half.got + rest.got, before.files);
+    }
+
+    #[test]
+    fn games_go_until_one_will_not() {
+        let card = card(3);
+        card.add(&["unknown-stuck.bin".into()], &Cancel::new(), &mut |_| {});
+        let keys: Vec<GameKey> = card.shelf().games.into_iter().map(|game| game.key).collect();
+        let stuck = keys.iter().position(|key| matches!(key, GameKey::File(_))).unwrap();
+        let free = card.space().unwrap().free;
+        let report = card.remove(&[keys[0].clone(), keys[stuck].clone()], &Cancel::new(), &mut |_| {});
+        assert_eq!((report.removed.len(), report.stopped), (1, Some(CardProblem::ReadOnly.into())));
+        assert_eq!(card.shelf().games.len(), 3);
+        assert!(card.space().unwrap().free > free);
     }
 
     #[test]

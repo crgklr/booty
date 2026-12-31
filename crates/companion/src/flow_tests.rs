@@ -1,6 +1,6 @@
 use super::*;
 use booty_cardmaker::{Download, Refusal, Sha256, Source, Volume};
-use booty_outfit::{Added, ArtWanted, Cancel, GameKey, Outfit, pretend};
+use booty_outfit::{Added, ArtWanted, Cancel, GameKey, Outfit, RemoveReport, pretend};
 
 const NOW: Duration = Duration::ZERO;
 
@@ -645,4 +645,177 @@ fn a_new_app_that_does_not_come_can_be_tried_again() {
     assert!(news(&mut flow, News::AppFetched(Err("offline".into()))).is_empty());
     assert_eq!(flow.renewal, Renewal::Failed("offline".into()));
     assert_eq!(flow.update_app(), [Order::FetchApp(file())]);
+}
+
+/// The keys of the games on the shelf, in order.
+fn games(flow: &Flow) -> Vec<GameKey> {
+    card_of(flow).shelf.games.iter().map(|game| game.key.clone()).collect()
+}
+
+/// The shelf after these went, as the outfit would tell it.
+fn without(flow: &Flow, gone: &[GameKey], stopped: Option<Stopped>) -> News {
+    let mut shelf = card_of(flow).shelf.clone();
+    shelf.games.retain(|game| !gone.contains(&game.key));
+    News::Removed(RemoveReport { removed: gone.to_vec(), stopped }, shelf, None)
+}
+
+#[test]
+fn a_game_is_removed_only_after_a_yes() {
+    let mut flow = on_the_shelf(3);
+    let all = games(&flow);
+    assert!(flow.remove().is_empty(), "nothing is picked");
+    flow.pick_game(&all[1]);
+    assert_eq!((&card_of(&flow).picked[..], flow.picked_bytes()), (&all[1..2], card_of(&flow).shelf.games[1].bytes));
+    // Each way to say no.
+    flow.pick_game(&all[1]);
+    assert!(card_of(&flow).picked.is_empty() && flow.remove().is_empty());
+    for no in [Flow::keep, Flow::escape] {
+        flow.pick_game(&all[1]);
+        assert!(no(&mut flow).is_empty());
+        assert!(card_of(&flow).picked.is_empty() && flow.remove().is_empty());
+    }
+    flow.pick_game(&all[2]);
+    flow.pick_game(&all[0]);
+    let two = vec![all[2].clone(), all[0].clone()];
+    assert_eq!(flow.remove(), [Order::Remove(two.clone())]);
+    assert_eq!(card_of(&flow).work, Work::Removing { title: String::new(), done: 0, of: 2 });
+    // Nothing else can be begun meanwhile.
+    flow.pick_game(&all[1]);
+    assert!(card_of(&flow).picked.is_empty() && !flow.can_remove() && !flow.can_start_over());
+    assert!(flow.remove().is_empty() && flow.eject().is_empty() && flow.start_over().is_empty());
+    let step = Removing { title: "B".into(), done: 1, of: 2 };
+    news(&mut flow, News::Removing(step));
+    assert_eq!(card_of(&flow).work, Work::Removing { title: "B".into(), done: 1, of: 2 });
+    let end = without(&flow, &two, None);
+    assert!(news(&mut flow, end).is_empty());
+    assert_eq!((games(&flow), &card_of(&flow).work), (vec![all[1].clone()], &Work::Resting));
+    assert!(card_of(&flow).going.is_empty() && flow.can_remove());
+}
+
+#[test]
+fn removing_a_game_stops_the_art_and_then_it_goes_on() {
+    let mut flow = on_the_shelf(4);
+    let all = games(&flow);
+    flow.card.as_mut().unwrap().asked_for_art = false;
+    flow.card.as_mut().unwrap().shelf.wanted = shelf(4).wanted;
+    assert_eq!(flow.carry_on(), [Order::Art]);
+    flow.pick_game(&all[0]);
+    assert_eq!(flow.remove(), [Order::Stop]);
+    assert_eq!((card_of(&flow).stopping, &card_of(&flow).going[..]), (true, &all[..1]));
+    let stopped = ArtReport { stopped: vec![Stopped::Cancelled], ..ArtReport::default() };
+    let now = card_of(&flow).shelf.clone();
+    assert_eq!(news(&mut flow, News::ArtDone(stopped, now, None)), [Order::Remove(all[..1].to_vec())]);
+    // Signing in does not start the art in the middle of it.
+    assert!(news(&mut flow, News::SignedIn(Ok("me".into()))).is_empty());
+    let end = without(&flow, &all[..1], None);
+    assert_eq!(news(&mut flow, end), [Order::Art]);
+    assert!(!card_of(&flow).stopping);
+}
+
+#[test]
+fn games_are_not_removed_while_others_are_copied() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    flow.pick_game(&all[0]);
+    assert_eq!(flow.drop_files(files(&["/a.bin"])), [Order::Add(files(&["/a.bin"]))]);
+    assert!(card_of(&flow).picked.is_empty(), "a drop is an answer too");
+    flow.pick_game(&all[0]);
+    assert!(card_of(&flow).picked.is_empty() && flow.remove().is_empty());
+}
+
+#[test]
+fn what_is_dropped_during_a_removal_is_copied_after_it() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    flow.pick_game(&all[0]);
+    flow.remove();
+    assert!(flow.drop_files(files(&["/a.bin"])).is_empty());
+    let end = without(&flow, &all[..1], None);
+    assert_eq!(news(&mut flow, end), [Order::Add(files(&["/a.bin"]))]);
+}
+
+#[test]
+fn files_that_wait_for_a_removal_that_fails_are_not_forgotten() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    flow.pick_game(&all[0]);
+    flow.remove();
+    flow.drop_files(files(&["/a.bin"]));
+    let end = without(&flow, &[], Some(CardProblem::ReadOnly.into()));
+    assert_eq!(news(&mut flow, end), [Order::Add(files(&["/a.bin"]))]);
+    // They are still known when the SD card comes out while they are copied.
+    assert_eq!((&card_of(&flow).batch[..], card_of(&flow).waiting), (&files(&["/a.bin"])[..], 1));
+}
+
+#[test]
+fn art_that_had_no_room_comes_once_a_game_is_gone() {
+    let mut flow = on_the_shelf(3);
+    let all = games(&flow);
+    flow.card.as_mut().unwrap().asked_for_art = false;
+    flow.card.as_mut().unwrap().shelf.wanted = shelf(3).wanted;
+    assert_eq!(flow.carry_on(), [Order::Art]);
+    let full = ArtReport { stopped: vec![CardProblem::Full.into()], ..ArtReport::default() };
+    let now = card_of(&flow).shelf.clone();
+    assert!(news(&mut flow, News::ArtDone(full, now, None)).is_empty());
+    flow.pick_game(&all[0]);
+    flow.remove();
+    let end = without(&flow, &all[..1], None);
+    assert_eq!(news(&mut flow, end), [Order::Art]);
+}
+
+#[test]
+fn a_game_that_will_not_go_is_said_and_stays() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    flow.pick_game(&all[0]);
+    flow.remove();
+    let end = without(&flow, &[], Some(CardProblem::ReadOnly.into()));
+    news(&mut flow, end);
+    assert_eq!((games(&flow), &card_of(&flow).work), (all.clone(), &Work::Resting));
+    assert_eq!(card_of(&flow).notice, Some(Notice::Other(CardProblem::ReadOnly.to_string())));
+    // Another try takes that away.
+    flow.pick_game(&all[0]);
+    flow.remove();
+    assert_eq!(card_of(&flow).notice, None);
+}
+
+#[test]
+fn an_sd_card_pulled_out_during_a_removal_forgets_it() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    flow.pick_game(&all[0]);
+    flow.remove();
+    assert_eq!(news(&mut flow, News::Drives(vec![])), [Order::Stop]);
+    assert_eq!(flow.scene, Scene::Pulled);
+    assert!(card_of(&flow).going.is_empty());
+    let late = without(&flow, &[], Some(CardProblem::Gone.into()));
+    assert!(news(&mut flow, late).is_empty());
+    let back = drive("A", 2, true);
+    assert_eq!(news(&mut flow, News::Drives(vec![back.clone()])), [Order::Open(back)]);
+    news(&mut flow, opened("0.2.0"));
+    assert!(news(&mut flow, News::Scanned(Ok(done(2)))).is_empty(), "it is asked for anew, or not at all");
+}
+
+#[test]
+fn closing_waits_for_the_removal() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    all.iter().for_each(|key| flow.pick_game(key));
+    flow.remove();
+    assert_eq!(flow.close(), [Order::Stop]);
+    let end = without(&flow, &all[..1], Some(Stopped::Cancelled));
+    assert_eq!(news(&mut flow, end), [Order::Quit]);
+}
+
+#[test]
+fn a_game_removed_right_after_it_was_added_is_no_news() {
+    let mut flow = on_the_shelf(2);
+    let all = games(&flow);
+    flow.card.as_mut().unwrap().added = all.clone();
+    flow.pick_game(&all[0]);
+    flow.remove();
+    assert_eq!(flow.take_added(), None);
+    let end = without(&flow, &all[..1], None);
+    news(&mut flow, end);
+    assert_eq!(flow.take_added(), Some(1));
 }

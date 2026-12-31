@@ -44,6 +44,7 @@ An app for Mac, Windows and Linux that gets the SD card ready for the Pi:
 - Makes the SD card.
 - Copies your games to it when you drop them on the window, and recognizes each one by what is inside.
 - Downloads their art and gameplay video while the next games copy, with your own free ScreenScraper account.
+- Removes the games you pick, one or many, when you need the room.
 
 <img src="https://crgklr.github.io/booty-media/readme/app.webp" width="100%" alt="The Booty app: games stand side by side on an SD card, with one open and playing, a block that says Drop games here, and Eject">
 

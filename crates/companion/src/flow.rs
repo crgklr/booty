@@ -7,7 +7,7 @@ use crate::{
 use booty_cardmaker::{Download, Drive, DriveId, GAMES_VOLUME, Problem, Progress, Stage};
 use booty_outfit::{
     AddReport, AddStep, ArtReport, ArtStep, CardProblem, Dropped, GameKey, LoginProblem, OpenProblem, Refused,
-    ScanStep, Shelf, Space, Stopped,
+    RemoveReport, Removing, ScanStep, Shelf, Space, Stopped,
 };
 use std::{path::PathBuf, time::Duration};
 
@@ -34,6 +34,8 @@ pub enum News {
     Scanned(Result<Shelf, Stopped>),
     Adding(AddStep, Option<Shelf>),
     Added(AddReport, Shelf, Option<Space>),
+    Removing(Removing),
+    Removed(RemoveReport, Shelf, Option<Space>),
     Art(ArtStep, Option<Shelf>),
     ArtDone(ArtReport, Shelf, Option<Space>),
     /// The name that signed in.
@@ -69,6 +71,8 @@ pub enum Order {
     Open(Drive),
     Add(Vec<PathBuf>),
     Art,
+    /// Deletes these games. The person has said yes.
+    Remove(Vec<GameKey>),
     /// Ends the copying. Art goes on.
     StopAdding,
     /// Whatever is going on. Its news still comes.
@@ -173,6 +177,7 @@ pub enum Work {
     Looking { done: usize, of: usize },
     Copying { title: String, done: usize, of: usize, written: u64, total: u64, left: Option<Duration> },
     Art { title: String, bytes: u64, total: u64, left: Option<Duration> },
+    Removing { title: String, done: usize, of: usize },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,6 +200,10 @@ pub struct Card {
     pub stopping: bool,
     pub refused: Vec<Dropped>,
     pub notice: Option<Notice>,
+    /// The games the shelf asks about: whether to remove them.
+    pub picked: Vec<GameKey>,
+    /// These are being removed, or will be when the art has stopped.
+    pub going: Vec<GameKey>,
     /// Being copied now, and dropped since.
     batch: Vec<PathBuf>,
     queue: Vec<PathBuf>,
@@ -213,7 +222,7 @@ pub struct Card {
     /// Copied, and their art is still coming, in the order they were copied. They go to their places when it is there.
     pub without_art: Vec<GameKey>,
     /// Added since that was last said. It is said when nothing is left to do for them.
-    added: usize,
+    added: Vec<GameKey>,
     then: Then,
 }
 
@@ -224,6 +233,7 @@ enum Then {
     Update,
     Eject,
     Erase,
+    Remove,
 }
 
 pub struct Flow {
@@ -359,6 +369,7 @@ impl Flow {
             let lacks = |key: &GameKey| card.shelf.games.iter().any(|g| g.key == *key && g.art.have < g.art.of);
             let over = card.work == Work::Resting;
             card.without_art.retain(|key| !over && lacks(key));
+            card.picked.retain(|key| card.shelf.games.iter().any(|g| g.key == *key));
         }
         if self.closing && self.at_rest() {
             orders = vec![Order::Quit];
@@ -411,6 +422,12 @@ impl Flow {
             }
             News::Adding(step, shelf) => return self.adding(step, shelf, now),
             News::Added(report, shelf, space) => return self.added(report, shelf, space),
+            News::Removing(Removing { title, done, of }) => {
+                if let Some(card) = self.card.as_mut().filter(|c| matches!(c.work, Work::Removing { .. })) {
+                    card.work = Work::Removing { title, done, of };
+                }
+            }
+            News::Removed(report, shelf, space) => return self.removed(report, shelf, space),
             News::Art(step, shelf) => {
                 let Some(card) = self.card.as_mut().filter(|card| card.art_comes()) else { return Vec::new() };
                 if let Some(shelf) = shelf {
@@ -563,6 +580,10 @@ impl Flow {
         match self.scene.clone() {
             Scene::Erase(_) if self.card.is_some() => self.back_to_shelf(),
             Scene::Erase(_) => self.choose(),
+            Scene::Shelf => {
+                self.card.iter_mut().for_each(|c| c.picked.clear());
+                Vec::new()
+            }
             Scene::Failed { drive, failure: Failure::BadCard, .. } => self.make(drive),
             Scene::Failed { .. } if self.card.is_some() => self.back_to_shelf(),
             Scene::Failed { drive, again, .. } => {
@@ -697,6 +718,8 @@ impl Flow {
             stopping: false,
             refused,
             notice: None,
+            picked: Vec::new(),
+            going: Vec::new(),
             batch: Vec::new(),
             resumed,
             queue,
@@ -706,7 +729,7 @@ impl Flow {
             behind: None,
             art_waits: false,
             without_art: Vec::new(),
-            added: 0,
+            added: Vec::new(),
             then: Then::CarryOn,
         });
         self.scene = Scene::Shelf;
@@ -724,7 +747,7 @@ impl Flow {
     /// How many games were added, once: when they are all there, with the art that can be had.
     pub fn take_added(&mut self) -> Option<usize> {
         let card = self.card.as_mut().filter(|card| self.scene == Scene::Shelf && card.work == Work::Resting)?;
-        let added = std::mem::take(&mut card.added);
+        let added = std::mem::take(&mut card.added).len();
         // Trouble is the news then.
         (added > 0 && !matches!(card.notice, Some(Notice::Full { .. } | Notice::Other(_)))).then_some(added)
     }
@@ -762,6 +785,15 @@ impl Flow {
                 let drive = card.drive.clone();
                 return self.erase(drive);
             }
+            Then::Remove => {
+                card.work = Work::Removing { title: String::new(), done: 0, of: card.going.len() };
+                // With fewer games there is more room, and what went wrong before may go right now.
+                if matches!(card.notice, Some(Notice::Full { .. } | Notice::Other(_))) {
+                    card.notice = None;
+                    card.asked_for_art = false;
+                }
+                return vec![Order::Remove(card.going.clone())];
+            }
         }
         let mut orders = Vec::new();
         if !card.queue.is_empty() && matches!(card.work, Work::Resting | Work::Art { .. }) {
@@ -784,7 +816,8 @@ impl Flow {
         let card = self.card.as_mut()?;
         let done = card.asked_for_art || card.art_waits || card.art_comes() || card.shelf.wanted.files == 0;
         let leaving = card.then != Then::CarryOn || self.closing || self.scene != Scene::Shelf;
-        if done || leaving || self.login.is_none() || matches!(card.work, Work::Looking { .. }) {
+        let alone = matches!(card.work, Work::Looking { .. } | Work::Removing { .. });
+        if done || leaving || alone || self.login.is_none() {
             return None;
         }
         card.asked_for_art = true;
@@ -803,6 +836,7 @@ impl Flow {
     fn first(&mut self, then: Then) -> Orders {
         let Some(card) = &mut self.card else { return Vec::new() };
         card.then = then;
+        card.picked.clear();
         if card.work == Work::Resting {
             return self.carry_on();
         }
@@ -821,6 +855,7 @@ impl Flow {
             return Vec::new();
         };
         card.queue.extend(files);
+        card.picked.clear();
         self.carry_on()
     }
 
@@ -861,7 +896,7 @@ impl Flow {
         card.shelf = shelf;
         card.space = space.or(card.space);
         if !report.added.is_empty() {
-            card.added += report.added.len();
+            card.added.extend(report.added.iter().map(|added| added.key.clone()));
             // What comes now was asked for when the last one of them was there.
             card.asked_for_art &= card.art_comes();
         }
@@ -897,10 +932,13 @@ impl Flow {
         if why == Stopped::Card(CardProblem::Gone) {
             return self.pulled();
         }
-        let orders = self.work_ended();
+        // Before the next files begin, or those would be forgotten.
         if let Some(card) = self.card.as_mut().filter(|_| why != Stopped::Cancelled) {
             card.batch.clear();
             card.waiting = 0;
+        }
+        let orders = self.work_ended();
+        if let Some(card) = self.card.as_mut().filter(|_| why != Stopped::Cancelled) {
             card.notice = Some(Notice::Other(why.to_string()));
         }
         orders
@@ -913,6 +951,8 @@ impl Flow {
         card.work = Work::Resting;
         card.behind = None;
         card.stopping = false;
+        card.picked.clear();
+        card.going.clear();
         let ejecting = card.then == Then::Eject;
         if ejecting && card.batch.is_empty() {
             self.card = None;
@@ -989,8 +1029,52 @@ impl Flow {
         vec![Order::StopAdding]
     }
 
+    // ---- removing games
+
+    /// Not in the middle of copying, nor when something else comes first.
+    pub fn can_remove(&self) -> bool {
+        self.can_start_over() && !self.closing && self.card.as_ref().is_some_and(|c| !c.stopping)
+    }
+
+    /// Picks a game to be removed, or lets go of it again. While any is picked, the shelf asks.
+    pub fn pick_game(&mut self, key: &GameKey) {
+        let can = self.can_remove();
+        let Some(card) = self.card.as_mut().filter(|_| can) else { return };
+        if card.picked.contains(key) {
+            card.picked.retain(|picked| picked != key);
+        } else if card.shelf.games.iter().any(|game| game.key == *key) {
+            card.picked.push(key.clone());
+        }
+    }
+
+    /// How many bytes the picked games take.
+    pub fn picked_bytes(&self) -> u64 {
+        let Some(card) = &self.card else { return 0 };
+        card.shelf.games.iter().filter(|game| card.picked.contains(&game.key)).map(|game| game.bytes).sum()
+    }
+
+    /// Remove them.
+    pub fn remove(&mut self) -> Orders {
+        let can = self.can_remove();
+        let Some(card) = self.card.as_mut().filter(|card| can && !card.picked.is_empty()) else { return Vec::new() };
+        card.going = std::mem::take(&mut card.picked);
+        self.first(Then::Remove)
+    }
+
+    fn removed(&mut self, report: RemoveReport, shelf: Shelf, space: Option<Space>) -> Orders {
+        let Some(card) = working(&mut self.card) else { return Vec::new() };
+        card.shelf = shelf;
+        card.space = space.or(card.space);
+        card.going.clear();
+        card.added.retain(|key| !report.removed.contains(key));
+        match report.stopped {
+            Some(why) => self.interrupted(why),
+            None => self.work_ended(),
+        }
+    }
+
     pub fn eject(&mut self) -> Orders {
-        if self.card.as_ref().is_none_or(|c| matches!(c.work, Work::Copying { .. })) {
+        if self.card.as_ref().is_none_or(|c| matches!(c.work, Work::Copying { .. }) || !c.going.is_empty()) {
             return Vec::new();
         }
         self.over = None;
@@ -1040,10 +1124,10 @@ impl Flow {
         self.first(Then::Erase)
     }
 
-    /// Not in the middle of copying.
+    /// Not in the middle of copying or removing.
     pub fn can_start_over(&self) -> bool {
-        self.scene == Scene::Shelf
-            && self.card.as_ref().is_some_and(|c| matches!(c.work, Work::Resting | Work::Art { .. }))
+        let free = |c: &Card| matches!(c.work, Work::Resting | Work::Art { .. }) && c.going.is_empty();
+        self.scene == Scene::Shelf && self.card.as_ref().is_some_and(free)
     }
 
     // ---- notices, signing in, closing
@@ -1130,7 +1214,7 @@ impl Flow {
             self.close_over();
             return Vec::new();
         }
-        if matches!(self.scene, Scene::Erase(_)) { self.keep() } else { Vec::new() }
+        if matches!(self.scene, Scene::Erase(_) | Scene::Shelf) { self.keep() } else { Vec::new() }
     }
 
     /// The window is to close. What is going on ends first, unless the person insists.

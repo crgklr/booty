@@ -2,13 +2,13 @@
 
 use crate::{
     AddReport, AddStep, Added, ArtReport, ArtStep, ArtWanted, Cancel, CardGame, CardProblem, Dropped, GameArt, Login,
-    OpenProblem, Outfit, Refused, Shelf, Space, Stopped,
+    OpenProblem, Outfit, Refused, RemoveReport, Removing, Shelf, Space, Stopped,
     drive::{self, Drive, PIECE},
     dropped::{self, Candidate, Place},
     fetch::{self, Fetching},
     screenscraper::ScreenScraper,
 };
-use booty_library::{Art, CatalogError, Filter, GameKey, Library, Places, RomReader, ScanError, ScanStep};
+use booty_library::{Art, CatalogError, Filter, GameKey, Leaning, Library, Places, RomReader, ScanError, ScanStep};
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
@@ -37,9 +37,10 @@ pub struct Card {
     pictures: fetch::Pictures,
     shelf: Mutex<Shelf>,
     skipped: Mutex<Vec<String>>,
+    leaning: Mutex<Vec<Leaning>>,
     /// Art that will not come. It is asked for again the next time the SD card is opened.
     given_up: Mutex<HashSet<PathBuf>>,
-    /// Held while games are copied, and while art is fetched. Both can go on at once.
+    /// Held while games are copied, and while art is fetched. Both can go on at once. Removing games takes both.
     adding: Mutex<()>,
     fetching: Mutex<()>,
     /// Held from a scan until the shelf shows it, so that an older look never replaces a newer one.
@@ -92,6 +93,7 @@ impl Card {
             pictures,
             shelf: Mutex::default(),
             skipped: Mutex::default(),
+            leaning: Mutex::default(),
             given_up: Mutex::default(),
             adding: Mutex::default(),
             fetching: Mutex::default(),
@@ -104,6 +106,7 @@ impl Card {
         let _turn = held(&self.looking);
         let report = self.library.scan(&RomReader, step).map_err(|ScanError(error)| self.drive.problem(&error))?;
         *held(&self.skipped) = report.skipped;
+        *held(&self.leaning) = report.leaning;
         self.refresh();
         Ok(())
     }
@@ -153,6 +156,53 @@ impl Card {
             GameKey::Catalog(id) => self.art.get(id).map_or(&[], Vec::as_slice),
             GameKey::File(_) => &[],
         }
+    }
+
+    /// Ends what was cut short in Games by a quit or an SD card that came out: a copy, or the removal of a game. Not
+    /// while anything is copied, and only after a look.
+    fn tidy(&self) -> Result<(), CardProblem> {
+        let there = self.shelf().games;
+        for id in self.drive.half_removed() {
+            self.delete_art(&GameKey::Catalog(id), &there)?;
+        }
+        self.drive.clear_leftovers(self.drive.games())
+    }
+
+    /// Deletes the art of a game that is gone, but not what one of `there` shows too.
+    fn delete_art(&self, gone: &GameKey, there: &[CardGame]) -> Result<(), CardProblem> {
+        let art = |key| self.art_of(key).iter().flat_map(fetch::files).map(|(path, ..)| path);
+        let shown: HashSet<&Path> = there.iter().flat_map(|game| art(&game.key)).collect();
+        art(gone)
+            .filter(|path| !shown.contains(path))
+            .try_for_each(|path| self.drive.delete(&self.drive.art().join(path)))
+    }
+
+    /// Some versions look the same inside, and the second of two is known only by the first being there too. Before that
+    /// one goes, the second gets a filename that says what it is. Otherwise it would turn into the one that is gone, here
+    /// and on the Pi.
+    fn tell_apart(&self, going: &[GameKey]) -> Result<(), CardProblem> {
+        let leaning = held(&self.leaning).clone();
+        let mut renamed = false;
+        for file in leaning.iter().filter(|f| !going.contains(&f.key) && f.others.iter().any(|g| going.contains(g))) {
+            for name in &file.filenames {
+                if self.drive.rename(&file.path, name)? {
+                    log::info!("{} is {name} now", file.path.display());
+                    renamed = true;
+                    break;
+                }
+            }
+        }
+        if renamed { self.look(&mut |_| {}) } else { Ok(()) }
+    }
+
+    /// The game is off the shelf at once and whole. If the rest is cut short, `tidy` does it another time.
+    fn remove_one(&self, game: &CardGame, others: &[CardGame]) -> Result<(), CardProblem> {
+        let files: Vec<PathBuf> = game.files.iter().map(|file| self.drive.games().join(file)).collect();
+        // A game that is not in the catalog has no number, and no art either.
+        let id = if let GameKey::Catalog(id) = game.key { id } else { 0 };
+        let aside = self.drive.set_aside(&files, id)?;
+        self.delete_art(&game.key, others)?;
+        aside.iter().try_for_each(|file| self.drive.delete(file))
     }
 
     /// One dropped file, from first look to its place in Games.
@@ -289,6 +339,10 @@ impl Outfit for Card {
             return Err(Stopped::Cancelled);
         }
         self.look(step)?;
+        // On a locked SD card it stays, and harms nobody.
+        if let Err(problem) = self.tidy() {
+            log::warn!("leftovers stay: {problem:?}");
+        }
         Ok(self.shelf())
     }
 
@@ -303,7 +357,7 @@ impl Outfit for Card {
             return report;
         }
         // What is there has to be known, or a file could be added twice.
-        if let Err(problem) = self.drive.clear_leftovers(self.drive.games()).and_then(|()| self.look(&mut |_| {})) {
+        if let Err(problem) = self.look(&mut |_| {}).and_then(|()| self.tidy()) {
             report.stopped = Some(problem.into());
             return report;
         }
@@ -347,6 +401,36 @@ impl Outfit for Card {
             report.stopped = Some(Stopped::Cancelled);
         }
         report
+    }
+
+    fn remove(&self, games: &[GameKey], cancel: &Cancel, step: &mut dyn FnMut(Removing)) -> RemoveReport {
+        let _turns = (held(&self.adding), held(&self.fetching));
+        // The files may be others than when the shelf was looked at last.
+        if let Err(problem) = self.look(&mut |_| {}).and_then(|()| self.tell_apart(games)) {
+            return RemoveReport { stopped: Some(problem.into()), ..RemoveReport::default() };
+        }
+        let mut there = self.shelf().games;
+        let mut stopped = None;
+        for (done, key) in games.iter().enumerate() {
+            let Some(n) = there.iter().position(|game| game.key == *key) else { continue };
+            if cancel.is_cancelled() {
+                stopped = Some(Stopped::Cancelled);
+                break;
+            }
+            let game = there.remove(n);
+            step(Removing { title: game.title.clone(), done, of: games.len() });
+            if let Err(problem) = self.remove_one(&game, &there) {
+                stopped = Some(problem.into());
+                break;
+            }
+        }
+        drive::sync(&self.drive.games());
+        if let Err(problem) = self.look(&mut |_| {}) {
+            stopped = Some(problem.into());
+        }
+        let left = self.shelf().games;
+        let gone = games.iter().filter(|key| !left.iter().any(|game| game.key == **key));
+        RemoveReport { removed: gone.cloned().collect(), stopped }
     }
 
     fn fetch_art(&self, login: Option<&Login>, cancel: &Cancel, step: &mut dyn FnMut(ArtStep)) -> ArtReport {

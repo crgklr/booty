@@ -97,6 +97,8 @@ pub struct App {
     cheering: slint::Timer,
     /// Copied games that are not in their places yet.
     held: Vec<GameKey>,
+    /// Games that are being removed, for as long as any of them can be seen.
+    falling: Vec<CardGame>,
     landed: Option<Instant>,
     began: Instant,
     frame: Instant,
@@ -196,6 +198,7 @@ impl App {
             clock: Clock::default(),
             cheering: slint::Timer::default(),
             held: Vec::new(),
+            falling: Vec::new(),
             landed: None,
             began: now,
             frame: now,
@@ -226,7 +229,7 @@ impl App {
     /// Hands the flow's orders on, and shows where it is now.
     pub fn follow(&mut self, orders: Vec<Order>) {
         for order in orders {
-            if matches!(order, Order::Eject(_)) {
+            if matches!(order, Order::Eject(_) | Order::Remove(_)) {
                 let leaving = self.clip.let_go();
                 self.desk.wait_for(leaving);
             }
@@ -501,7 +504,11 @@ impl App {
     // ---- the shelf
 
     fn show_shelf(&mut self) {
-        let Some(card) = self.flow.card.as_ref().filter(|_| self.flow.scene == Scene::Shelf) else { return };
+        let Some(card) = self.flow.card.as_ref().filter(|_| self.flow.scene == Scene::Shelf) else {
+            // Nobody sees them fall any more.
+            self.falling.clear();
+            return;
+        };
         let view = self.window.global::<ShelfView>();
         view.set_games(card.shelf.games.len() as i32);
         view.set_name(capitals(called(&card.drive)));
@@ -518,9 +525,30 @@ impl App {
         }
         view.set_stopping(card.stopping);
         view.set_left_out(card.refused.len() as i32);
+        view.set_can_remove(self.flow.can_remove());
+        // Going away, the question keeps its words until it is gone.
+        view.set_asks(!card.picked.is_empty());
+        if let Some(first) = card.shelf.games.iter().find(|game| card.picked.contains(&game.key)) {
+            view.set_picked(card.picked.len() as i32);
+            view.set_picked_name(capitals(&first.look.main_title));
+            view.set_picked_rest(first.look.rest_of_title.as_str().into());
+            view.set_picked_size(size(self.flow.picked_bytes()).into());
+        }
         let mut got = -1.0;
         match &card.work {
-            Work::Resting => view.set_band(Band::Resting),
+            // The art has to stop first, but the answer is seen at once.
+            _ if !card.going.is_empty() => {
+                let (title, done, of) = match &card.work {
+                    Work::Removing { title, done, of } => (title.as_str(), *done, *of),
+                    _ => ("", 0, card.going.len()),
+                };
+                view.set_band(Band::Removing);
+                view.set_title(title.into());
+                view.set_done(done as i32);
+                view.set_of(of as i32);
+                view.set_share(share(done as u64, of as u64));
+            }
+            Work::Resting | Work::Removing { .. } => view.set_band(Band::Resting),
             Work::Looking { done, of } => {
                 view.set_band(Band::Looking);
                 view.set_title(SharedString::new());
@@ -565,15 +593,28 @@ impl App {
         // The games on their way are the last spines, under the names they are known by so far.
         let coming: Vec<String> = self.flow.coming().into_iter().map(str::to_owned).collect();
         let mut games = card.shelf.games.clone();
+        // Those that are removed are seen until they have fallen out. One that would not go is still there.
+        for game in games.iter().filter(|game| card.going.contains(&game.key)) {
+            if !self.falling.iter().any(|falls| falls.key == game.key) {
+                self.falling.push(game.clone());
+            }
+        }
+        self.falling.retain(|game| {
+            card.going.contains(&game.key)
+                || !games.iter().any(|there| there.key == game.key) && !self.row.has_fallen(&game.key)
+        });
+        still_seen(&mut games, &self.falling, &self.keys);
         // Those whose art is still coming stand after the others, and so does one that the person looks at just then.
-        self.held.retain(|key| card.without_art.contains(key) || self.row.is_open(key));
+        self.held.retain(|key| {
+            card.without_art.contains(key) || self.row.is_open(key) || self.falling.iter().any(|game| game.key == *key)
+        });
         let more: Vec<GameKey> = card.without_art.iter().filter(|key| !self.held.contains(key)).cloned().collect();
         self.held.extend(more);
         self.held.retain(|key| games.iter().any(|game| game.key == *key));
         games.sort_by_key(|game| self.held.iter().position(|key| *key == game.key).map_or(0, |n| n + 1));
         let keys: Vec<GameKey> = games.iter().map(|g| g.key.clone()).collect();
         if keys != self.keys || self.held.len() != self.row.held() {
-            let new = matches!(card.work, Work::Copying { .. } | Work::Resting | Work::Art { .. });
+            let new = !matches!(card.work, Work::Looking { .. });
             self.row.set(
                 &keys.iter().collect::<Vec<_>>(),
                 self.held.len(),
@@ -585,7 +626,11 @@ impl App {
             self.glimpses.retain(|key, _| self.keys.contains(key));
         }
         self.row.coming(coming.len());
-        let mut faces: Vec<SpineFace> = games.iter().map(|game| self.face(game)).collect();
+        self.row.fall(|key| self.falling.iter().any(|game| game.key == *key));
+        let marked: Vec<GameKey> =
+            card.picked.iter().chain(self.falling.iter().map(|game| &game.key)).cloned().collect();
+        let mut faces: Vec<SpineFace> =
+            games.iter().map(|game| SpineFace { picked: marked.contains(&game.key), ..self.face(game) }).collect();
         // Where the last one was copied is an empty slot, and it closes.
         faces.push(SpineFace { field: INK, got: -1.0, ..Default::default() });
         // Counted from the end, so that none changes its color when the first is done.
@@ -623,6 +668,8 @@ impl App {
             system: game.system.map(name_of).unwrap_or_default().into(),
             known: game.known,
             damaged: game.damaged,
+            size: size(game.bytes).into(),
+            picked: false,
             field: color(look.colors.field),
             text_color: color(look.colors.text),
             has_foot: foot.is_some(),
@@ -658,6 +705,7 @@ impl App {
             exact: p.exact,
             open: p.open,
             flash: p.flash,
+            fall: p.fall,
             flies: p.flight.is_some(),
             flight_x: p.flight.map_or(0.0, |f| f.x),
             flight_width: p.flight.map_or(0.0, |f| f.width),
@@ -702,7 +750,10 @@ impl App {
     fn follow_clip(&mut self) {
         let seen = !self.hidden && self.flow.scene == Scene::Shelf && self.flow.over.is_none();
         let open = self.row.open().filter(|_| seen).and_then(|n| self.keys.get(n));
-        let game = open.and_then(|key| self.flow.card.as_ref()?.shelf.games.iter().find(|game| game.key == *key));
+        // The video of a game that is being removed must not be open again.
+        let card = self.flow.card.as_ref();
+        let game = open.filter(|key| card.is_some_and(|card| !card.going.contains(key)));
+        let game = game.and_then(|key| card?.shelf.games.iter().find(|game| game.key == *key));
         let wanted = game.and_then(|game| {
             let clip = game.look.clip.as_ref()?;
             Some(Wanted { key: game.key.clone(), path: clip.path.clone(), start: clip.start, end: clip.end })
@@ -767,6 +818,11 @@ impl App {
         self.window.set_away(self.away.at.max(0.0));
         let still = self.row.settle() && away;
         self.place();
+        let going = |key: &GameKey| self.flow.card.as_ref().is_some_and(|card| card.going.contains(key));
+        if self.falling.iter().any(|game| !going(&game.key) && self.row.has_fallen(&game.key)) {
+            // From here on the shelf closes.
+            return self.show_shelf();
+        }
         if still {
             self.window.global::<Motion>().set_running(false);
             self.window.global::<ShelfView>().set_moving(false);
@@ -791,6 +847,16 @@ impl App {
             self.follow_clip();
         }
         self.move_on();
+    }
+
+    /// The game at this place, or the open one, is picked to be removed, or let go of again.
+    pub fn pick_game(&mut self, place: Option<usize>) {
+        let Some(key) = place.or(self.row.open()).and_then(|n| self.keys.get(n)) else { return };
+        if self.flow.can_remove() {
+            self.sounds.play(Sound::SettingsClick);
+            self.flow.pick_game(key);
+            self.show();
+        }
     }
 
     // ---- files over the window
@@ -876,6 +942,10 @@ fn connect(window: &Companion) {
     shelf.on_settings(|| tell(Flow::settings));
     shelf.on_add(choose_files);
     shelf.on_eject(|| act(Flow::eject));
+    shelf.on_pick(|n| with_app(move |app| app.pick_game(Some(n as usize))));
+    shelf.on_pick_open(|| with_app(|app| app.pick_game(None)));
+    shelf.on_keep(|| act(Flow::keep));
+    shelf.on_remove(|| act(Flow::remove));
     shelf.on_stop(|| act(Flow::stop));
     shelf.on_update(|| act(Flow::update));
     shelf.on_notice_key(|| act(Flow::notice_key));
@@ -1024,6 +1094,17 @@ fn tell(what: impl FnOnce(&mut Flow) + 'static) {
         what(&mut app.flow);
         app.show();
     });
+}
+
+/// Puts games that are still falling out of the shelf back among the others, each where it stood `before`.
+fn still_seen(games: &mut Vec<CardGame>, falling: &[CardGame], before: &[GameKey]) {
+    for (n, key) in before.iter().enumerate() {
+        let gone = games.iter().all(|game| game.key != *key);
+        if let Some(game) = falling.iter().find(|game| gone && game.key == *key) {
+            let left = before[..n].iter().rev().find_map(|key| games.iter().position(|game| game.key == *key));
+            games.insert(left.map_or(0, |left| left + 1), game.clone());
+        }
+    }
 }
 
 /// The system's own window for picking files. The app goes on behind it.
@@ -1189,6 +1270,23 @@ mod tests {
         let names = ["USD", "SL64G", "", "SanDisk Ultra", "Ultra"].map(named);
         assert_eq!(names, ["SD card", "SD card", "SD card", "SanDisk Ultra", "Ultra"]);
         assert_eq!(called(&drive("USD", &["PI-SYSTEM", "BOOTY GAMES"])), "Booty SD");
+    }
+
+    #[test]
+    fn a_game_that_falls_is_seen_where_it_stood() {
+        use booty_outfit::Outfit;
+        let all = booty_outfit::pretend::Card::new("/nowhere", 5, Duration::ZERO).shelf().games;
+        let keys: Vec<GameKey> = all.iter().map(|game| game.key.clone()).collect();
+        for gone in [vec![0], vec![4], vec![0, 1, 3], vec![1, 2, 4], vec![0, 1, 2, 3, 4]] {
+            let falling: Vec<CardGame> = gone.iter().map(|&n| all[n].clone()).collect();
+            let mut games = all.clone();
+            games.retain(|game| !falling.contains(game));
+            still_seen(&mut games, &falling, &keys);
+            assert_eq!(games, all);
+            // Also when they are not gone yet.
+            still_seen(&mut games, &falling, &keys);
+            assert_eq!(games, all);
+        }
     }
 
     #[test]

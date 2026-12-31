@@ -12,6 +12,8 @@ use std::{
 
 /// A name that starts with a point is passed over by the door and by a scan.
 const LEFTOVER: &str = ".booty-part-";
+/// After that, in the name of a file whose game is being removed. The game's catalog number comes next.
+const GONE: &str = "gone-";
 /// Left free, for the folders themselves.
 const SPARE: u64 = 4_000_000;
 pub(crate) const PIECE: usize = 1 << 18;
@@ -84,16 +86,95 @@ impl Drive {
         Ok(())
     }
 
+    /// Takes a game's files off the shelf: all of them, or none if one will not go. They are still to be deleted, and
+    /// say whose they were until then.
+    pub fn set_aside(&self, files: &[PathBuf], game: i64) -> Result<Vec<PathBuf>, CardProblem> {
+        let mut aside: Vec<(&PathBuf, PathBuf)> = Vec::new();
+        for file in files {
+            let to = self.games().join(leftover(&format!("{GONE}{game}-")));
+            unlock(file);
+            match fs::rename(file, &to) {
+                Ok(()) => aside.push((file, to)),
+                // Somebody else was faster.
+                Err(error) if error.kind() == ErrorKind::NotFound && self.there() => {}
+                Err(error) => {
+                    let problem = self.problem(&error);
+                    for (file, aside) in aside {
+                        let _ = fs::rename(aside, file);
+                    }
+                    return Err(problem);
+                }
+            }
+        }
+        Ok(aside.into_iter().map(|(_, aside)| aside).collect())
+    }
+
+    /// Gives a game's file another name in its folder, unless that is taken.
+    pub fn rename(&self, file: &Path, name: &str) -> Result<bool, CardProblem> {
+        let to = file.with_file_name(name);
+        if to.exists() {
+            return Ok(false);
+        }
+        unlock(file);
+        fs::rename(file, to).map(|()| true).map_err(|error| self.problem(&error))
+    }
+
+    /// The games whose removal began and did not end.
+    pub fn half_removed(&self) -> Vec<i64> {
+        let entries = fs::read_dir(self.games()).into_iter().flatten().flatten();
+        let number = |name: &str| name.strip_prefix(LEFTOVER)?.strip_prefix(GONE)?.split('-').next()?.parse().ok();
+        entries.filter_map(|entry| number(&entry.file_name().to_string_lossy())).collect()
+    }
+
+    /// Deletes a file, if it is there.
+    pub fn delete(&self, file: &Path) -> Result<(), CardProblem> {
+        match fs::remove_file(file) {
+            Err(error) if error.kind() != ErrorKind::NotFound || !self.there() => Err(self.problem(&error)),
+            _ => Ok(()),
+        }
+    }
+
     /// Starts a file in a folder on the SD card, under a name of its own.
     pub fn begin(&self, folder: &Path) -> Result<Partial<'_>, CardProblem> {
-        static COUNT: AtomicU32 = AtomicU32::new(0);
         if !self.there() {
             return Err(CardProblem::Gone);
         }
-        let name = format!("{LEFTOVER}{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-        let path = folder.join(name);
+        let path = folder.join(leftover(""));
         let file = fs::create_dir_all(folder).and_then(|()| File::create(&path)).map_err(|e| self.problem(&e))?;
         Ok(Partial { drive: self, path, file: Some(file), hash: Sha1::new(), written: 0 })
+    }
+}
+
+/// Many old game files are marked read-only. Windows does not delete those, and a Mac does not even rename them.
+fn unlock(file: &Path) {
+    #[cfg(windows)]
+    if let Ok(mut marks) = fs::metadata(file).map(|about| about.permissions()) {
+        marks.set_readonly(false);
+        let _ = fs::set_permissions(file, marks);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        const UCHG: u32 = 2;
+        if fs::metadata(file).is_ok_and(|about| about.st_flags() & UCHG != 0) {
+            let _ = std::process::Command::new("/usr/bin/chflags").arg("nouchg").arg(file).status();
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = file;
+}
+
+/// A name that no other file has.
+fn leftover(what: &str) -> String {
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    format!("{LEFTOVER}{what}{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Has the names in a folder written for good. Not every system can do this to a folder. Where it cannot, the system
+/// does it by itself a little later.
+pub(crate) fn sync(folder: &Path) {
+    if let Ok(folder) = File::open(folder) {
+        let _ = folder.sync_all();
     }
 }
 
@@ -140,10 +221,7 @@ impl Partial<'_> {
     /// Gives a settled file its real name.
     pub fn name(self, path: &Path) -> Result<(), CardProblem> {
         fs::rename(&self.path, path).map_err(|error| self.drive.problem(&error))?;
-        // Not every system can do this to a folder. Where it cannot, the system does it by itself a little later.
-        if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
-            let _ = folder.sync_all();
-        }
+        path.parent().into_iter().for_each(sync);
         Ok(())
     }
 }

@@ -1,7 +1,7 @@
 import { Theme, Ink, Face } from "@booty/theme.slint";
 import { Words, Down, Fitted, Side } from "@booty/words.slint";
-import { Touch } from "@booty/block.slint";
-import { Key, Keyboard, Cue } from "../parts/key.slint";
+import { Block, Touch } from "@booty/block.slint";
+import { Key, Keyboard, Cue, Hear } from "../parts/key.slint";
 import { DropZone, ZoneLook } from "../parts/drop.slint";
 import { SdCard } from "../parts/sd.slint";
 import { Lead, Room } from "../parts/lead.slint";
@@ -15,6 +15,9 @@ export struct SpineFace {
     system: string,
     known: bool,
     damaged: bool,
+    size: string,
+    // To be removed, or on its way out.
+    picked: bool,
     field: color,
     text-color: color,
     foot: image,
@@ -33,6 +36,8 @@ export struct SpinePlace {
     open: float,
     // White, as after a hit: a game that has just been copied.
     flash: float,
+    // How far it has fallen out of the shelf.
+    fall: float,
     // It is on its way here from where it was copied. Its place is an empty slot until then.
     flies: bool,
     flight-x: length,
@@ -46,7 +51,7 @@ export struct ClipFace {
     runs: bool,
 }
 
-export enum Band { resting, looking, copying, art }
+export enum Band { resting, looking, copying, art, removing }
 export enum Notice { none, sign-in, tomorrow, offline, full, no-art, other }
 
 export global ShelfView {
@@ -96,6 +101,17 @@ export global ShelfView {
     // Games that were dropped and not copied.
     in property <int> left-out;
 
+    // Games can be picked to be removed. While some are, the shelf asks about them.
+    in property <bool> can-remove;
+    in property <bool> asks;
+    in property <int> picked;
+    // The first of them, in capitals.
+    in property <string> picked-name;
+    // The rest of its title: some games differ in nothing else.
+    in property <string> picked-rest;
+    // What all of them take.
+    in property <string> picked-size;
+
     callback settings;
     callback add;
     callback eject;
@@ -103,6 +119,11 @@ export global ShelfView {
     callback update;
     callback notice-key;
     callback see-left-out;
+    // Picks the game at this place, or the open one. Picked again, it is let go of.
+    callback pick(int);
+    callback pick-open();
+    callback keep;
+    callback remove;
     callback pointed(length);
     callback left;
     callback turned(length);
@@ -110,23 +131,50 @@ export global ShelfView {
     callback sized(length, length, length, length);
 }
 
+// Whether a game is to be removed: an empty box, or a cross.
+component Mark inherits Rectangle {
+    in property <bool> picked;
+    in property <color> ink;
+    property <length> thick: max(3px, root.width * 0.13);
+    height: self.width;
+    if !root.picked: Rectangle { border-width: root.thick; border-color: root.ink; }
+    if root.picked: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: root.ink;
+        stroke-width: root.thick * 1.7;
+        commands: "M 0 0 L 100 100 M 100 0 L 0 100";
+    }
+}
+
 component Spine inherits Rectangle {
+    // Remove this one, or keep it after all.
+    callback pick;
     in property <SpineFace> face;
     in property <SpinePlace> place;
     in property <ClipFace> clip-face;
     in property <length> foot;
     property <bool> coming: root.face.got >= 0;
-    property <color> words: root.place.flash > 0.5 ? Theme.ink : root.coming ? Theme.white : root.face.text-color;
+    // A picked game is red, whatever color it has. Every other one is darker, to tell two apart that stand side by side.
+    in property <bool> darker;
+    property <float> marked: root.face.picked ? 1 : 0;
+    animate marked { duration: 90ms; }
+    property <color> field: #000000.mix(Theme.red, root.darker ? 0.18 : 0).mix(root.face.field, root.marked);
+    property <color> on: root.marked > 0.5 ? Theme.white : root.face.text-color;
+    property <color> words: root.place.flash > 0.5 ? Theme.ink : root.coming ? Theme.white : root.on;
     property <length> up: root.height - root.foot;
     // Its lettering goes by the width before that was fitted to whole pixels, or it would tremble.
-    property <length> closed: min(root.place.exact, 118px);
+    // Closed, it is 118px wide or a little more: a shelf that almost reaches the last column goes all the way.
+    property <length> closed: min(root.place.exact, 140px);
     // The spine turns away to the left over the first third of the way open, as on the door.
     property <length> turned: root.closed * min(1, root.place.open * 3);
     x: root.place.x;
     width: root.place.width;
     clip: true;
     background: root.place.flies ? Theme.ink
-        : Theme.white.mix(root.coming ? #000000.mix(root.face.field, 0.62) : root.face.field, root.place.flash);
+        : Theme.white.mix(root.coming ? #000000.mix(root.face.field, 0.62) : root.field, root.place.flash);
 
     // A game on its way fills with its color from the bottom, as far as it has been copied.
     if root.coming: Rectangle {
@@ -163,7 +211,7 @@ component Spine inherits Rectangle {
             y: root.up;
             width: 100%;
             height: root.foot;
-            background: Theme.white.mix(Theme.tone(root.face.field, root.face.text-color, 0.22), root.place.flash);
+            background: Theme.white.mix(Theme.tone(root.field, root.on, 0.22), root.place.flash);
             clip: true;
             Image {
                 x: 0px;
@@ -173,6 +221,24 @@ component Spine inherits Rectangle {
                 height: 100%;
                 source: root.face.foot;
                 image-fit: cover;
+            }
+            // While the shelf asks which games go, every one can be marked here.
+            Rectangle {
+                property <bool> here: ShelfView.asks || root.face.picked;
+                x: 0px;
+                y: self.here ? 0px : root.foot;
+                animate y { duration: 180ms; easing: ease-out; }
+                visible: self.y < root.foot;
+                width: 100%;
+                height: 100%;
+                background: root.face.picked ? #000000.mix(Theme.white, root.darker ? 0.1 : 0) : Theme.tone(root.face.field, root.face.text-color, 0.22);
+                Mark {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: round(min(root.closed * 0.46, root.foot * 0.4) / 1px) * 1px;
+                    picked: root.face.picked;
+                    ink: root.face.picked ? Theme.red : root.face.text-color;
+                }
             }
         }
     }
@@ -184,8 +250,13 @@ component Spine inherits Rectangle {
         width: max(root.width, ShelfView.full);
         height: 100%;
         property <length> picture: round(ShelfView.full * 3 / 4 / 1px) * 1px;
-        property <length> below: root.height - self.picture;
-        background: root.face.field;
+        property <length> below: root.height - self.picture - self.line;
+        // A slim line along the foot. It is not there while games are copied.
+        property <length> line: !ShelfView.can-remove ? 0px : round(clamp((root.height - self.picture) * 0.27, 32px, 56px) / 1px) * 1px;
+        animate line { duration: 160ms; easing: ease-out; }
+        // Between the name and the words under it. In a small window everything moves closer.
+        property <length> gap: clamp(self.below * 0.17, 12px, 24px);
+        background: root.field;
         // Gameplay keeps its shape and has nothing over it.
         Rectangle {
             x: 0px;
@@ -203,23 +274,55 @@ component Spine inherits Rectangle {
         }
         name := Fitted {
             x: Theme.margin;
-            y: opened.picture + (opened.below - self.tall - 24px - 24px * Theme.cap) / 2;
+            y: opened.picture + (opened.below - self.tall - opened.gap - 24px * Theme.cap) / 2;
             text: root.face.main;
             room: max(10px, ShelfView.full - 2 * Theme.margin);
             largest: max(12px, min(66px, opened.below * 0.4));
-            color: root.face.text-color;
+            color: root.on;
         }
-        system := Words { x: Theme.margin; y: name.y + name.tall + 24px; size: 24px; color: root.face.text-color;
+        system := Words { x: Theme.margin; y: name.y + name.tall + opened.gap; size: 24px; color: root.on;
             text: root.face.damaged ? @tr("Damaged. Add another copy.") : root.face.known ? root.face.system : @tr("Booty does not know this one. It still plays."); }
         Words {
             x: ShelfView.full - Theme.margin;
-            y: name.y + name.tall + 24px + (24px - self.size) * Theme.cap;
+            y: name.y + name.tall + opened.gap + (24px - self.size) * Theme.cap;
             text: root.face.facts;
             // Long ones are smaller, beside the words at the left.
             size: min(24px, max(1px, ShelfView.full - 2 * Theme.margin - 24px * Ink.width(system.text, Face.body) - 28px)
                 / max(0.1, Ink.width(self.text, Face.body)));
             side: Side.right;
-            color: root.face.text-color;
+            color: root.on;
+        }
+        line := Block {
+            x: 0px;
+            y: root.height - self.height;
+            width: 100%;
+            height: opened.line;
+            kept: false;
+            enabled: ShelfView.can-remove;
+            property <color> calm: Theme.tone(root.field, root.on, 0.22);
+            fill: self.pointed ? Theme.tone(self.calm, root.on, 0.16) : self.calm;
+            text-color: root.on;
+            property <length> up: (self.height - 24px * Theme.cap) / 2;
+            accessible-role: button;
+            accessible-label: verb.text;
+            accessible-action-default => { root.pick(); }
+            tapped => { root.pick(); }
+            verb := Words {
+                x: Theme.margin;
+                y: line.up;
+                text: root.face.picked ? @tr("Keep this one") : ShelfView.asks ? @tr("Remove this one too") : @tr("Remove");
+                face: Face.label;
+                size: 24px;
+                color: line.now-color;
+            }
+            Words {
+                x: ShelfView.full - Theme.margin;
+                y: line.up;
+                text: root.face.size;
+                size: 24px;
+                side: Side.right;
+                color: line.now-color;
+            }
         }
     }
 }
@@ -236,13 +339,15 @@ component Level inherits Rectangle {
 component Bottom inherits Rectangle {
     // The room its keys take at the right.
     in property <length> keys;
-    property <bool> busy: ShelfView.band == Band.copying;
+    property <bool> copies: ShelfView.band == Band.copying;
+    property <bool> removes: ShelfView.band == Band.removing;
+    property <bool> busy: root.copies || root.removes;
     property <length> wide: root.width - root.keys;
-    background: root.busy ? Theme.pink : Theme.char(0.12);
+    background: root.copies ? Theme.pink : root.removes ? Theme.red : Theme.char(0.12);
     clip: true;
     // How full it is, and how far the work is, are two things: neither turns into the other.
     if ShelfView.band == Band.resting: Level { x: 0px; width: root.wide * ShelfView.used; fill: Theme.char(0.24); }
-    if ShelfView.band == Band.copying: Level { x: 0px; width: root.wide * ShelfView.share; fill: #000000.mix(Theme.pink, 0.22); }
+    if root.busy: Level { x: 0px; width: root.wide * ShelfView.share; fill: #000000.mix(root.background, 0.22); }
     if ShelfView.band == Band.looking || ShelfView.band == Band.art: Level { x: 0px; width: root.wide * ShelfView.share; fill: Theme.purple; }
     // Green twice, and then it stays for as long as the news is new.
     property <bool> fresh: ShelfView.fresh && ShelfView.band == Band.resting;
@@ -263,7 +368,7 @@ component Bottom inherits Rectangle {
         x: Theme.margin;
         y: (root.height - self.tall - 22px - 24px * Theme.cap) / 2;
         text: ShelfView.band == Band.copying ? @tr("COPYING") : ShelfView.band == Band.art ? @tr("GETTING THE ART")
-            : ShelfView.band == Band.looking ? @tr("LOOKING")
+            : ShelfView.band == Band.looking ? @tr("LOOKING") : root.removes ? @tr("REMOVING")
             : root.fresh && ShelfView.added > 0 ? @tr("1 GAME ADDED" | "{n} GAMES ADDED" % ShelfView.added) : ShelfView.name;
         room: root.wide - 2 * Theme.margin;
         largest: root.height * (root.busy ? 0.475 : 0.375);
@@ -272,11 +377,11 @@ component Bottom inherits Rectangle {
     right := Words {
         x: root.wide - Theme.margin;
         y: name.y + name.tall + 22px;
-        text: ShelfView.stopping ? @tr("Stopping")
+        text: ShelfView.stopping && !root.removes ? @tr("Stopping")
             : ShelfView.band == Band.resting ? (ShelfView.free == "" ? "" : @tr("{} free", ShelfView.free))
-            : ShelfView.band != Band.looking ? (ShelfView.minutes > 0 ? @tr("{n} minute to go" | "{n} minutes to go" % ShelfView.minutes)
+            : ShelfView.band != Band.looking && !root.removes ? (ShelfView.minutes > 0 ? @tr("{n} minute to go" | "{n} minutes to go" % ShelfView.minutes)
                 : ShelfView.seconds > 0 ? @tr("{n} second to go" | "{n} seconds to go" % ShelfView.seconds) : "")
-            : ShelfView.of > 0 ? @tr("{0} of {1}", ShelfView.done, ShelfView.of) : "";
+            : ShelfView.of > (root.removes ? 1 : 0) ? @tr("{0} of {1}", ShelfView.done, ShelfView.of) : "";
         size: 24px;
         side: Side.right;
         color: Theme.white;
@@ -296,6 +401,67 @@ component Bottom inherits Rectangle {
             size: 24px;
             color: Theme.white;
         }
+    }
+}
+
+// Over the bar at the bottom: whether the picked games are to go. Nothing goes without this.
+component Question inherits Rectangle {
+    in property <length> key;
+    // One of the two is chosen.
+    callback answered;
+    property <bool> one: ShelfView.picked == 1;
+    property <length> wide: root.width - 2 * root.key;
+    background: Theme.red;
+    clip: true;
+    // What is under it is not to be reached.
+    TouchArea { }
+    name := Fitted {
+        x: Theme.margin;
+        y: (root.height - self.tall - 22px - 24px * Theme.cap) / 2;
+        text: root.one ? @tr("REMOVE {}?", ShelfView.picked-name) : @tr("REMOVE {} GAMES?", ShelfView.picked);
+        room: root.wide - 2 * Theme.margin;
+        largest: root.height * 0.375;
+        color: Theme.white;
+    }
+    Words {
+        x: Theme.margin;
+        y: name.y + name.tall + 22px + (24px - self.size) * Theme.cap;
+        text: !root.one ? @tr("Nothing brings them back.")
+            : ShelfView.picked-rest == "" ? @tr("Nothing brings it back.") : @tr("{}. Nothing brings it back.", ShelfView.picked-rest);
+        size: min(24px, max(1px, root.wide - 2 * Theme.margin - 24px * Ink.width(frees.text, Face.body) - 24px)
+            / max(0.1, Ink.width(self.text, Face.body)));
+        color: Theme.white;
+    }
+    frees := Words {
+        x: root.wide - Theme.margin;
+        y: name.y + name.tall + 22px;
+        text: @tr("Frees {}", ShelfView.picked-size);
+        size: 24px;
+        side: Side.right;
+        color: Theme.white;
+    }
+    Key {
+        x: root.wide;
+        width: root.key;
+        height: 100%;
+        text: root.one ? @tr("Keep it") : @tr("Keep them");
+        cue: Cue.back;
+        fill: Theme.char(0.12);
+        enabled: ShelfView.asks;
+        go => { ShelfView.keep(); root.answered(); }
+    }
+    Key {
+        x: root.wide + root.key;
+        width: root.key;
+        height: 100%;
+        big: true;
+        most: 56px;
+        text: @tr("REMOVE");
+        near: Cue.eject;
+        fill: Theme.yellow;
+        text-color: Theme.ink;
+        enabled: ShelfView.asks;
+        go => { ShelfView.remove(); root.answered(); }
     }
 }
 
@@ -333,18 +499,38 @@ export component Shelf inherits Rectangle {
         key-pressed(event) => {
             if (event.text == Key.LeftArrow) { Keyboard.used = true; ShelfView.step(-1); return accept; }
             if (event.text == Key.RightArrow) { Keyboard.used = true; ShelfView.step(1); return accept; }
+            // Picks the open game. A Mac's delete key is the others' Backspace.
+            if (event.text == Key.Delete || event.text == Key.Backspace || (ShelfView.asks && (event.text == Key.Return || event.text == " "))) {
+                Keyboard.used = true;
+                ShelfView.pick-open();
+                return accept;
+            }
             reject
         }
         Rectangle {
             clip: true;
-            for face[n] in ShelfView.faces: Spine {
-                visible: self.x < row.width && self.x + self.width > 0px;
-                y: 0px;
-                height: 100%;
-                face: face;
-                place: ShelfView.places[n];
-                clip-face: ShelfView.clips[n];
-                foot: root.tall * 0.283;
+            TouchArea {
+                changed mouse-x => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } }
+                changed has-hover => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } else { ShelfView.left(); } }
+                pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
+                // Once it asks, a click anywhere on a game is enough.
+                clicked => { if (ShelfView.asks) { ShelfView.pick-open(); } }
+                scroll-event(event) => {
+                    ShelfView.turned(abs(event.delta-x) > abs(event.delta-y) ? event.delta-x : event.delta-y);
+                    accept
+                }
+                for face[n] in ShelfView.faces: Spine {
+                    property <float> fall: ShelfView.places[n].fall;
+                    visible: self.x < row.width && self.x + self.width > 0px && self.fall < 1;
+                    y: round(row.height * self.fall / 1px) * 1px;
+                    height: row.height;
+                    face: face;
+                    place: ShelfView.places[n];
+                    clip-face: ShelfView.clips[n];
+                    foot: root.tall * 0.283;
+                    darker: mod(n, 2) == 1;
+                    pick => { ShelfView.pick(n); }
+                }
             }
             // Over the others, lifted out of the shelf.
             for face[n] in ShelfView.faces: Rectangle {
@@ -355,18 +541,9 @@ export component Shelf inherits Rectangle {
                     face: face;
                     place: {
                         x: parent.place.flight-x, width: round(parent.place.flight-width / 1px) * 1px, exact: parent.place.flight-width,
-                        open: 0, flash: parent.place.flash, flies: false, flight-x: 0px, flight-width: 0px, lift: 0,
+                        open: 0, flash: parent.place.flash, fall: 0, flies: false, flight-x: 0px, flight-width: 0px, lift: 0,
                     };
                     foot: root.tall * 0.283;
-                }
-            }
-            TouchArea {
-                changed mouse-x => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } }
-                changed has-hover => { if (self.has-hover) { ShelfView.pointed(self.mouse-x); } else { ShelfView.left(); } }
-                pointer-event(event) => { if (event.kind == PointerEventKind.down) { Touch.landed(); } }
-                scroll-event(event) => {
-                    ShelfView.turned(abs(event.delta-x) > abs(event.delta-y) ? event.delta-x : event.delta-y);
-                    accept
                 }
             }
         }
@@ -432,8 +609,8 @@ export component Shelf inherits Rectangle {
                         | "ScreenScraper has a daily limit. {n} games are still waiting." % ShelfView.notice-count)
                 : ShelfView.notice == Notice.offline ? @tr("The games are safe. The art comes when you are back online.")
                 : ShelfView.notice == Notice.full
-                    ? @tr("{n} game did not go on. Take an SD card with more room."
-                        | "{n} games did not go on. Take an SD card with more room." % ShelfView.notice-count)
+                    ? @tr("{n} game did not go on. Remove some, or take an SD card with more room."
+                        | "{n} games did not go on. Remove some, or take an SD card with more room." % ShelfView.notice-count)
                 : ShelfView.notice == Notice.no-art ? @tr("This copy cannot sign in to ScreenScraper. Do not hand it on.")
                 : ShelfView.notice-text;
             size: min(24px, trouble.room / max(0.1, Ink.width(self.text, Face.body)));
@@ -476,6 +653,7 @@ export component Shelf inherits Rectangle {
         width: root.key;
         height: root.band;
         text: @tr("{} left out", ShelfView.left-out);
+        enabled: !root.covered;
         size: 30px;
         fill: Theme.char(0.34);
         go => { ShelfView.see-left-out(); }
@@ -486,6 +664,7 @@ export component Shelf inherits Rectangle {
         width: root.key;
         height: root.band;
         text: ShelfView.old-app ? @tr("Get the new app") : @tr("Update Booty");
+        enabled: !root.covered;
         size: 30px;
         fill: Theme.green;
         text-color: Theme.white;
@@ -504,7 +683,7 @@ export component Shelf inherits Rectangle {
         text: @tr("EJECT");
         fill: Theme.yellow;
         text-color: Theme.ink;
-        enabled: !ShelfView.stopping;
+        enabled: !ShelfView.stopping && !root.covered;
         cue: Cue.eject;
         raise: self.out * self.height * 0.17;
         go => { ShelfView.eject(); }
@@ -514,5 +693,20 @@ export component Shelf inherits Rectangle {
             width: parent.height * 0.5;
             visible: eject.out > 0;
         }
+    }
+
+    // The question lies over the bottom keys, and the keyboard is not to reach them under it.
+    property <bool> covered: ShelfView.asks;
+    changed covered => { if (root.covered) { row.focus(); } }
+    // How much of the question is still below the window.
+    property <float> away: ShelfView.asks ? 0 : 1;
+    animate away { duration: 200ms; easing: ease-out; }
+    if root.away < 1: Question {
+        x: 0px;
+        y: root.full + round(root.band * root.away / 1px) * 1px;
+        width: 100%;
+        height: root.band;
+        key: root.key;
+        answered => { row.focus(); }
     }
 }

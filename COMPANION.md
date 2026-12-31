@@ -9,6 +9,8 @@ A free desktop app for Mac, Windows and Linux. It makes a Booty SD card, and put
 3. **The art follows.** For the games on the SD card, and no others, it downloads the art, logos and gameplay video into `Art`.
 4. **Eject.** The SD card goes in the Pi, and it works.
 
+Games can go again, too. Point at one and press Remove. The bar along the bottom asks, names the game and says how much room that frees. While it asks, a click on any other game adds it, so ten go as easily as one. Only a yes deletes anything. It is only here that games are removed: Booty on the Pi never deletes one.
+
 Files dragged onto the SD card by hand work too: the app finds games there that have no art yet and gets it.
 
 ## Decided
@@ -98,7 +100,8 @@ If nothing happens, start it in a terminal and read what it says. It needs `fuse
 2. An SD card pulled out, a full SD card, a lost connection or a quit at any instant leaves something the app can recognize and carry on from. Files are written under a temporary name, synced, checked, then renamed.
 3. Making an SD card again erases favorites and games: say so. Updating an SD card is a different act, and keeps them.
 4. Everything downloaded is checked against the catalog's checksum when it has one. All input is hostile.
-5. A person's own files are never moved, changed or deleted.
+5. A person's own files on their computer are never moved, changed or deleted. A game on the SD card is deleted only when they picked it and said yes. It goes with all its files and its art, but not the art that another game there shows. Its favorite and settings stay on the SD card, for when it is added again.
+6. Each game is removed whole or not at all. Its files are renamed first, so it is off the shelf at once, and then deleted. If the SD card comes out in between, the next opening finishes it.
 
 ## Sounds
 

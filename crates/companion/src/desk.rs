@@ -8,7 +8,7 @@ use crate::{
     report,
 };
 use booty_cardmaker::{CardMaker, Download, Drive, Event, Job, Problem, Watch};
-use booty_outfit::{AddStep, ArtStep, Cancel, Login, OpenProblem, Outfit, Shelf, Site, Stopped};
+use booty_outfit::{AddStep, ArtStep, Cancel, GameKey, Login, OpenProblem, Outfit, Shelf, Site, Stopped};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -77,6 +77,7 @@ fn note(news: &News) {
         News::Opened(end) => log::info!("the SD card is open: {end:?}"),
         News::Scanned(Err(why)) => log::warn!("the SD card was not read: {why:?}"),
         News::Added(report, ..) => log::info!("copied: {report:?}"),
+        News::Removed(report, ..) => log::info!("removed: {report:?}"),
         News::ArtDone(report, ..) => log::info!("the art: {report:?}"),
         News::SignedIn(end) => log::info!("signed in: {:?}", end.as_ref().map(|_| ())),
         News::Ejected(end) => log::info!("ejected: {end:?}"),
@@ -126,7 +127,7 @@ impl Desk {
         round == ALWAYS || round == self.round
     }
 
-    /// The next eject waits for these.
+    /// The next eject or removal waits for these.
     pub fn wait_for(&mut self, leaving: Vec<JoinHandle<()>>) {
         self.leaving = leaving;
     }
@@ -148,6 +149,7 @@ impl Desk {
             Order::Open(drive) => self.open(drive),
             Order::Add(files) => self.add(files),
             Order::Art => self.art(),
+            Order::Remove(games) => self.remove(games),
             Order::StopAdding => self.adding.cancel(),
             Order::Stop => {
                 self.cancel.cancel();
@@ -324,6 +326,20 @@ impl Desk {
             });
             let _turn = held(&shared.shelf);
             tell(News::Added(report, outfit.shelf(), outfit.space().ok()));
+        });
+    }
+
+    fn remove(&mut self, games: Vec<GameKey>) {
+        let Some(outfit) = self.outfit() else { return };
+        self.cancel = Cancel::new();
+        let (tell, shared, cancel) = (self.teller(), self.shared.clone(), self.cancel.clone());
+        let leaving = std::mem::take(&mut self.leaving);
+        thread::spawn(move || {
+            // A video that is still open would keep its room, and on Windows its name too.
+            leaving.into_iter().for_each(|reader| drop(reader.join()));
+            let report = outfit.remove(&games, &cancel, &mut |step| tell(News::Removing(step)));
+            let _turn = held(&shared.shelf);
+            tell(News::Removed(report, outfit.shelf(), outfit.space().ok()));
         });
     }
 

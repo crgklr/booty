@@ -307,6 +307,7 @@ impl Library {
                 .map(|i| (i.game.title.clone(), i.files.iter().map(name).collect()))
                 .collect(),
             skipped,
+            leaning: folder::leaning(&self.catalog, known),
         }
     }
 

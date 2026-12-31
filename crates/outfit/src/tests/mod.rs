@@ -3,6 +3,7 @@
 mod adding;
 mod art;
 mod made_up;
+mod removing;
 mod server;
 
 use crate::{

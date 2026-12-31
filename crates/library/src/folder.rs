@@ -47,6 +47,18 @@ pub struct ScanReport {
     pub twice: Vec<(String, Vec<String>)>,
     /// Files that are not game files, and folders that could not be opened.
     pub skipped: Vec<String>,
+    pub leaning: Vec<Leaning>,
+}
+
+/// A file that could be any of several versions, and is taken for this one only because other files are the likelier ones.
+/// Without those it would be taken for one of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Leaning {
+    pub path: PathBuf,
+    pub key: GameKey,
+    pub others: Vec<GameKey>,
+    /// In small letters. Under one of these it is this version whatever else is there.
+    pub filenames: Vec<String>,
 }
 
 pub(crate) struct Found {
@@ -173,6 +185,20 @@ pub(crate) fn identify_all(catalog: &Catalog, known: &[(Found, FileFacts)]) -> V
         (key, by)
     };
     found.into_iter().enumerate().map(choose).collect()
+}
+
+pub(crate) fn leaning(catalog: &Catalog, known: &[(Found, FileFacts)]) -> Vec<Leaning> {
+    let leans = |((file, facts), (key, _)): (&(Found, FileFacts), (GameKey, MatchedBy))| {
+        let (guess, found) = identify(catalog, file, facts);
+        let versions = std::iter::once(guess).chain(found.others.into_iter().map(GameKey::Catalog));
+        let others: Vec<GameKey> = versions.take_while(|version| *version != key).collect();
+        let GameKey::Catalog(id) = key else { return None };
+        let names = catalog.matcher.filenames.iter().filter(|(_, game)| **game == id);
+        let mut filenames: Vec<String> = names.map(|(name, _)| name.clone()).collect();
+        filenames.sort();
+        (!others.is_empty()).then(|| Leaning { path: file.path.clone(), key, others, filenames })
+    };
+    known.iter().zip(identify_all(catalog, known)).filter_map(leans).collect()
 }
 
 /// The title of a file nobody knows.

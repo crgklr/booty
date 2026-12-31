@@ -13,13 +13,13 @@ use std::{
 /// One opened SD card. The real one is `Card`; [`crate::pretend::Card`] acts it out.
 ///
 /// Calls may come from any thread. `add` and `fetch_art` can go on at the same time. Two of the same wait for one
-/// another, and `scan` waits for both; the rest never wait.
+/// another, and `scan` and `remove` wait for both; the rest never wait.
 /// `step` is always called on the thread that made the call.
 pub trait Outfit: Send + Sync {
     /// The drive's folder, as given to `open`.
     fn folder(&self) -> &Path;
 
-    /// What is on it as of the last `scan`, `add` or `fetch_art`. From memory. Empty before the first scan.
+    /// What is on it as of the last `scan`, `add`, `remove` or `fetch_art`. From memory. Empty before the first scan.
     fn shelf(&self) -> Shelf;
 
     fn space(&self) -> Result<Space, CardProblem>;
@@ -30,6 +30,10 @@ pub trait Outfit: Send + Sync {
     /// Copies games in from files, folders and zip files. The originals are only read.
     /// One bad file never stops the rest: see [`AddReport::refused`].
     fn add(&self, dropped: &[PathBuf], cancel: &Cancel, step: &mut dyn FnMut(AddStep)) -> AddReport;
+
+    /// Deletes these games: every file of each, and the art that no other game on the SD card shows. Nothing brings
+    /// them back, so ask first. Each goes whole or not at all, and cancelling stops before the next one.
+    fn remove(&self, games: &[GameKey], cancel: &Cancel, step: &mut dyn FnMut(Removing)) -> RemoveReport;
 
     /// Downloads what the games on the SD card lack, and nothing for other games. What is there already is kept,
     /// so calling it again carries on where it stopped. Without a login only the pictures from IGDB come.
@@ -189,6 +193,23 @@ pub enum Refused {
     Unreadable,
     #[error("It is not on this computer. Copy it here first, then drop the copy.")]
     Elsewhere,
+}
+
+// ---- removing games
+
+/// This one is going now, after `done` others.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Removing {
+    pub title: String,
+    pub done: usize,
+    pub of: usize,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RemoveReport {
+    pub removed: Vec<GameKey>,
+    /// Why it ended early. The games that are not in `removed` are as they were.
+    pub stopped: Option<Stopped>,
 }
 
 // ---- art

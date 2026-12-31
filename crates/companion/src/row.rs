@@ -17,6 +17,9 @@ const PUSH: Feel = Feel { speed: 17.0, damping: 0.78 };
 const SLIDE: Feel = Feel { speed: 15.0, damping: 1.0 };
 const FLY: Feel = Feel { speed: 13.0, damping: 1.0 };
 const FLASH: f32 = 0.22;
+/// A game that is removed falls out of the shelf. It aims lower than that, so that it is still fast when it is out.
+const FALL: Feel = Feel { speed: 13.0, damping: 1.0 };
+const BELOW: f32 = 1.15;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Place {
@@ -26,6 +29,8 @@ pub struct Place {
     pub exact: f32,
     pub open: f32,
     pub flash: f32,
+    /// How far it has fallen out of the shelf, from 0 to 1.
+    pub fall: f32,
     /// A game on its way from where it was copied to its own place: where it is drawn meanwhile.
     pub flight: Option<Flight>,
 }
@@ -61,8 +66,9 @@ struct Item {
     fly: Option<Fly>,
     /// It stands where it was copied, after all the others, until its art is there.
     held: bool,
-    /// Another stood before it and flew away: that place closes.
+    /// Another stood before it, and flew away or was removed: that place closes.
     gap: Spring,
+    fall: Spring,
 }
 
 /// From where it was copied, with the width it had there, to its place: `way` goes from 0 to 1.
@@ -72,11 +78,18 @@ struct Fly {
     way: Spring,
 }
 
+impl Item {
+    fn falls(&self) -> bool {
+        self.fall.target > 0.0
+    }
+}
+
 pub struct Row {
     items: Vec<Item>,
     /// The game being copied and those after it stand at the end.
     coming: Vec<Spring>,
-    /// The one that has just been copied closes here, as the game opens in its own place.
+    /// The one that has just been copied closes here, as the game opens in its own place. So does the last of the games
+    /// when it is removed.
     leaving: Spring,
     /// The drop zone: the rest of the shelf, and never less than `zone`.
     room: Spring,
@@ -127,16 +140,23 @@ impl Default for Row {
 
 impl Row {
     /// Takes in what is on the SD card now. A game that is `new` turns white as after a hit. The last `held` of them wait
-    /// where they were copied. The others fly from there to their places, or grow in.
+    /// where they were copied. The others fly from there to their places, or grow in. Where one is gone, the gap closes.
     pub fn set(&mut self, keys: &[&GameKey], held: usize, new: bool) {
         let open = self.open.and_then(|n| self.items.get(n)).map(|item| item.key.clone());
         let mut edge = -self.scroll.at;
         let mut before: Vec<(f32, Item)> = Vec::new();
-        for item in std::mem::take(&mut self.items) {
+        let mut hole = 0.0;
+        for mut item in std::mem::take(&mut self.items) {
+            if !keys.contains(&&item.key) {
+                hole += item.gap.at.max(0.0) + item.width.at.max(0.0);
+                continue;
+            }
+            item.gap.at += std::mem::take(&mut hole);
             let x = edge + item.gap.at.max(0.0);
             edge = x + item.width.at.max(0.0);
             before.push((x, item));
         }
+        self.leaving.at += hole;
         let copied = self.coming.first().filter(|_| new).map(|first| (edge + self.leaving.at.max(0.0), *first));
         let fly = |from: f32, width: f32| Fly { from, width, way: Spring { target: 1.0, ..Spring::resting(0.0) } };
         let still = Spring::resting(0.0);
@@ -162,6 +182,7 @@ impl Row {
                         fly: None,
                         held,
                         gap: still,
+                        fall: still,
                     };
                     match copied {
                         Some((_, first)) if held && !self.turned => {
@@ -182,6 +203,21 @@ impl Row {
         if !new {
             self.rest();
         }
+    }
+
+    /// These games fall out of the shelf. One that did, and is not among them any more, comes back up.
+    pub fn fall(&mut self, gone: impl Fn(&GameKey) -> bool) {
+        for item in &mut self.items {
+            item.fall.target = if gone(&item.key) { BELOW } else { 0.0 };
+        }
+        if self.open.is_some_and(|n| self.items[n].falls()) {
+            self.set_open(None);
+        }
+    }
+
+    /// Nothing of this game can be seen any more.
+    pub fn has_fallen(&self, key: &GameKey) -> bool {
+        !self.items.iter().any(|item| item.key == *key && item.fall.at < 1.0)
     }
 
     /// Whether any of this game can be seen open.
@@ -291,6 +327,7 @@ impl Row {
     }
 
     fn set_open(&mut self, open: Option<usize>) {
+        let open = open.filter(|&n| !self.items[n].falls());
         if open == self.open {
             return;
         }
@@ -349,7 +386,7 @@ impl Row {
     }
 
     fn rest(&mut self) {
-        for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open]) {
+        for spring in self.items.iter_mut().flat_map(|item| [&mut item.width, &mut item.open, &mut item.fall]) {
             *spring = Spring::resting(spring.target);
         }
         for item in &mut self.items {
@@ -369,6 +406,7 @@ impl Row {
             item.width.step(dt, PUSH);
             item.gap.step(dt, PUSH);
             item.open.step(dt, Feel { damping: 1.0, ..PUSH });
+            item.fall.step(dt, FALL);
             item.flash = (item.flash - dt / FLASH).max(0.0);
             if let Some(fly) = &mut item.fly {
                 fly.way.step(dt, FLY);
@@ -394,7 +432,7 @@ impl Row {
         let mut still = true;
         for item in &mut self.items {
             still &= item.width.settle(0.3) & item.open.settle(0.004) & (item.flash == 0.0) & item.fly.is_none();
-            still &= item.gap.settle(0.3);
+            still &= item.gap.settle(0.3) & item.fall.settle(0.004);
         }
         for spring in self.coming.iter_mut().chain([&mut self.leaving]) {
             still &= spring.settle(0.3);
@@ -405,7 +443,7 @@ impl Row {
     /// The games in order, then the one leaving and those on their way, and the drop zone. On whole pixels, so no seam ever shows.
     pub fn places(&self) -> (Vec<Place>, Vec<Place>, Zone) {
         let mut edge = -self.scroll.at;
-        let mut place = |gap: f32, width: f32, open: f32, flash: f32, fly: Option<&Fly>| {
+        let mut place = |gap: f32, width: f32, fly: Option<&Fly>| {
             edge += gap.max(0.0);
             let x = edge.round();
             edge += width.max(0.0);
@@ -418,16 +456,18 @@ impl Row {
                     lift: 4.0 * way * (1.0 - way),
                 }
             });
-            Place { x, width: edge.round() - x, exact: width.max(0.0), open, flash, flight }
+            Place { x, width: edge.round() - x, exact: width.max(0.0), open: 0.0, flash: 0.0, fall: 0.0, flight }
         };
         let games: Vec<Place> = (self.items.iter())
-            .map(|i| place(i.gap.at, i.width.at, i.open.at.clamp(0.0, 1.0), i.flash, i.fly.as_ref()))
+            .map(|item| Place {
+                open: item.open.at.clamp(0.0, 1.0),
+                flash: item.flash,
+                fall: item.fall.at.clamp(0.0, 1.0),
+                ..place(item.gap.at, item.width.at, item.fly.as_ref())
+            })
             .collect();
-        let coming = [&self.leaving]
-            .into_iter()
-            .chain(&self.coming)
-            .map(|spring| place(0.0, spring.at, 0.0, 0.0, None))
-            .collect();
+        let coming =
+            [&self.leaving].into_iter().chain(&self.coming).map(|spring| place(0.0, spring.at, None)).collect();
         // It stands at the end of the shelf, over the games that are scrolled out of sight, and never leaves a gap.
         let exact = (self.width - self.room.at).min(edge).max(0.0);
         let x = exact.round();
@@ -652,6 +692,53 @@ mod tests {
         // Opened, it is not taken away under the mouse: who asks is told.
         row.point(row.places().0[5].x + 5.0);
         assert!(row.is_open(&GameKey::Catalog(8)) && !row.is_open(&GameKey::Catalog(9)));
+    }
+
+    #[test]
+    fn a_removed_game_falls_out_and_its_place_closes() {
+        let near = |one: f32, other: f32| assert!((one - other).abs() <= 1.0, "{one} is not {other}");
+        for (gone, left) in [(vec![1], vec![0, 2, 3]), (vec![3], vec![0, 1, 2]), (vec![0, 1, 2, 3], vec![])] {
+            let gone: Vec<GameKey> = gone.into_iter().map(GameKey::Catalog).collect();
+            let mut row = row(4);
+            row.point(row.places().0[1].x + 1.0);
+            run(&mut row);
+            row.fall(|key| gone.contains(key));
+            let before = row.places();
+            assert!(!row.has_fallen(&gone[0]) && before.0.iter().all(|place| place.fall == 0.0));
+            run(&mut row);
+            assert!(gone.iter().all(|key| row.has_fallen(key)));
+            let falls = row.places().0.iter().filter(|place| place.fall == 1.0).count();
+            assert_eq!(
+                (falls, row.open()),
+                (gone.len(), if gone.contains(&GameKey::Catalog(1)) { None } else { Some(1) })
+            );
+            // It is gone now. Nothing jumps, and then the others are together again.
+            let keys: Vec<GameKey> = left.into_iter().map(GameKey::Catalog).collect();
+            let was = row.places();
+            row.set(&keys.iter().collect::<Vec<_>>(), 0, true);
+            let now = row.places();
+            for (n, key) in keys.iter().enumerate() {
+                let GameKey::Catalog(old) = key else { unreachable!() };
+                near(now.0[n].x, was.0[*old as usize].x);
+            }
+            near(now.1[0].x + now.1[0].width, was.1[0].x + was.1[0].width);
+            run(&mut row);
+            end(&row);
+        }
+    }
+
+    #[test]
+    fn a_game_that_will_not_go_comes_back_up() {
+        let mut row = row(3);
+        row.fall(|key| *key == GameKey::Catalog(1));
+        run(&mut row);
+        row.point(row.places().0[1].x + 1.0);
+        assert_eq!(row.open(), None, "there is nothing to open");
+        row.fall(|_| false);
+        run(&mut row);
+        assert_eq!(row.places().0[1].fall, 0.0);
+        row.point(row.places().0[1].x + 1.0);
+        assert_eq!(row.open(), Some(1));
     }
 
     #[test]

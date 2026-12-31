@@ -8,6 +8,7 @@ let card: Box<dyn Outfit> = Box::new(Card::open(folder, &Setup { catalog, cache 
 card.scan(&cancel, &mut |step| ...)?;                       // what is on it, and what art it lacks
 card.add(&dropped, &cancel, &mut |step| ...);               // files, folders and zip files
 card.fetch_art(Some(&login), &cancel, &mut |step| ...);     // for those games only
+card.remove(&games, &cancel, &mut |step| ...);              // every file of each, and its art. Ask first
 ```
 
 `folder` is the BOOTY GAMES drive, `catalog` the app's `booty.db`, and `cache` a folder of the app's own on this computer.
@@ -29,6 +30,17 @@ card.fetch_art(Some(&login), &cancel, &mut |step| ...);     // for those games o
   or changed in the middle, looks sound: the catalog has checksums of only a few known files.
 - Files go to `Games` under the name they came with, made safe for every system, ending in `.bin`. Nothing there is ever replaced.
 - Zip files are read as a stream. Not 7z or RAR.
+
+## Removing games
+
+- A game goes with every file of it, also one that was put there since the last look, and with its art. A picture that another game on the
+  SD card shows stays. What is in `Games` and is no game is never touched.
+- First its files are renamed to `.booty-part-gone-<catalog number>-...`, all of them or none, and from then on it is off the shelf. Then the
+  art is deleted, then those files. If the SD card comes out in between, the number says whose art is still to go, and the next scan ends it.
+- A locked SD card is noticed at the first rename, so nothing is lost there. A single file that is marked read-only loses that mark and goes.
+- Of two versions that look the same inside, the second is known only by the first being there too. Before that one goes, the second is
+  renamed to the filename that the catalog has for it, so that it stays what it is, on the Pi too.
+- If the SD card comes out between two files of one game, the game stays, with the file that was not renamed yet.
 
 ## Art
 

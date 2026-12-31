@@ -13,6 +13,7 @@
 //! | `known NAME` | a login that was kept from last time |
 //! | `login NAME`, `settings`, `report`, `left`, `notice`, `close` | ScreenScraper, Settings, its report, the files left out, the yellow key, back |
 //! | `point X`, `step N`, `turn N` | the mouse, the arrows and the wheel on the shelf |
+//! | `mark N`, `no`, `remove` | picks a game to be removed, and the two answers |
 //! | `wait MS`, `shot FILE`, `size W H`, `quit` | |
 //!
 //! `BOOTY_DEV_STAGE` and `BOOTY_DEV_PACE` are how many ms a stage and a small step take. With `BOOTY_DEV_NO_SITE` the
@@ -33,7 +34,7 @@ use booty_cardmaker::{Download, DriveId, Problem, Progress, Sha256, Source, Stag
 use booty_library::{Art, Filter, GameKey, Inside, Library, Places, ReadInside, ReadProblem};
 use booty_outfit::{
     AddReport, AddStep, ArtReport, ArtStep, Cancel, Card, CardGame, CardProblem, GameArt, Login, OpenProblem, Outfit,
-    ScanStep, Setup, Shelf, Site, Space, Stopped, pretend,
+    RemoveReport, Removing, ScanStep, Setup, Shelf, Site, Space, Stopped, pretend,
 };
 use slint::ComponentHandle;
 use std::{
@@ -42,7 +43,7 @@ use std::{
     env,
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -77,7 +78,7 @@ impl Renew for PretendApp {
 /// Another outfit on an SD card of a size that makes sense, or with a library too large to have at hand.
 struct Staged {
     inner: Box<dyn Outfit>,
-    shelf: Option<Shelf>,
+    shelf: Option<Mutex<Shelf>>,
     space: Space,
     away: Option<Away>,
 }
@@ -137,7 +138,7 @@ impl Staged {
         let space = Space { free: 201_000_000_000, total: 256_000_000_000 };
         Ok(Self {
             inner: Box::new(pretend::Card::new(folder, 0, Duration::ZERO)),
-            shelf: Some(shelf),
+            shelf: Some(Mutex::new(shelf)),
             space,
             away: None,
         })
@@ -149,7 +150,8 @@ impl Outfit for Staged {
         self.inner.folder()
     }
     fn shelf(&self) -> Shelf {
-        self.shelf.clone().unwrap_or_else(|| self.inner.shelf())
+        let shelf = self.shelf.as_ref().map(|shelf| shelf.lock().unwrap_or_else(PoisonError::into_inner).clone());
+        shelf.unwrap_or_else(|| self.inner.shelf())
     }
     fn space(&self) -> Result<Space, CardProblem> {
         Ok(self.space)
@@ -164,6 +166,11 @@ impl Outfit for Staged {
             step(now);
             std::thread::sleep(away.pace / 30);
         })
+    }
+    fn remove(&self, games: &[GameKey], cancel: &Cancel, step: &mut dyn FnMut(Removing)) -> RemoveReport {
+        let Some(shelf) = &self.shelf else { return self.inner.remove(games, cancel, step) };
+        shelf.lock().unwrap_or_else(PoisonError::into_inner).games.retain(|game| !games.contains(&game.key));
+        RemoveReport { removed: games.to_vec(), stopped: None }
     }
     fn fetch_art(&self, login: Option<&Login>, cancel: &Cancel, step: &mut dyn FnMut(ArtStep)) -> ArtReport {
         let Some(away) = &self.away else { return self.inner.fetch_art(login, cancel, step) };
@@ -327,6 +334,12 @@ fn perform(step: &str) -> anyhow::Result<()> {
         "go" => flow(Flow::again),
         "keep" => flow(Flow::keep),
         "eject" => flow(Flow::eject),
+        "mark" => {
+            let n = number()? as usize;
+            with_app(move |app| app.pick_game(Some(n)));
+        }
+        "no" => flow(Flow::keep),
+        "remove" => flow(Flow::remove),
         "update" => flow(Flow::update),
         "renew" => flow(Flow::update_app),
         "over" => flow(Flow::start_over),
