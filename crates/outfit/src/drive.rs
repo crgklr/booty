@@ -149,6 +149,7 @@ impl Drive {
 fn unlock(file: &Path) {
     #[cfg(windows)]
     if let Ok(mut marks) = fs::metadata(file).map(|about| about.permissions()) {
+        #[allow(clippy::permissions_set_readonly_false)] // only Unix would let everybody write to it
         marks.set_readonly(false);
         let _ = fs::set_permissions(file, marks);
     }
